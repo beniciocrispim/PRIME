@@ -1,0 +1,390 @@
+[
+  [
+    {
+      "name": "Supino inclinado com halter",
+      "group": "Peito",
+      "sets": [
+        {
+          "min": 15,
+          "max": 15,
+          "note": "Aquecimento"
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": "Um pouco mais pesado"
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "note": "Pare 2 reps antes da falha"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "note": "Até a falha"
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Tríceps na polia com barra",
+      "group": "Tríceps",
+      "sets": [
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "note": "Pare 2 reps antes da falha"
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "note": "Até a falha"
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Supino reto",
+      "group": "Peito",
+      "sets": [
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Tríceps testa com corda",
+      "group": "Tríceps",
+      "sets": [
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "note": ""
+        },
+        {
+          "min": 6,
+          "max": 6,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Peck deck na máquina",
+      "group": "Peito",
+      "sets": [
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Desenvolvimento de ombro",
+      "group": "Ombros",
+      "sets": [
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Elevação lateral",
+      "group": "Ombros",
+      "sets": [
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    }
+  ],
+  [
+    {
+      "name": "Panturrilha em pé",
+      "group": "Panturrilha",
+      "sets": [
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        }
+      ],
+      "rest": 90,
+      "cue": "Em pé no Smith ou na máquina"
+    },
+    {
+      "name": "Abdução na máquina",
+      "group": "Glúteos",
+      "sets": [
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90,
+      "cue": "Use a cadeira abdutora, se tiver.",
+      "optional": true
+    },
+    {
+      "name": "Afundo lateral",
+      "group": "Quadríceps",
+      "sets": [
+        {
+          "min": 8,
+          "max": 8,
+          "note": ""
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "note": ""
+        },
+        {
+          "min": 8,
+          "max": 8,
+          "note": ""
+        }
+      ],
+      "rest": 90,
+      "sides": true,
+      "cue": "8 por lado. Conclua após os dois lados.",
+      "body": true
+    },
+    {
+      "name": "Leg press horizontal",
+      "group": "Quadríceps",
+      "sets": [
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Cadeira flexora",
+      "group": "Posterior",
+      "sets": [
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Cadeira extensora",
+      "group": "Quadríceps",
+      "sets": [
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        },
+        {
+          "min": 12,
+          "max": 12,
+          "note": ""
+        }
+      ],
+      "rest": 90
+    },
+    {
+      "name": "Bom dia articulado invertido",
+      "group": "Posterior",
+      "sets": [
+        {
+          "min": 10,
+          "max": 10,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 10,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 10,
+          "note": ""
+        },
+        {
+          "min": 10,
+          "max": 10,
+          "note": ""
+        }
+      ],
+      "rest": 90,
+      "cue": "Peça ao professor para mostrar o ajuste e o movimento antes de usar carga."
+    },
+    {
+      "name": "Abdominal no chão",
+      "group": "Abdômen",
+      "sets": [
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        },
+        {
+          "min": 15,
+          "max": 15,
+          "note": ""
+        }
+      ],
+      "rest": 90,
+      "cue": "Sem peso extra, registre 0 kg.",
+      "body": true
+    }
+  ]
+]

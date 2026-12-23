@@ -1,0 +1,653 @@
+-- PRIME 2.0.0 | Somente para projeto novo.
+begin;
+-- PRIME 1.0 | Instalação única via SQL Editor em projeto Supabase dedicado.
+-- Transação atômica. Não apaga objetos se já houver uma instalação.
+
+create schema prime_private;
+revoke all on schema prime_private from public, anon, authenticated;
+grant usage on schema prime_private to authenticated;
+
+create table public.prime_profiles (
+ id uuid primary key references auth.users on delete cascade default auth.uid(),
+ handle text not null unique check(handle ~ '^[a-z0-9_]{3,25}$'),
+ name text not null check(length(trim(name)) between 1 and 48),
+ bio text not null default '' check(length(bio)<=180),
+ photo text not null default '' check(photo='' or (length(photo)<=64000 and photo ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')),
+ listed boolean not null default false,
+ gym text not null default '' check(length(gym)<=70),
+ city text not null default '' check(length(city)<=60),
+ created_at timestamptz not null default now()
+);
+create table public.prime_vault (
+ id uuid primary key default auth.uid() references auth.users on delete cascade,
+ payload jsonb not null check(jsonb_typeof(payload)='object' and octet_length(payload::text)<=12000000),
+ rev integer not null default 1 check(rev>0),
+ updated_at timestamptz not null default now()
+);
+create table public.prime_links (
+ id uuid primary key default gen_random_uuid(),
+ sender uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ recipient uuid not null references public.prime_profiles on delete cascade,
+ accepted boolean not null default false,
+ created_at timestamptz not null default now(),check(sender<>recipient)
+);
+create unique index prime_pair on public.prime_links(least(sender,recipient),greatest(sender,recipient));
+create index prime_links_r on public.prime_links(recipient,accepted);
+create index prime_links_s on public.prime_links(sender,accepted);
+create table public.prime_blocks (
+ owner uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ target uuid not null references public.prime_profiles on delete cascade,
+ primary key(owner,target),check(owner<>target)
+);
+create index prime_blocks_target on public.prime_blocks(target);
+create table public.prime_posts (
+ id uuid primary key default gen_random_uuid(), author uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ body text not null check(length(trim(body)) between 1 and 1000),
+ shared jsonb check(shared is null or (jsonb_typeof(shared)='object' and octet_length(shared::text)<=35000)),
+ audience text not null default 'friends' check(audience in ('friends','members')),
+ created_at timestamptz not null default now()
+);
+create index prime_posts_owner on public.prime_posts(author,created_at desc);
+create index prime_posts_latest on public.prime_posts(created_at desc);
+create table public.prime_comments (
+ id uuid primary key default gen_random_uuid(), author uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ post_id uuid not null references public.prime_posts on delete cascade,
+ body text not null check(length(trim(body)) between 1 and 450),created_at timestamptz not null default now()
+);
+create index prime_comments_post on public.prime_comments(post_id,created_at);
+create index prime_comments_owner on public.prime_comments(author);
+create table public.prime_likes (
+ post_id uuid not null references public.prime_posts on delete cascade,
+ author uuid not null default auth.uid() references public.prime_profiles on delete cascade,primary key(post_id,author)
+);
+create index prime_likes_owner on public.prime_likes(author);
+create table public.prime_messages (
+ id uuid primary key default gen_random_uuid(),sender uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ recipient uuid not null references public.prime_profiles on delete cascade,
+ body text not null check(length(trim(body)) between 1 and 1500), created_at timestamptz not null default now(),check(sender<>recipient)
+);
+create index prime_messages_r on public.prime_messages(recipient,created_at desc);
+create index prime_messages_s on public.prime_messages(sender,created_at desc);
+create index prime_thread on public.prime_messages(sender,recipient,created_at desc);
+create table public.prime_reports (
+ id uuid primary key default gen_random_uuid(), author uuid not null default auth.uid() references auth.users on delete cascade,
+ target uuid not null references public.prime_profiles on delete cascade,reason text not null check(length(trim(reason)) between 4 and 600),
+ created_at timestamptz not null default now(),check(author<>target)
+);
+create index prime_reports_sender on public.prime_reports(author,created_at);
+create index prime_reports_target on public.prime_reports(target);
+
+-- As funções auxiliares só respondem a perguntas em relação ao usuário conectado.
+create function prime_private.allowed(other uuid) returns boolean
+ language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and not exists(select 1 from public.prime_blocks where
+ (owner=auth.uid() and target=other) or (owner=other and target=auth.uid()))
+$$;
+create function prime_private.friend(other uuid) returns boolean
+ language sql stable security definer set search_path='' as $$
+ select prime_private.allowed(other) and exists(select 1 from public.prime_links where accepted and
+ ((sender=auth.uid() and recipient=other) or (recipient=auth.uid() and sender=other)))
+$$;
+create function prime_private.connected(other uuid) returns boolean
+ language sql stable security definer set search_path='' as $$
+ select prime_private.allowed(other) and exists(select 1 from public.prime_links where
+ ((sender=auth.uid() and recipient=other) or (recipient=auth.uid() and sender=other)))
+$$;
+create function prime_private.visible(other uuid) returns boolean
+ language sql stable security definer set search_path='' as $$
+ select prime_private.allowed(other) and exists(select 1 from public.prime_profiles where id=other and listed)
+$$;
+create function prime_private.disconnect() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if new.owner is distinct from auth.uid() then raise exception 'invalid owner'; end if;
+ delete from public.prime_links where (sender=new.owner and recipient=new.target) or (sender=new.target and recipient=new.owner);
+ return new;
+end;$$;
+create trigger prime_disconnect after insert on public.prime_blocks for each row execute function prime_private.disconnect();
+
+-- Limites básicos por pessoa. O relógio e o autor são validados pelo servidor.
+create function prime_private.limit_write() returns trigger language plpgsql security definer set search_path='' as $$
+declare n int; lim int; col text; u uuid:=auth.uid();
+begin
+ if u is null then raise exception 'not authenticated'; end if;
+ lim:=case tg_table_name when 'prime_messages' then 50 when 'prime_comments' then 18 when 'prime_links' then 12 else 6 end;
+ col:=case when tg_table_name in ('prime_messages','prime_links') then 'sender' else 'author' end;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(u::text||tg_table_name));
+ execute format('select count(*) from public.%I where %I=$1 and created_at > now()-interval ''1 minute''',tg_table_name,col) into n using u;
+ if n>=lim then raise exception 'prime_rate_limit'; end if;
+ return new;
+end;$$;
+create function prime_private.bump() returns trigger language plpgsql set search_path='' as $$
+begin
+ new.updated_at:=now();
+ new.rev:=old.rev+1;
+ return new;
+end;$$;
+create trigger prime_revision before update on public.prime_vault for each row execute function prime_private.bump();
+do $$
+declare t text;
+begin
+ foreach t in array array['prime_profiles','prime_vault','prime_posts','prime_comments','prime_likes','prime_messages','prime_links','prime_blocks','prime_reports'] loop
+   execute format('alter table public.%I enable row level security', t);
+   execute format('revoke all on public.%I from anon,authenticated,public',t);
+   execute format('create policy registered_only on public.%I as restrictive for all to authenticated using ((select auth.uid()) is not null and coalesce((select auth.jwt() ->> ''is_anonymous''),''false'')=''false'') with check ((select auth.uid()) is not null and coalesce((select auth.jwt() ->> ''is_anonymous''),''false'')=''false'')',t);
+   if t in ('prime_messages','prime_posts','prime_comments','prime_links','prime_reports') then
+     execute format('create trigger prime_limit before insert on public.%I for each row execute function prime_private.limit_write()', t);
+   end if;
+ end loop;
+end;$$;
+revoke execute on all functions in schema prime_private from public,anon,authenticated;
+grant execute on function prime_private.allowed(uuid),prime_private.friend(uuid),prime_private.connected(uuid),prime_private.visible(uuid) to authenticated;
+grant select on public.prime_profiles,public.prime_vault,public.prime_links,public.prime_blocks,public.prime_posts,public.prime_comments,public.prime_likes,public.prime_messages to authenticated;
+grant insert(handle,name,bio,photo,listed,gym,city),update(handle,name,bio,photo,listed,gym,city) on public.prime_profiles to authenticated;
+grant insert(payload),update(payload) on public.prime_vault to authenticated;
+grant insert(recipient),update(accepted),delete on public.prime_links to authenticated;
+grant insert(target),delete on public.prime_blocks to authenticated;
+grant insert(body,shared,audience),delete on public.prime_posts to authenticated;
+grant insert(body,post_id),delete on public.prime_comments to authenticated;
+grant insert(post_id),delete on public.prime_likes to authenticated;
+grant insert(recipient,body),delete on public.prime_messages to authenticated;
+grant insert(target,reason) on public.prime_reports to authenticated;
+create policy profiles_read on public.prime_profiles for select to authenticated using(id=(select auth.uid()) or (listed and prime_private.allowed(id)) or prime_private.connected(id));
+create policy profiles_add on public.prime_profiles for insert to authenticated with check(id=(select auth.uid()));
+create policy profiles_modify on public.prime_profiles for update to authenticated using(id=(select auth.uid())) with check(id=(select auth.uid()));
+create policy vault_own on public.prime_vault for all to authenticated using(id=(select auth.uid())) with check(id=(select auth.uid()));
+create policy blocks_own on public.prime_blocks for all to authenticated using(owner=(select auth.uid())) with check(owner=(select auth.uid()) and prime_private.allowed(target));
+create policy links_own on public.prime_links for select to authenticated using((select auth.uid()) in (sender,recipient));
+create policy invite on public.prime_links for insert to authenticated with check(sender=(select auth.uid()) and not accepted and prime_private.visible(recipient));
+create policy confirm on public.prime_links for update to authenticated using(recipient=(select auth.uid()) and not accepted and prime_private.allowed(sender)) with check(recipient=(select auth.uid()) and accepted and prime_private.allowed(sender));
+create policy disconnect on public.prime_links for delete to authenticated using((select auth.uid()) in (sender,recipient));
+create policy read_feed on public.prime_posts for select to authenticated using(author=(select auth.uid()) or prime_private.friend(author) or (audience='members' and prime_private.visible(author)));
+create policy post on public.prime_posts for insert to authenticated with check(author=(select auth.uid()) and (audience='friends' or prime_private.visible(author)));
+create policy remove_post on public.prime_posts for delete to authenticated using(author=(select auth.uid()));
+create policy read_replies on public.prime_comments for select to authenticated using(prime_private.allowed(author) and exists(select from public.prime_posts where id=post_id));
+create policy reply on public.prime_comments for insert to authenticated with check(author=(select auth.uid()) and exists(select from public.prime_posts where id=post_id));
+create policy remove_reply on public.prime_comments for delete to authenticated using(author=(select auth.uid()) or exists(select from public.prime_posts where id=post_id and author=(select auth.uid())));
+create policy read_likes on public.prime_likes for select to authenticated using(prime_private.allowed(author) and exists(select from public.prime_posts where id=post_id));
+create policy like_post on public.prime_likes for insert to authenticated with check(author=(select auth.uid()) and exists(select from public.prime_posts where id=post_id));
+create policy unlike on public.prime_likes for delete to authenticated using(author=(select auth.uid()));
+create policy read_dm on public.prime_messages for select to authenticated using((sender=(select auth.uid()) and prime_private.friend(recipient)) or (recipient=(select auth.uid()) and prime_private.friend(sender)));
+create policy send_dm on public.prime_messages for insert to authenticated with check(sender=(select auth.uid()) and prime_private.friend(recipient));
+create policy remove_dm on public.prime_messages for delete to authenticated using(sender=(select auth.uid()));
+create policy report_abuse on public.prime_reports for insert to authenticated with check(author=(select auth.uid()) and exists(select from public.prime_profiles where id=target));
+-- A conta pode apagar exclusivamente a si mesma.
+create function prime_private.erase_self() returns void language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null then raise exception 'not authenticated'; end if;
+ delete from auth.users where id=auth.uid();
+end;$$;
+create function public.prime_remove_account() returns void language sql security invoker set search_path='' as $$select prime_private.erase_self()$$;
+revoke all on function prime_private.erase_self(),public.prime_remove_account() from public,anon;
+grant execute on function prime_private.erase_self(),public.prime_remove_account() to authenticated;
+do $$begin
+ if exists(select from pg_publication where pubname='supabase_realtime') and not exists(select from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='prime_messages') then
+  alter publication supabase_realtime add table public.prime_messages;
+ end if;
+end;$$;
+
+-- PRIME 2.0. Somente se a versão 1 já estiver instalada.
+
+alter table public.prime_messages add column shared jsonb check(shared is null or (jsonb_typeof(shared)='object' and octet_length(shared::text)<=35000));
+grant insert(shared) on public.prime_messages to authenticated;
+
+create table public.prime_stories (
+ id uuid primary key default gen_random_uuid(),
+ author uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ body text not null check(length(trim(body)) between 1 and 320),
+ image text not null default '' check(image='' or (length(image)<=190000 and image ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')),
+ theme smallint not null default 0 check(theme between 0 and 4),
+ shared jsonb check(shared is null or (jsonb_typeof(shared)='object' and octet_length(shared::text)<=35000)),
+ created_at timestamptz not null default now()
+);
+create index prime_stories_latest on public.prime_stories(created_at desc);
+create index prime_stories_by on public.prime_stories(author,created_at desc);
+
+create table public.prime_events (
+ id uuid primary key default gen_random_uuid(),
+ author uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ guest uuid references public.prime_profiles on delete cascade,
+ title text not null check(length(trim(title)) between 1 and 75),
+ starts_at timestamptz not null,
+ minutes int not null default 60 check(minutes between 5 and 360),
+ place text not null default '' check(length(place)<=90),
+ plan jsonb check(plan is null or (jsonb_typeof(plan)='object' and octet_length(plan::text)<=35000)),
+ status text not null default 'pending' check(status in ('pending','solo','accepted','declined','cancelled')),
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ check(guest is null or guest<>author)
+);
+create index prime_events_by on public.prime_events(author,starts_at);
+create index prime_events_guest on public.prime_events(guest,starts_at);
+create index prime_events_rate on public.prime_events(author,created_at);
+
+create table public.prime_alerts (
+ id uuid primary key default gen_random_uuid(),
+ actor uuid not null references public.prime_profiles on delete cascade,
+ recipient uuid not null references public.prime_profiles on delete cascade,
+ kind text not null check(kind in ('message','invite','friend','like','comment','meeting','accepted','declined','cancelled')),
+ subject uuid not null, seen boolean not null default false, dispatched boolean not null default false,
+ created_at timestamptz not null default now(),
+ check(actor<>recipient)
+);
+create index prime_alerts_recipient on public.prime_alerts(recipient,created_at desc);
+create index prime_alerts_actor on public.prime_alerts(actor,created_at desc);
+create index prime_alerts_subject on public.prime_alerts(subject);
+create table public.prime_devices (
+ endpoint text primary key check(length(endpoint) between 20 and 1800),
+ owner uuid not null references public.prime_profiles on delete cascade,
+ keys jsonb not null check(octet_length(keys::text)<800),
+ created_at timestamptz not null default now()
+);
+create index prime_devices_by on public.prime_devices(owner);
+do $$declare t text;begin
+ foreach t in array array['prime_stories','prime_events','prime_alerts','prime_devices'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on public.%I from public,anon,authenticated',t);
+  execute format('create policy registered_only on public.%I as restrictive for all to authenticated using ((select auth.uid()) is not null and coalesce((select auth.jwt() ->> ''is_anonymous''),''false'')=''false'') with check ((select auth.uid()) is not null and coalesce((select auth.jwt() ->> ''is_anonymous''),''false'')=''false'')',t);
+ end loop;
+ if exists(select 1 from pg_roles where rolname='service_role') then
+  execute 'grant select,insert,update,delete on public.prime_devices to service_role';
+  execute 'grant select,update(dispatched) on public.prime_alerts to service_role';
+  execute 'grant select on public.prime_links,public.prime_blocks to service_role';
+ end if;
+end$$;
+grant select,insert(body,theme,image,shared),delete on public.prime_stories to authenticated;
+grant select,insert(guest,title,starts_at,minutes,place,plan),update(title,starts_at,minutes,place,plan,status),delete on public.prime_events to authenticated;
+grant select,update(seen) on public.prime_alerts to authenticated;
+create policy stories_view on public.prime_stories for select to authenticated
+ using (created_at>now()-interval '24 hours' and (author=(select auth.uid()) or prime_private.friend(author)));
+create policy stories_add on public.prime_stories for insert to authenticated with check(author=(select auth.uid()));
+create policy stories_remove on public.prime_stories for delete to authenticated using(author=(select auth.uid()));
+create policy events_read on public.prime_events for select to authenticated using(
+ (author=(select auth.uid()) and (guest is null or prime_private.friend(guest))) or (guest=(select auth.uid()) and prime_private.friend(author)));
+create policy events_add on public.prime_events for insert to authenticated
+ with check(author=(select auth.uid()) and (guest is null or prime_private.friend(guest)));
+create policy events_change on public.prime_events for update to authenticated using(
+ (author=(select auth.uid()) and (guest is null or prime_private.friend(guest))) or (guest=(select auth.uid()) and prime_private.friend(author)));
+create policy events_delete on public.prime_events for delete to authenticated using(author=(select auth.uid()) and guest is null);
+create policy alerts_read on public.prime_alerts for select to authenticated using (recipient=(select auth.uid()) and prime_private.allowed(actor)
+ and (kind in ('invite','like','comment') or prime_private.friend(actor)));
+create policy alerts_seen on public.prime_alerts for update to authenticated using(recipient=(select auth.uid())) with check(recipient=(select auth.uid()) and seen);
+create trigger prime_story_limit before insert on public.prime_stories for each row execute function prime_private.limit_write();
+create trigger prime_event_limit before insert on public.prime_events for each row execute function prime_private.limit_write();
+create function prime_private.event_rules() returns trigger language plpgsql set search_path='' as $$
+declare edit boolean:=false;
+begin
+ if tg_op='INSERT' then
+  new.status:=case when new.guest is null then 'solo' else 'pending' end;
+  edit:=true;
+ else
+  if old.status='cancelled' then raise exception 'cancelled'; end if;
+  edit:=(old.starts_at,old.title,old.minutes,old.place,old.plan) is distinct from (new.starts_at,new.title,new.minutes,new.place,new.plan);
+  if auth.uid()=old.guest then
+   if edit or old.starts_at<=now() or new.status not in ('accepted','declined') or new.status=old.status then raise exception 'invalid response'; end if;
+  elsif auth.uid()=old.author then
+   if edit then new.status:=case when new.guest is null then 'solo' else 'pending' end;
+   elsif new.status<>'cancelled' then raise exception 'invalid transition';end if;
+  else raise exception 'invalid actor';end if;
+ end if;
+ if edit and (new.starts_at<=now() or new.starts_at>now()+interval '2 years') then raise exception 'invalid date';end if;
+ new.updated_at:=clock_timestamp();
+ return new;
+end;$$;
+create trigger prime_event_guard before insert or update on public.prime_events for each row execute function prime_private.event_rules();
+
+create function prime_private.social_event() returns trigger language plpgsql security definer set search_path='' as $$
+declare kind text; dest uuid; item uuid; initiator uuid:=auth.uid();
+begin
+ if tg_table_name='prime_messages' then
+  kind:='message';dest:=new.recipient;item:=new.id;
+ elsif tg_table_name='prime_events' then
+  if new.guest is null then return new; end if;
+  dest:=case when initiator=new.author then new.guest else new.author end;
+  item:=new.id;kind:=case when new.status='pending' then 'meeting' else new.status end;
+  update public.prime_alerts set seen=true where recipient=initiator and subject=item;
+ elsif tg_table_name='prime_links' then
+  kind:=case when new.accepted then 'friend' else 'invite' end;
+  dest:=case when new.accepted then new.sender else new.recipient end;
+  item:=new.id;
+  if new.accepted then update public.prime_alerts set seen=true where recipient=initiator and subject=item;end if;
+ else
+  kind:=case when tg_table_name='prime_likes' then 'like' else 'comment' end;
+  select author into dest from public.prime_posts where id=new.post_id;
+  item:=new.post_id;
+  if kind='like' and exists(select 1 from public.prime_alerts a where a.actor=initiator and a.kind='like' and a.subject=item) then return new;end if;
+ end if;
+ if dest is not null and dest<>initiator and prime_private.allowed(dest) then
+  insert into public.prime_alerts(actor,recipient,kind,subject) values(initiator,dest,kind,item);
+ end if;
+ return new;
+end;$$;
+create trigger prime_dm_event after insert on public.prime_messages for each row execute function prime_private.social_event();
+create trigger prime_schedule_event after insert or update on public.prime_events for each row execute function prime_private.social_event();
+create trigger prime_link_event after insert or update on public.prime_links for each row execute function prime_private.social_event();
+create trigger prime_reply_event after insert on public.prime_comments for each row execute function prime_private.social_event();
+create trigger prime_like_event after insert on public.prime_likes for each row execute function prime_private.social_event();
+
+create function prime_private.cleanup() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if tg_table_name='prime_stories' then
+  delete from public.prime_stories where created_at<=now()-interval '24 hours';return new;
+ end if;
+ delete from public.prime_alerts where subject=old.id;
+ if tg_table_name='prime_links' then
+  delete from public.prime_events where (author=old.recipient and guest=old.sender) or (guest=old.recipient and author=old.sender);
+  delete from public.prime_alerts where (actor=old.recipient and recipient=old.sender) or (recipient=old.recipient and actor=old.sender);
+ end if;
+ return old;
+end;$$;
+create trigger prime_expired after insert on public.prime_stories for each row execute function prime_private.cleanup();
+create trigger prime_deleted_post after delete on public.prime_posts for each row execute function prime_private.cleanup();
+create trigger prime_deleted_dm after delete on public.prime_messages for each row execute function prime_private.cleanup();
+create trigger prime_deleted_link after delete on public.prime_links for each row execute function prime_private.cleanup();
+revoke execute on function prime_private.event_rules(),prime_private.social_event(),prime_private.cleanup() from public,anon,authenticated;
+do $$declare t text;begin
+ foreach t in array array['prime_alerts','prime_stories','prime_events'] loop
+  if exists(select from pg_publication where pubname='supabase_realtime') and not exists(select from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename=t) then
+   execute format('alter publication supabase_realtime add table public.%I',t);
+  end if;
+ end loop;
+end$$;
+
+-- PRIME 2.0.0 | Preserva IDs, revisões e registros da versão 1.
+
+create table public.prime_sessions(
+ owner uuid references auth.users on delete cascade, id text, plan text, title text, started bigint, ended bigint, event_id text, snapshot jsonb not null, primary key(owner,id)
+);
+create table public.prime_sets(
+ owner uuid, session_id text, position int, serial int, movement text, muscle text, equipment text, load_kind text, setup text, weight numeric, quantity integer, unit text, warm boolean, rir text, note text, done boolean,
+ primary key(owner,session_id,position,serial), foreign key(owner,session_id) references public.prime_sessions on delete cascade);
+create index prime_session_time on public.prime_sessions(owner,ended);
+create function prime_private.project_vault(who uuid,v jsonb) returns void language plpgsql security definer set search_path='' as $$
+declare h jsonb; seen text[]:='{}'; sid text;
+begin
+ for h in select value from jsonb_array_elements(coalesce(v->'history','[]')||jsonb_build_array(v->'active')) loop
+ sid:=h->>'id';
+ if sid is null or sid=any(seen) then continue;end if;
+ seen:=array_append(seen,sid);
+ insert into public.prime_sessions values(who,sid,h->>'planId',h->>'name',(h->>'start')::bigint,(h->>'end')::bigint,h->>'eventId',h)
+ on conflict(owner,id) do update set title=excluded.title,ended=excluded.ended,snapshot=excluded.snapshot,event_id=excluded.event_id,plan=excluded.plan,started=excluded.started where public.prime_sessions.snapshot is distinct from excluded.snapshot;
+ if found then
+ delete from public.prime_sets where owner=who and session_id=sid;
+ insert into public.prime_sets
+ select who,sid,i,j,x->>'name',x->>'group',concat_ws(' · ',coalesce(nullif(x->>'variant',''),x->>'gear'),x->>'station'),coalesce(x->>'mode','legacy'),x->>'setup',
+ case when s->>'done'='true' then (s->>'weight')::numeric end,case when s->>'done'='true' then (s->>'reps')::int end,x->>'unit',coalesce((s->>'warm')::boolean,s->>'note' ilike '%aquecimento%',false),s->>'rir',s->>'comment',s->>'done'='true'
+ from jsonb_array_elements(h->'items') with ordinality a(x,i) cross join lateral jsonb_array_elements(x->'sets') with ordinality b(s,j);
+ end if;
+ end loop;
+ delete from public.prime_sessions where owner=who and not(id=any(seen));
+end;$$;
+create function prime_private.refresh_vault() returns trigger language plpgsql security definer set search_path='' as $$begin
+ perform prime_private.project_vault(new.id,new.payload);return new;
+end;$$;
+create trigger prime_projection after insert or update on public.prime_vault for each row execute function prime_private.refresh_vault();
+select prime_private.project_vault(id,payload) from public.prime_vault;
+create table public.prime_rights(
+ owner uuid primary key references auth.users on delete cascade,
+ social_ok boolean not null default false, moderator boolean not null default false, plus_until timestamptz, professional boolean not null default false
+);
+create table public.prime_mutes(owner uuid default auth.uid() references public.prime_profiles on delete cascade,target uuid references public.prime_profiles on delete cascade,primary key(owner,target),check(owner<>target));
+create table public.prime_support(id uuid primary key default gen_random_uuid(),author uuid default auth.uid() not null references auth.users on delete cascade,category text not null check(category in ('Suporte','Privacidade','Academia','Personal','Correção','Equipamento')),body text not null check(length(trim(body)) between 5 and 1200), answer text check(length(answer)<=1500),created_at timestamptz default now() not null);
+create index prime_support_by on public.prime_support(author,created_at);
+alter table public.prime_profiles add column interests text not null default '' check(length(interests)<=100),add column achievement text not null default '' check(length(achievement)<=90);
+grant insert(interests,achievement),update(interests,achievement) on public.prime_profiles to authenticated;
+alter table public.prime_reports add column resolution text check(length(resolution)<=220);
+alter table public.prime_messages add column delivered_at timestamptz,add column read_at timestamptz;
+alter table public.prime_posts add column media text;
+alter table public.prime_stories add column media text,add column viewer uuid references public.prime_profiles on delete cascade;
+grant insert(media) on public.prime_posts to authenticated;
+grant insert(media,viewer) on public.prime_stories to authenticated;
+create function prime_private.adult() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.prime_rights where owner=auth.uid() and social_ok)$$;
+create function prime_private.staff() returns boolean language sql stable security definer set search_path='' as $$select exists(select from public.prime_rights where owner=auth.uid() and moderator)$$;
+create or replace function prime_private.allowed(other uuid) returns boolean language sql stable security definer set search_path='' as $$
+select auth.uid() is not null and (auth.uid()=other or (prime_private.adult() and exists(select from public.prime_rights where owner=other and social_ok) and not exists(select from public.prime_blocks where (owner=auth.uid() and target=other) or (target=auth.uid() and owner=other))))
+$$;
+do $$declare t text; begin
+ foreach t in array array['prime_sessions','prime_sets','prime_rights','prime_mutes','prime_support'] loop
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from public,anon,authenticated',t);
+ execute format('grant select on public.%I to authenticated',t);
+ execute format('create policy registered_only on public.%I as restrictive for all to authenticated using ((select auth.uid()) is not null and coalesce((select auth.jwt()->>''is_anonymous''),''false'')=''false'')',t);
+ if t<>'prime_support' then execute format('create policy mine on public.%I for select to authenticated using(owner=(select auth.uid()))',t);end if;
+ end loop;
+ foreach t in array array['prime_links','prime_likes','prime_comments','prime_posts','prime_messages','prime_stories'] loop
+ execute format('create policy protected_mode on public.%I as restrictive for all to authenticated using ((select prime_private.adult()))',t);
+ end loop;
+end;$$;
+create policy private_profile on public.prime_profiles as restrictive for all to authenticated using (id=auth.uid() or prime_private.allowed(id)) with check (prime_private.adult() or (not listed and gym='' and city=''));
+create policy targeted_story on public.prime_stories as restrictive for select to authenticated using(viewer is null or author=auth.uid() or viewer=auth.uid());
+create policy private_story on public.prime_stories as restrictive for insert to authenticated with check(viewer is null or prime_private.friend(viewer));
+grant insert(target),delete on public.prime_mutes to authenticated;
+grant select on public.prime_mutes,public.prime_rights to service_role;
+create policy mute_target on public.prime_mutes for insert to authenticated with check(owner=auth.uid() and prime_private.allowed(target));
+create policy unmute on public.prime_mutes for delete to authenticated using(owner=auth.uid());
+create policy muted_alert on public.prime_alerts as restrictive for select to authenticated using(not exists(select from public.prime_mutes where target=actor));
+create policy muted_feed on public.prime_posts as restrictive for select to authenticated using(not exists(select from public.prime_mutes where target=prime_posts.author));
+create policy muted_stories on public.prime_stories as restrictive for select to authenticated using(not exists(select from public.prime_mutes where target=prime_stories.author));
+grant insert(category,body),update(answer) on public.prime_support to authenticated;
+create policy support_read on public.prime_support for select to authenticated using(author=auth.uid() or prime_private.staff());
+create policy support_post on public.prime_support for insert to authenticated with check(author=auth.uid());
+create policy support_answer on public.prime_support for update to authenticated using(prime_private.staff());
+create trigger prime_limit before insert on public.prime_support for each row execute function prime_private.limit_write();
+grant select,update(resolution) on public.prime_reports to authenticated;
+create policy manage_reports on public.prime_reports for select to authenticated using(prime_private.staff());
+create policy resolve on public.prime_reports for update to authenticated using(prime_private.staff());
+grant update(delivered_at,read_at) on public.prime_messages to authenticated;
+create policy receipt on public.prime_messages for update to authenticated using(recipient=auth.uid() and prime_private.friend(sender));
+create function prime_private.stamp_receipt() returns trigger language plpgsql set search_path='' as $$
+begin
+ new.delivered_at:=coalesce(old.delivered_at,now());
+ new.read_at:=coalesce(old.read_at,case when new.read_at is not null then now() end);
+ return new;
+end;$$;
+create trigger prime_receipt before update on public.prime_messages for each row execute function prime_private.stamp_receipt();
+revoke execute on all functions in schema prime_private from public,anon;
+revoke execute on function prime_private.project_vault(uuid,jsonb),prime_private.refresh_vault(),prime_private.stamp_receipt() from authenticated;
+grant execute on function prime_private.adult(),prime_private.staff() to authenticated;
+
+
+create function prime_private.normal(s text) returns text immutable language sql set search_path='' as $$
+ select regexp_replace(translate(lower(s),'áàãâäéèêëíìîïóòôõöúùûüç','aaaaaeeeeiiiiooooouuuuc'),'[^a-z0-9]','','g')
+$$;
+create table public.prime_cities(id uuid primary key default gen_random_uuid(),city text not null check(length(trim(city)) between 2 and 55),uf text not null check(uf ~ '^[A-Z]{2}$'));
+create unique index prime_city_key on public.prime_cities(prime_private.normal(city),uf);
+create table public.prime_gyms(id uuid primary key default gen_random_uuid(), city_id uuid not null references public.prime_cities, brand text not null check(length(trim(brand)) between 2 and 60),unit text not null check(length(trim(unit)) between 1 and 60),equipment text[] not null default '{}',verified boolean not null default false);
+create unique index prime_gym_key on public.prime_gyms(city_id,prime_private.normal(brand),prime_private.normal(unit));
+create table public.prime_managers(owner uuid references auth.users on delete cascade,gym uuid references public.prime_gyms,primary key(owner,gym));
+create table public.prime_rooms(id uuid primary key default gen_random_uuid(),author uuid default auth.uid() references public.prime_profiles on delete cascade,gym uuid unique references public.prime_gyms,title text not null check(length(trim(title)) between 2 and 70),goal int not null default 3 check(goal between 1 and 7),created_at timestamptz default now(),check((author is null)<>(gym is null)));
+create table public.prime_members(room uuid references public.prime_rooms on delete cascade,owner uuid default auth.uid() references public.prime_profiles on delete cascade,accepted boolean not null default false,primary key(room,owner));
+create index prime_members_owner on public.prime_members(owner);
+create table public.prime_board(id uuid primary key default gen_random_uuid(),author uuid not null default auth.uid() references public.prime_profiles on delete cascade,room uuid not null references public.prime_rooms on delete cascade,body text not null check(length(trim(body)) between 1 and 800),plan jsonb check(plan is null or (jsonb_typeof(plan)='object' and octet_length(plan::text)<=35000)), created_at timestamptz default now());
+create index prime_board_at on public.prime_board(room,created_at);
+create index prime_board_author on public.prime_board(author,created_at);
+create table public.prime_finish(event uuid references public.prime_events on delete cascade,owner uuid default auth.uid() references public.prime_profiles on delete cascade, primary key(event,owner));
+create table public.prime_content(slug text primary key,kind text not null check(kind in ('tip','plan','exercise')),body jsonb not null,reviewed_on date,reviewer text,check(reviewed_on is null or length(trim(reviewer))>1 and reviewer is not null));
+create table public.prime_programs(id uuid primary key default gen_random_uuid(),owner uuid default auth.uid() references auth.users on delete cascade,draft jsonb not null check(octet_length(draft::text)<50000));
+create table public.prime_planning(id uuid primary key default gen_random_uuid(),owner uuid default auth.uid() references auth.users on delete cascade,week date not null,plan jsonb not null check(octet_length(plan::text)<100000),unique(owner,week));
+do $$declare t text;begin
+ foreach t in array array['cities','gyms','managers','rooms','members','board','finish','content','programs','planning'] loop
+ t:='prime_'||t;
+ execute format('alter table public.%I enable row level security',t);
+ execute format('revoke all on public.%I from public,anon,authenticated',t);
+ execute format('grant select on public.%I to authenticated',t);
+ execute format('create policy registered_only on public.%I as restrictive for all to authenticated using ((select auth.uid()) is not null and coalesce((select auth.jwt()->>''is_anonymous''),''false'')=''false'')',t);
+ end loop;
+ foreach t in array array['prime_rooms','prime_board'] loop
+ execute format('create trigger prime_limit before insert on public.%I for each row execute function prime_private.limit_write()',t);
+ end loop;
+end$$;
+create function prime_private.in_room(r uuid,accepted_only boolean) returns boolean language sql stable security definer set search_path='' as $$
+ select prime_private.adult() and exists(select from public.prime_rooms a left join public.prime_members m on m.room=a.id and m.owner=auth.uid() where a.id=r and (a.author=auth.uid() or ((a.gym is not null or prime_private.friend(a.author)) and m.owner is not null and (m.accepted or not accepted_only))))
+$$;
+create function prime_private.owner_room(r uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select prime_private.adult() and exists(select from public.prime_rooms a where a.id=r and (a.author=auth.uid() or exists(select from public.prime_managers m where m.gym=a.gym and m.owner=auth.uid())))
+$$;
+create policy catalog on public.prime_cities for select to authenticated using(true);
+create policy units on public.prime_gyms for select to authenticated using(verified or prime_private.staff());
+create policy admin_gym on public.prime_managers for select to authenticated using(owner=auth.uid());
+create policy catalog_room on public.prime_rooms for select to authenticated using(prime_private.adult() and (author=auth.uid() or gym is not null or prime_private.in_room(id,false)));
+grant insert(title,goal),update(goal),delete on public.prime_rooms to authenticated;
+create policy add_group on public.prime_rooms for insert to authenticated with check(prime_private.adult() and author=auth.uid() and gym is null);
+create policy challenges on public.prime_rooms for update to authenticated using(prime_private.owner_room(id));
+create policy remove_group on public.prime_rooms for delete to authenticated using(author=auth.uid());
+grant insert(room,owner,accepted),update(accepted),delete on public.prime_members to authenticated;
+create policy room_invites on public.prime_members for select to authenticated using(owner=auth.uid() or (prime_private.in_room(room,true) and accepted and prime_private.allowed(owner)) or prime_private.owner_room(room));
+create policy enroll on public.prime_members for insert to authenticated with check(
+ prime_private.adult() and exists(select from public.prime_rooms r where r.id=room and (
+ (r.author=auth.uid() and prime_private.friend(owner) and not accepted)
+ or (r.gym is not null and owner=auth.uid() and accepted))));
+create policy accept_room on public.prime_members for update to authenticated using(owner=auth.uid() and prime_private.in_room(room,false) and not accepted) with check(owner=auth.uid() and accepted);
+create policy leave_room on public.prime_members for delete to authenticated using(owner=auth.uid() or prime_private.owner_room(room));
+grant insert(room,body,plan),delete on public.prime_board to authenticated;
+create policy board_read on public.prime_board for select to authenticated using(prime_private.in_room(room,true) and prime_private.allowed(author) and not exists(select from public.prime_mutes where target=prime_board.author));
+create policy board_write on public.prime_board for insert to authenticated with check(author=auth.uid() and prime_private.in_room(room,true));
+create policy board_delete on public.prime_board for delete to authenticated using(author=auth.uid() or prime_private.owner_room(room) or prime_private.staff());
+create policy room_profiles on public.prime_profiles for select to authenticated using(prime_private.allowed(id) and exists(select from public.prime_members m where m.owner=prime_profiles.id and m.accepted and prime_private.in_room(m.room,true)));
+grant insert(event),delete on public.prime_finish to authenticated;
+create policy finish_add on public.prime_finish for insert to authenticated with check(owner=auth.uid() and exists(select from public.prime_events e where e.id=event and e.status='accepted') and exists(select from public.prime_sessions s where s.owner=auth.uid() and s.ended is not null and s.event_id=event::text));
+create policy finish_read on public.prime_finish for select to authenticated using(exists(select from public.prime_events e where e.id=event and e.status='accepted'));
+create policy finish_delete on public.prime_finish for delete to authenticated using(owner=auth.uid());
+create policy published on public.prime_content for select to authenticated using(reviewed_on is not null);
+grant insert(draft),update(draft),delete on public.prime_programs to authenticated;
+grant insert(week,plan),update(plan),delete on public.prime_planning to authenticated;
+create policy pro on public.prime_programs for all to authenticated using(owner=auth.uid() and exists(select from public.prime_rights where owner=auth.uid() and professional));
+create policy premium on public.prime_planning for all to authenticated using(owner=auth.uid() and exists(select from public.prime_rights where owner=auth.uid() and plus_until>now()));
+create function prime_private.manage(ticket uuid,answer_text text,brand_name text,unit_name text,city_name text,state_code text,unit_id uuid,gear text[]) returns void language plpgsql security definer set search_path='' as $$
+declare cid uuid; uid uuid;
+begin
+ if not prime_private.staff() or not exists(select from public.prime_support where id=ticket and category in ('Academia','Equipamento','Correção') and answer is null) then raise exception 'unauthorized'; end if;
+ insert into public.prime_cities(city,uf) values(trim(city_name),upper(trim(state_code))) on conflict do nothing;
+ select id into cid from public.prime_cities where prime_private.normal(city)=prime_private.normal(city_name) and uf=upper(trim(state_code));
+ if unit_id is null then
+ insert into public.prime_gyms(city_id,brand,unit,verified,equipment) values(cid,trim(brand_name),trim(unit_name),true,gear) returning id into uid;
+ insert into public.prime_rooms(gym,author,title) values(uid,null,left(brand_name||' · '||unit_name,70));
+ else
+ update public.prime_gyms set city_id=cid,brand=trim(brand_name),unit=trim(unit_name),equipment=gear where id=unit_id;
+ if not found then raise exception 'unit';end if;
+ update public.prime_rooms set title=left(brand_name||' · '||unit_name,70) where gym=unit_id;
+ end if;
+ update public.prime_support set answer=answer_text where id=ticket;
+end;$$;
+create function public.prime_review_gym(ticket uuid,answer_text text,brand_name text,unit_name text,city_name text,state_code text,unit_id uuid,gear text[]) returns void language sql security invoker set search_path='' as $$select prime_private.manage($1,$2,$3,$4,$5,$6,$7,$8)$$;
+create function prime_private.metrics(g uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
+declare result jsonb; n int;
+begin
+ if g is null then
+ if not prime_private.staff() then raise exception 'unauthorized'; end if;
+ with totals as (select a.id,a.created_at,min(to_timestamp(s.ended/1000.0)) first_at,max(to_timestamp(s.ended/1000.0)) last_at from public.prime_profiles a left join public.prime_sessions s on s.owner=a.id group by a.id)
+ select jsonb_build_object('Perfis',count(*),'Ativação em 24 h',count(*) filter(where first_at<=created_at+interval '1 day'),'Primeiro treino',count(first_at),'Retorno em outro dia',count(*) filter(where last_at::date>first_at::date),'Retorno após 7 dias',count(*) filter(where last_at>=first_at+interval '7 days'),'Convites aceitos', (select count(*) from public.prime_events where status='accepted')) into result from totals;
+ else
+ if not exists(select from public.prime_managers where gym=g and owner=auth.uid()) then raise exception 'unauthorized';end if;
+ select count(*) into n from public.prime_members m join public.prime_rooms r on m.room=r.id where r.gym=g and m.accepted;
+ if n<10 then return jsonb_build_object('Amostra insuficiente','Mínimo de 10 participantes');end if;
+ select jsonb_build_object('Participantes',n,'Autores ativos em 30 dias',count(distinct b.author),'Publicações em 30 dias',count(*)) into result from public.prime_board b join public.prime_rooms r on r.id=b.room where r.gym=g and b.created_at>=now()-interval '30 days';
+ end if;
+ return result;
+end;$$;
+create function public.prime_metrics(g uuid default null) returns jsonb language sql stable security invoker set search_path='' as $$select prime_private.metrics(g)$$;
+revoke execute on all functions in schema prime_private from public,anon;
+revoke execute on function public.prime_review_gym(uuid,text,text,text,text,text,uuid,text[]), public.prime_metrics(uuid) from public,anon;
+grant execute on function public.prime_review_gym(uuid,text,text,text,text,text,uuid,text[]),public.prime_metrics(uuid),prime_private.manage(uuid,text,text,text,text,text,uuid,text[]),prime_private.metrics(uuid),prime_private.in_room(uuid,boolean),prime_private.owner_room(uuid),prime_private.normal(text) to authenticated;
+
+-- Requer Storage do Supabase.
+
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types) values ('prime-media','prime-media',false,196608,array['image/jpeg']);
+alter table public.prime_posts add constraint prime_media_post check(media is null or (split_part(media,'/',1)=author::text and media ~ '^[a-f0-9-]+/post-[a-f0-9-]+\.jpg$'));
+alter table public.prime_stories add constraint prime_media_story check(media is null or (split_part(media,'/',1)=author::text and media ~ '^[a-f0-9-]+/story-[a-f0-9-]+\.jpg$'));
+create unique index prime_post_file on public.prime_posts(media);
+create unique index prime_story_file on public.prime_stories(media);
+create policy prime_files_add on storage.objects for insert to authenticated with check(
+ bucket_id='prime-media' and split_part(name,'/',1)=(select auth.uid())::text and name ~ '^[a-f0-9-]+/(post|story)-[a-f0-9-]+\.jpg$' and prime_private.adult() and coalesce(auth.jwt()->>'is_anonymous','false')='false');
+create policy prime_files_read on storage.objects for select to authenticated using(
+ bucket_id='prime-media' and coalesce(auth.jwt()->>'is_anonymous','false')='false' and
+ (split_part(name,'/',1)=(select auth.uid())::text or exists(select from public.prime_posts p where p.media=storage.objects.name) or exists(select from public.prime_stories s where s.media=storage.objects.name)));
+create policy prime_files_delete on storage.objects for delete to authenticated using(bucket_id='prime-media' and split_part(name,'/',1)=(select auth.uid())::text and coalesce(auth.jwt()->>'is_anonymous','false')='false');
+
+
+-- Autorizações e vinculação de unidade sem sobrepor o local digitado livremente.
+alter table public.prime_events add column gym_id uuid references public.prime_gyms;
+grant insert(gym_id),update(gym_id) on public.prime_events to authenticated;
+create function prime_private.event_unit() returns trigger language plpgsql set search_path='' as $$
+begin
+ if new.gym_id is not null and not exists(select from public.prime_gyms where id=new.gym_id and verified) then raise exception 'unit';end if;
+ if tg_op='UPDATE' and new.gym_id is distinct from old.gym_id then
+ if auth.uid()<>old.author or old.status='cancelled' or new.starts_at<=now() then raise exception 'unit';end if;
+ new.status:=case when new.guest is null then 'solo' else 'pending' end;
+ end if;
+ return new;
+end;$$;
+create trigger prime_check_unit before insert or update on public.prime_events for each row execute function prime_private.event_unit();
+-- Valida a estrutura mínima e impede anexar dados privados a fichas.
+create function prime_private.check_plan(v jsonb) returns boolean language plpgsql immutable set search_path='' as $$
+declare x jsonb; s jsonb;
+begin
+ if v is null then return true;end if;
+ if jsonb_typeof(v)<>'object' or jsonb_typeof(v->'items') is distinct from 'array' or jsonb_array_length(v->'items') not between 1 and 35 or coalesce(length(v->>'name'),0) not between 1 and 60 or v-ARRAY['items','name']<>'{}' then return false;end if;
+ for x in select value from jsonb_array_elements(v->'items') loop
+ if jsonb_typeof(x)<>'object' or x-ARRAY['name','group','gear','unit','body','sides','cue','optional','sets','rest','variant']<>'{}' or jsonb_typeof(x->'sets') is distinct from 'array' or jsonb_array_length(x->'sets') not between 1 and 15 or coalesce(length(x->>'name'),0) not between 1 and 80 or coalesce((x->>'rest')::int,-1) not between 0 and 600 then return false;end if;
+ for s in select value from jsonb_array_elements(x->'sets') loop
+ if s-ARRAY['min','max','note']<>'{}' or coalesce((s->>'min')::int,-1) not between 1 and 9999 or coalesce((s->>'max')::int,-1) not between (s->>'min')::int and 9999 or length(coalesce(s->>'note',''))>120 then return false;end if;
+ end loop;
+ end loop;
+ return true;
+exception when others then return false;
+end;$$;
+-- Não bloqueia a migração de linhas legadas.
+alter table public.prime_posts add constraint prime_post_plan check(prime_private.check_plan(shared)) not valid;
+alter table public.prime_stories add constraint prime_story_plan check(prime_private.check_plan(shared)) not valid;
+alter table public.prime_messages add constraint prime_dm_plan check(prime_private.check_plan(shared)) not valid;
+alter table public.prime_events add constraint prime_event_plan check(prime_private.check_plan(plan)) not valid;
+alter table public.prime_board add constraint prime_board_plan check(prime_private.check_plan(plan)) not valid;
+-- Relatório premium individual. O banco sempre lê o titular autenticado.
+create function public.prime_plus_report() returns table(muscle text,load_kind text,sessions bigint,working_sets bigint,peak numeric) language sql stable security invoker set search_path='' as $$
+ select t.muscle,t.load_kind,count(distinct s.id),count(*),max(t.weight)
+ from public.prime_sets t join public.prime_sessions s on s.owner=t.owner and t.session_id=s.id
+ where s.owner=auth.uid() and s.ended>extract(epoch from (now()-interval '90 days'))*1000 and t.done and not t.warm and t.unit='rep'
+ and exists(select from public.prime_rights where owner=auth.uid() and plus_until>now())
+ group by t.muscle,t.load_kind order by 4 desc
+$$;
+revoke execute on function prime_private.event_unit(),prime_private.check_plan(jsonb),public.prime_plus_report() from public,anon;
+grant execute on function prime_private.check_plan(jsonb),public.prime_plus_report() to authenticated;
+-- Fila de limpeza para o processo servidor. Nunca editar storage.objects diretamente.
+grant select on public.prime_posts,public.prime_stories to service_role;
+create function prime_private.orphans() returns table(path text) language sql stable security definer set search_path='' as $$
+ select o.name from storage.objects o where o.bucket_id='prime-media' and o.created_at<now()-interval '1 hour'
+ and not exists(select from public.prime_posts p where p.media=o.name)
+ and not exists(select from public.prime_stories s where s.media=o.name and s.created_at>now()-interval '24 hours')
+ order by o.created_at limit 200
+$$;
+create function public.prime_orphans() returns table(path text) language sql stable security invoker set search_path='' as $$select * from prime_private.orphans()$$;
+revoke execute on function prime_private.orphans(),public.prime_orphans() from public,anon,authenticated;
+grant usage on schema prime_private to service_role;
+grant execute on function prime_private.orphans(),public.prime_orphans() to service_role;
+
+
+-- Objetos de progresso só podem ser lidos pelo próprio titular.
+-- A restrição de caminho em posts e stories impede anexar uma foto privada.
+create policy prime_progress_upload on storage.objects for insert to authenticated with check(
+ bucket_id='prime-media' and split_part(name,'/',1)=auth.uid()::text and name ~ '^[a-f0-9-]+/progress-[a-f0-9-]+\.jpg$'
+ and coalesce(auth.jwt()->>'is_anonymous','false')='false');
+create or replace function prime_private.orphans() returns table(path text) language sql stable security definer set search_path='' as $$
+ select o.name from storage.objects o where o.bucket_id='prime-media' and o.created_at<now()-interval '1 hour'
+ and o.name ~ '^[a-f0-9-]+/(story|post)-[a-f0-9-]+\.jpg$'
+ and not exists(select from public.prime_posts p where p.media=o.name)
+ and not exists(select from public.prime_stories s where s.media=o.name and s.created_at>now()-interval '24 hours')
+ order by o.created_at limit 200
+$$;
+-- Um convite de grupo não pode revelar uma relação entre terceiros.
+create policy only_active_members on public.prime_members as restrictive for select to authenticated using(owner=auth.uid() or (prime_private.allowed(owner) and prime_private.in_room(room,true)));
+create index prime_room_author on public.prime_rooms(author,created_at);
+create index prime_story_viewer on public.prime_stories(viewer);
+create index prime_mute_target on public.prime_mutes(target);
+create index prime_event_unit on public.prime_events(gym_id);
+create index prime_program_owner on public.prime_programs(owner);
+create index prime_finish_owner on public.prime_finish(owner);
+
+-- Índice de relacionamento da unidade e restrição de execução direta do event trigger gerenciado.
+create index if not exists prime_managers_gym_idx on public.prime_managers(gym);
+do $$ begin
+ if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='rls_auto_enable' and p.pronargs=0 and p.prorettype='event_trigger'::regtype) then
+  revoke execute on function public.rls_auto_enable() from public,anon,authenticated;
+ end if;
+end $$;
+commit;

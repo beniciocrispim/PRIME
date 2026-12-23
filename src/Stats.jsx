@@ -1,0 +1,315 @@
+import { Comparison } from './Extras.jsx'
+import { isWarm } from './core.js'
+import React, { useState } from 'react'
+import { TrendingUp, ArrowDownToLine, ChevronLeft, ChevronRight, Trophy } from 'lucide-react'
+import { useApp, Head, Segments, Empty, Icon, download } from './ui.jsx'
+import { Record } from './Home.jsx'
+import {
+  num,
+  goalPoints,
+  identity,
+  performed,
+  dateLabel,
+  keyDay,
+  weight,
+  dateAt,
+  dayIndex,
+  days,
+  unit,
+} from './core.js'
+export function Stats() {
+  const { data, go } = useApp(),
+    { history } = data
+  const [month, offset] = useState(0),
+    [day, selectDay] = useState(''),
+    [choose, select] = useState(''),
+    [metric, set] = useState('weight')
+  const names = [
+    ...new Set(
+      history.flatMap((h) =>
+        h.items.filter((x) => performed(x).some((s) => !isWarm(s))).map(identity),
+      ),
+    ),
+  ]
+  const name = names.includes(choose) ? choose : names[0],
+    points = goalPoints(history, name),
+    last = points.at(-1)
+  const labels = { weight: 'kg', volume: 'kg', reps: last?.unit }
+  const [at, focus] = useState(null),
+    idx = Math.min(at ?? points.length - 1, points.length - 1)
+  const max = Math.max(...points.map((p) => p[metric]), 1)
+  const position = (i) => (points.length === 1 ? 260 : 25 + (i * 470) / (points.length - 1))
+  const y = (i) => 156 - (points[i][metric] * 128) / max
+  const path = points.map((p, i) => (i ? 'L' : 'M') + position(i) + ',' + y(i)).join(' ')
+  const date = new Date(),
+    first = new Date(date.getFullYear(), date.getMonth() + month, 1)
+  const monthly = history.filter((h) => keyDay(h.end).slice(0, 7) === keyDay(first).slice(0, 7))
+  const list = day ? monthly.filter((h) => keyDay(h.end) === day) : monthly
+  const change = (dir) => {
+    offset(month + dir)
+    selectDay('')
+  }
+  const csv = () => {
+    const cell = (x) =>
+      '"' +
+      String(x)
+        .replace(/^[\s\u0000-\u001f]*[=+@-]/, "'$&")
+        .replaceAll('"', '""') +
+      '"'
+    const rows = history.flatMap((h) =>
+      h.items.flatMap((x) =>
+        x.sets
+          .map((s, i) =>
+            s.done
+              ? [
+                  keyDay(h.end),
+                  h.name,
+                  identity(x),
+                  i + 1,
+                  num(s.weight),
+                  s.reps,
+                  unit(x),
+                  isWarm(s) ? 'Aquecimento' : 'Trabalho',
+                  s.rir ?? '',
+                  s.comment || '',
+                  x.setup || '',
+                ]
+                  .map(cell)
+                  .join(';')
+              : null,
+          )
+          .filter(Boolean),
+      ),
+    )
+    download(
+      'PRIME-historico.csv',
+      '\ufeffData;Treino;Exercício;Série;Kg;Quantidade;Unidade;Tipo;RIR;Nota;Ajuste\n' +
+        rows.join('\n'),
+      'text/csv;charset=utf-8',
+    )
+  }
+  return (
+    <div className="stack">
+      <Head
+        title="Evolução"
+        kicker="Meus resultados"
+        action={
+          <button disabled={!history.length} onClick={csv} className="secondary">
+            <ArrowDownToLine />
+            CSV
+          </button>
+        }
+      />
+      {history.length > 0 && <Comparison />}
+      {!history.length ? (
+        <>
+          <Empty icon={TrendingUp}>
+            Faça um treino para ver o histórico de cargas e os gráficos.
+          </Empty>
+          <button className="primary" onClick={() => go('plans')}>
+            Escolher treino
+          </button>
+        </>
+      ) : (
+        <div className="homeGrid">
+          <div className="stack">
+            {points.length > 0 && (
+              <div className="card stack">
+                <div className="row spread">
+                  <h2>Por exercício</h2>
+                  <TrendingUp className="lime" />
+                </div>
+                <select
+                  aria-label="Exercício"
+                  value={name}
+                  onChange={(e) => {
+                    select(e.target.value)
+                    focus(null)
+                    set('weight')
+                  }}
+                >
+                  {names.map((n) => (
+                    <option key={n}>{n}</option>
+                  ))}
+                </select>
+                <Segments
+                  options={[
+                    ['weight', 'Carga'],
+                    ['reps', last.unit === 's' || last.unit === 'min' ? 'Tempo' : 'Reps'],
+                    ['volume', 'Volume'],
+                  ]}
+                  value={metric}
+                  onChange={set}
+                />
+                <div className="row spread">
+                  <div>
+                    <small>{dateLabel(points[idx].date, true)}</small>
+                    <h2>
+                      {num(points[idx][metric])} {labels[metric]}
+                    </h2>
+                  </div>
+                  <div>
+                    <small className="row">
+                      <Trophy size={15} /> Melhor marca
+                    </small>
+                    <h3 className="lime">
+                      {num(Math.max(...points.map((t) => t[metric])))} {labels[metric]}
+                    </h3>
+                  </div>
+                </div>
+                <svg
+                  viewBox="0 0 520 180"
+                  className="chart"
+                  role="img"
+                  aria-label="Gráfico do histórico por treino"
+                >
+                  <defs>
+                    <linearGradient id="chart" x1="0" y1="0" x2="0" y2="1">
+                      <stop stopColor="#c0fa49" stopOpacity=".28" />
+                      <stop offset="1" stopColor="#c0fa49" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {[28, 60, 92, 124, 156].map((l) => (
+                    <path key={l} d={'M0 ' + l + 'H520'} stroke="#32363a" strokeDasharray="5 5" />
+                  ))}
+                  <path d={path + 'V161H' + position(0) + 'Z'} fill="url(#chart)" />
+                  <path
+                    d={path}
+                    stroke="#c0fa49"
+                    strokeWidth="4"
+                    strokeLinejoin="round"
+                    fill="none"
+                  />
+                  {points.map((t, i) => (
+                    <g key={i} onClick={() => focus(i)}>
+                      <circle
+                        cx={position(i)}
+                        cy={y(i)}
+                        r={i === idx ? 9 : 5}
+                        fill={i === idx ? 'white' : '#c0fa49'}
+                      />
+                      <circle cx={position(i)} cy={y(i)} r="19" fill="transparent" />
+                    </g>
+                  ))}
+                </svg>
+                <div className="row spread">
+                  <Icon
+                    label="Registro anterior"
+                    icon={ChevronLeft}
+                    onClick={() => focus(idx - 1)}
+                    disabled={!idx}
+                  />
+                  <b>
+                    {idx + 1} de {points.length} registros
+                  </b>
+                  <Icon
+                    label="Próximo registro"
+                    icon={ChevronRight}
+                    disabled={idx === points.length - 1}
+                    onClick={() => focus(idx + 1)}
+                  />
+                </div>
+                <div className="wrap">
+                  {points[idx].sets.map((t, i) => (
+                    <span key={i} className="pill">
+                      {num(t.weight)} kg × {t.reps}
+                    </span>
+                  ))}
+                </div>
+                <small>
+                  {metric === 'volume'
+                    ? 'O volume soma kg × repetições, com ajuste para pares e anilhas por lado. Para séries por lado, contamos os dois lados. Séries por tempo ficam de fora.'
+                    : 'O gráfico mostra o maior valor registrado em uma série por treino.'}
+                </small>
+              </div>
+            )}
+            <div className="card stack">
+              <h2>Volume por músculo</h2>
+              <small>Séries de trabalho nos últimos 30 dias</small>
+              {Object.entries(
+                history
+                  .filter((h) => h.end >= dateAt(-30))
+                  .flatMap((h) => h.items)
+                  .reduce(
+                    (a, x) => ({
+                      ...a,
+                      [x.group]: (a[x.group] || 0) + performed(x).filter((s) => !isWarm(s)).length,
+                    }),
+                    {},
+                  ),
+              )
+                .filter(([, n]) => n > 0)
+                .sort((a, b) => b[1] - a[1])
+                .map(([k, n], i, list) => (
+                  <div key={k} className="bar row">
+                    <b>{k}</b>
+                    <div className="line grow">
+                      <i style={{ width: (100 * n) / list[0][1] + '%' }} />
+                    </div>
+                    {n}
+                  </div>
+                ))}
+            </div>
+          </div>
+          <div className="stack">
+            <div className="card stack">
+              <div className="row spread">
+                <Icon label="Mês anterior" icon={ChevronLeft} onClick={() => change(-1)} />
+                <b className="capitalize">
+                  {first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}
+                </b>
+                <Icon
+                  label="Mês seguinte"
+                  icon={ChevronRight}
+                  disabled={!month}
+                  onClick={() => change(1)}
+                />
+              </div>
+              <div className="cal">
+                {days.map((d) => (
+                  <small key={d}>{d}</small>
+                ))}
+                {Array.from({ length: dayIndex(first) }, (_, i) => (
+                  <i key={i} />
+                ))}
+                {Array.from(
+                  { length: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate() },
+                  (_, i) => {
+                    const k = keyDay(dateAt(i, first)),
+                      has = monthly.some((h) => keyDay(h.end) === k)
+                    return (
+                      <button
+                        key={k}
+                        disabled={!has}
+                        aria-pressed={k === day}
+                        onClick={() => selectDay(day === k ? '' : k)}
+                      >
+                        {i + 1}
+                      </button>
+                    )
+                  },
+                )}
+              </div>
+              <div className="row spread">
+                <b>{monthly.length} treinos</b>
+                <b>{num(monthly.reduce((s, h) => s + weight(h), 0))} kg</b>
+              </div>
+            </div>
+            <div className="row spread">
+              <h2>Histórico</h2>
+              {day && (
+                <button className="link" onClick={() => selectDay('')}>
+                  Ver mês todo
+                </button>
+              )}
+            </div>
+            {list.map((h) => (
+              <Record key={h.id} h={h} />
+            ))}
+            {!list.length && <Empty>Nenhum treino nesse mês.</Empty>}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

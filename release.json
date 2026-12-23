@@ -1,0 +1,25 @@
+{
+  "version": "2.0.0",
+  "projectRef": "roajvrqssxckykuvbbnq",
+  "evidence": {
+    "authAndRecovery": "",
+    "twoDevicesAndThirdAccount": "",
+    "policiesAndStorage": "",
+    "offlineAndConflict": "",
+    "pwaInstallAndUpgrade": "",
+    "backupAndRestore": "",
+    "privacyAgeAndSupport": "",
+    "socialAndAlerts": "",
+    "contentReview": ""
+  },
+  "observations": {
+    "date": "2026-12-23",
+    "database": "Oito migrações aplicadas. 28/28 tabelas com RLS; bucket privado; quatro tabelas Realtime. Banco vazio pós-QA.",
+    "auth": "Login, senha incorreta, identidade e renovação de sessão verificados via SDK para três contas sintéticas; entrega e recuperação de e-mail pendentes.",
+    "security": "Modo protegido, amizade, cofre, revisões e isolamento de A/B/C e Storage verificados; falta matriz exaustiva em aparelhos.",
+    "social": "Mensagem, Realtime, recibo, aviso, story direcionado, agenda e grupo testados; fluxo por interface e push ainda pendentes.",
+    "cleanup": "Exclusão de B preservou perfil e cofre de A; 28 tabelas, Auth e bucket vazios após QA.",
+    "local": "24 testes aprovados; build conectado e revisão local gerados.",
+    "pending": "As evidências de liberação completa continuam vazias até concluir todos os ensaios de cada requisito."
+  }
+}

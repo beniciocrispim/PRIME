@@ -1,0 +1,957 @@
+:root {
+  --accent: var(--lime);
+  --tone: #46591b;
+  --ring: #dbff94;
+}
+.tone0 {
+  --accent: #bcf955;
+  --tone: #435719;
+  --ring: #e2ffa2;
+}
+.tone1 {
+  --accent: #bb9aff;
+  --tone: #50347c;
+  --ring: #ffc2e1;
+}
+.tone2 {
+  --accent: #7de2ff;
+  --tone: #155a82;
+  --ring: #8d9aff;
+}
+.tone3 {
+  --accent: #ff906e;
+  --tone: #812d36;
+  --ring: #ffb8d2;
+}
+.tone4 {
+  --accent: #ffd570;
+  --tone: #705218;
+  --ring: #ff8965;
+}
+.navSymbol,
+.relative,
+.bell {
+  display: inline-flex;
+  position: relative;
+}
+.navSymbol {
+  align-items: center;
+  justify-content: center;
+}
+.count {
+  height: 20px;
+  min-width: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lime);
+  color: #101309;
+  border-radius: 99px;
+  padding: 1px 5px;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  flex: none;
+  letter-spacing: 0;
+}
+.navSymbol .count,
+.bell .count {
+  position: absolute;
+  top: -10px;
+  right: -13px;
+  box-shadow: 0 0 0 2px #141719;
+}
+.bell .count {
+  top: -3px;
+  right: -5px;
+}
+.desktopNav button:last-child {
+  display: inline-flex;
+}
+.desktopNav .navSymbol:empty,
+.desktopNav .mobileChart,
+.tools .mobileChart {
+  display: none;
+}
+.desktopNav .count {
+  position: static;
+  height: 18px;
+  min-width: 18px;
+  font-size: 11px;
+}
+.desktopNav button {
+  gap: 0;
+}
+.desktopNav .count {
+  margin-right: 6px;
+}
+.desktopNav button.selected {
+  color: var(--lime);
+}
+.mobileNav button:last-child {
+  display: none;
+}
+.homeSocial {
+  border: 1px solid var(--edge);
+  border-radius: 21px;
+  background: #131618;
+  padding: 18px;
+}
+.homeSocial .tipLine {
+  margin-top: 15px;
+}
+.homeSocial .nextMeet > .row {
+  margin-bottom: 9px;
+}
+.nextMeet .link {
+  min-height: 36px;
+}
+.nextMeet h2 {
+  font-size: 26px;
+}
+.calendarRow,
+.tipLine {
+  width: 100%;
+  flex-shrink: 0;
+  min-height: 84px;
+  background: #17191c;
+  border: 1px solid var(--edge);
+  border-radius: 17px;
+  padding: 15px;
+  text-align: left;
+}
+.calendarRow .dateTile {
+  color: var(--lime);
+  text-align: center;
+  min-width: 70px;
+  border-right: 1px solid #ffffff20;
+  padding-right: 13px;
+}
+.dateTile b {
+  font:
+    700 27px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.35px;
+}
+.dateTile small {
+  font-size: 13px;
+}
+.homeSocial .calendarRow {
+  background: #1f251c;
+  border-color: #343f28;
+  padding: 12px 10px;
+  gap: 10px;
+}
+.calendarRow .grow small,
+.tipLine .grow small {
+  font-size: 13px;
+  line-height: 1.35;
+  margin-top: 3px;
+}
+.calendarRow .grow b {
+  line-height: 1.25;
+  display: block;
+}
+.tipLine {
+  font-size: 15px;
+  gap: 10px;
+  padding: 8px 0 0;
+  background: none;
+  border: 0;
+  min-height: 60px;
+}
+.tipLine .grow small {
+  margin: 0 0 4px;
+}
+.squareTag {
+  display: inline-grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  min-width: 45px;
+  border-radius: 14px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, #111317);
+}
+.agendaWeek .link {
+  min-height: 36px;
+}
+.weekSetting {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) minmax(100px, 122px);
+  align-items: center;
+  gap: 12px;
+}
+.weekSetting input,
+.weekSetting select {
+  padding: 8px;
+  width: 100%;
+}
+.weekSetting input:disabled {
+  opacity: 0.35;
+}
+.dateInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.dateInputs > * {
+  min-width: 0;
+}
+.dateInputs input {
+  padding-inline: 9px;
+}
+.self {
+  align-self: flex-start;
+}
+.attention {
+  border: 1px solid #554529;
+  background: #241f16;
+  padding: 13px;
+  color: #f5d291;
+  border-radius: 12px;
+}
+.profileNav,
+.shareWays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.shareWays {
+  grid-template-columns: repeat(auto-fit, minmax(75px, 1fr));
+  margin-bottom: 4px;
+}
+.shareWays button {
+  flex-direction: column;
+  font-size: 14px;
+}
+.shareWays button span,
+.circlePlus {
+  background: var(--tint);
+  color: var(--lime);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+.sharePeople {
+  max-height: 275px;
+  overflow: auto;
+}
+.sharePeople > button,
+.notice,
+.inbox button.left {
+  padding: 13px 0;
+  width: 100%;
+  border-radius: 0;
+  text-align: left;
+}
+.sharePeople > button + button,
+.notice + .notice,
+.inbox button.left + button.left,
+.checkMsg + .checkMsg {
+  border-top: 1px solid var(--edge);
+}
+.checkMsg {
+  padding: 12px 0;
+}
+.checkMsg input {
+  min-height: 0;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  outline: none;
+  accent-color: var(--lime);
+}
+.outside {
+  justify-content: center;
+}
+.outside button {
+  flex: auto;
+}
+.quote {
+  background: #0e1012;
+  border-radius: 16px;
+  padding: 15px;
+  max-height: 200px;
+  overflow: auto;
+}
+.storyRail,
+.friendStrip,
+.tipTabs {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+  align-items: flex-start;
+}
+.storyRail::-webkit-scrollbar,
+.friendStrip::-webkit-scrollbar,
+.tipTabs::-webkit-scrollbar {
+  display: none;
+}
+.storyRail {
+  gap: 15px;
+  padding: 2px 0;
+  flex-shrink: 0;
+}
+.storyUser,
+.friendStrip button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-width: 63px;
+  max-width: 76px;
+}
+.storyUser small,
+.friendStrip button small {
+  color: #e3e6ec;
+  font-size: 13px;
+  letter-spacing: 0;
+  max-width: 76px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.newStory,
+.storyRing {
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.storyRing {
+  background: linear-gradient(55deg, var(--accent), var(--ring));
+  position: relative;
+  isolation: isolate;
+}
+.storyRing:before {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  background: var(--bg);
+  border-radius: 50%;
+  z-index: -1;
+}
+.storyRing .avatar {
+  background-color: color-mix(in srgb, var(--accent) 19%, #111319);
+  color: var(--ring);
+}
+.storyRing.watched {
+  background: #55575c;
+}
+.newStory {
+  border: 1.8px dashed #b2dc6b;
+  background: #1d2517;
+  color: var(--lime);
+}
+.newStory svg.lucide {
+  width: 26px;
+  height: 26px;
+}
+.socialPlus {
+  color: var(--muted);
+  border-color: #52575e;
+  background: #181b1c;
+}
+.storyArt {
+  position: relative;
+  width: 100%;
+  height: min(53dvh, 525px);
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 60% 12%, var(--tone), #101310 98%);
+  display: flex;
+  align-items: flex-end;
+  text-align: left;
+}
+.storyArt:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#fff2 0.9px, transparent 1px) 0 0/11px 11px;
+  mask-image: linear-gradient(#000, transparent);
+  z-index: -1;
+}
+.storyArt > img,
+.storyArt > .map {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  width: 100%;
+  height: 82%;
+  object-position: top center;
+  mask-image: linear-gradient(#000 60%, transparent);
+  z-index: -1;
+}
+.storyArt.pictured > img {
+  height: 100%;
+  object-position: center;
+  mask-image: none;
+}
+.storyArt.pictured:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#0007, transparent 25%, #0003 45%, #000e);
+}
+.storyArt .slashes {
+  position: absolute;
+  transform: rotate(-19deg) scale(3);
+  left: 26%;
+  top: 27%;
+  opacity: 0.14;
+  z-index: -1;
+  white-space: nowrap;
+}
+.storyCaption {
+  padding: 24px;
+  width: 100%;
+  max-height: 79%;
+  overflow-y: auto;
+}
+.storyWords {
+  font:
+    700 clamp(26px, 5.6vw, 38px)/1.05 Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  white-space: pre-line;
+  text-shadow: 0 2px 14px #090a0a;
+  letter-spacing: 0.25px;
+}
+.storyWords.long {
+  font:
+    700 18px/1.35 DM,
+    sans-serif;
+  text-transform: none;
+}
+.storyPlan {
+  background: #121513b5;
+  border: 1px solid #ffffff38;
+  border-radius: 14px;
+  margin-top: 14px;
+  padding: 12px;
+  color: var(--accent);
+  backdrop-filter: blur(9px);
+}
+.storyPlan small {
+  color: #fff;
+  font-size: 13px;
+}
+.storyArt.compact {
+  height: 185px;
+}
+.storyArt.compact .storyCaption {
+  padding: 15px;
+  max-height: 95%;
+}
+.compact .storyWords {
+  font-size: 24px;
+}
+.compact .storyWords.long {
+  font-size: 14px;
+}
+.compact .storyPlan {
+  font-size: 14px;
+  padding: 7px 12px;
+  margin-top: 8px;
+}
+.compact .map {
+  max-width: 62%;
+  left: 44%;
+}
+.colors {
+  gap: 7px;
+}
+.colors button {
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  color: #101419;
+  background: var(--accent);
+}
+.colors button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px #111,
+    0 0 0 3px #fff;
+}
+.storyBars {
+  display: flex;
+  gap: 5px;
+}
+.storyBars span,
+.storyBars i {
+  display: block;
+  height: 4px;
+  border-radius: 8px;
+}
+.storyBars span {
+  flex: 1;
+  background: #ffffff35;
+}
+.storyBars i {
+  background: var(--lime);
+  transition: width 0.1s linear;
+}
+.storyDisplay {
+  position: relative;
+}
+.storyOverlay {
+  position: absolute;
+  inset: 9px 12px auto 15px;
+  font-size: 13px;
+  text-shadow: 0 2px 4px #000;
+}
+.storyPrev,
+.storyNext {
+  position: absolute;
+  top: 25%;
+  height: 36%;
+  width: 13%;
+  color: white;
+  text-shadow: 0 4px 4px black;
+}
+.storyPrev {
+  left: 0;
+}
+.storyNext {
+  right: 0;
+}
+.storyPrev:disabled {
+  opacity: 0;
+}
+.tipTabs {
+  gap: 9px;
+  align-items: center;
+}
+.tipTabs button {
+  flex: none;
+}
+.tipTabs [aria-pressed='true'],
+.soft[aria-pressed='true']:not(.liked) {
+  background: var(--tint);
+  color: var(--lime);
+  border-color: #53653b;
+}
+.tipCard {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 6%, #15171a), #15171a 62%);
+}
+.tipCard a {
+  color: var(--accent);
+  font-size: 14px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: start;
+}
+.tipCard a svg.lucide {
+  width: 16px;
+}
+.notice {
+  font-weight: 400;
+}
+.notice .dot {
+  flex-shrink: 0;
+}
+.notice .relative i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  right: -2px;
+  bottom: -2px;
+  width: 22px;
+  height: 22px;
+  background: #272b31;
+  color: white;
+  box-shadow: 0 0 0 2px #17191c;
+}
+.notice .relative i svg.lucide {
+  width: 13px;
+  height: 13px;
+}
+.notice.new .relative i {
+  color: #141618;
+  background: var(--lime);
+}
+.notice small {
+  font-size: 13px;
+  line-height: 1.4;
+  margin-top: 4px;
+}
+.notice:not(.new) {
+  color: #b0b6bd;
+}
+.inbox button.left {
+  gap: 15px;
+  min-height: 82px;
+}
+.inbox .grow > .row + .row {
+  margin-top: 6px;
+}
+.inbox .unseen .ellipsis {
+  color: white;
+  font-weight: 700;
+}
+.ellipsis {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: 1;
+}
+.inChat {
+  height: calc(100dvh - 155px);
+  min-height: 390px;
+}
+.container:has(.inChat) {
+  padding-bottom: 16px;
+}
+.chatBox.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.chatTop,
+.sendLine,
+.attach,
+.meetBanner {
+  flex: none;
+  padding: 15px;
+}
+.chatTop {
+  border-bottom: 1px solid var(--edge);
+}
+.chatTop .icon {
+  background: transparent;
+  border: 0;
+  min-width: 40px;
+}
+.chatTop .chatMeet {
+  color: var(--lime);
+  background: var(--tint);
+}
+.chatBox .thread {
+  flex: 1;
+  max-height: none;
+  min-height: 0;
+  padding: 16px;
+  gap: 14px;
+  background: #101214;
+}
+.thread .dayStamp {
+  align-self: center;
+  margin: 6px 0;
+  font-size: 12px;
+}
+.meetBanner {
+  font-size: 14px;
+  color: var(--lime);
+  background: #212a1b;
+  text-align: left;
+  border-radius: 0;
+}
+.meetBanner svg.lucide {
+  height: 18px;
+  width: 18px;
+}
+.thread .empty {
+  margin: auto 0;
+  width: 100%;
+}
+.sendLine {
+  border-top: 1px solid var(--edge);
+}
+.sendLine .primary,
+.sendLine .icon {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+}
+.bubble .shared {
+  background: #0003;
+  padding: 8px;
+  gap: 8px;
+  max-width: 100%;
+  margin: 10px 0 0;
+  font-size: 14px;
+}
+.bubble .shared .thumb {
+  width: 42px;
+  height: 42px;
+}
+.chatBox .bubble {
+  max-width: min(85%, 480px);
+  flex: none;
+}
+.bubble .prose {
+  min-width: 95px;
+}
+.feedReactions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 1040px) and (min-width: 821px) {
+  .desktopNav button {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  .tools {
+    gap: 8px;
+  }
+  .tools .badge {
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+  .brand {
+    font-size: 29px;
+  }
+  .brand svg {
+    width: 32px;
+  }
+  .desktopNav .count {
+    display: none;
+  }
+  .top > .row {
+    padding-inline: 13px;
+  }
+}
+@media (max-width: 900px) and (min-width: 821px) {
+  .desktopNav button {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .brand {
+    gap: 3px;
+  }
+}
+@media (max-width: 820px) {
+  .tools .mobileChart {
+    display: inline-flex;
+  }
+  .top .tools {
+    gap: 9px;
+  }
+  .mobileNav button:nth-child(n) {
+    width: 20%;
+    min-width: 0;
+    max-width: 135px;
+    font-size: 12px;
+  }
+  .mobileNav button {
+    position: relative;
+  }
+  .mobileNav .selected:before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    width: 34px;
+    height: 3px;
+    border-radius: 0 0 12px 12px;
+    background: var(--lime);
+  }
+  .mobileNav button .navSymbol .count {
+    height: 17px;
+    min-width: 17px;
+    font-size: 10px;
+    top: -6px;
+    right: -12px;
+  }
+  .mobileNav button:last-child {
+    display: none;
+  }
+  .homeSocial {
+    padding: 0;
+    background: transparent;
+    border: none;
+  }
+  .homeSocial .tipLine {
+    border-radius: 15px;
+    padding: 12px;
+    background: var(--card);
+    border: 1px solid var(--edge);
+  }
+  .storyRail {
+    gap: 14px;
+  }
+  .storyUser {
+    min-width: 60px;
+  }
+  .storyUser small {
+    font-size: 12px;
+  }
+  .container > .head {
+    margin-bottom: 14px;
+  }
+  .homeMain.stack {
+    gap: 15px;
+  }
+  .container:has(.inChat) {
+    padding: 0 0 calc(72px + env(safe-area-inset-bottom));
+  }
+  .inChat {
+    height: calc(100dvh - 139px - env(safe-area-inset-bottom));
+    min-height: 335px;
+  }
+  .inChat .chatBox.card {
+    border: 0;
+    border-radius: 0;
+  }
+  .chatTop,
+  .sendLine,
+  .meetBanner,
+  .attach {
+    padding: 11px;
+  }
+  .chatBox .thread {
+    padding: 12px;
+  }
+  .inChat .chatTop {
+    gap: 5px;
+  }
+  .chatTop .avatar {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 14px !important;
+  }
+  .chatTop .grow {
+    gap: 8px;
+  }
+  .chatTop .grow small {
+    font-size: 13px;
+  }
+  .homeMain .storyRail {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 480px) {
+  .homeMain .storyRail {
+    gap: 10px;
+  }
+  .tools .badge {
+    font-size: 10px;
+    padding: 5px 7px;
+  }
+  .tools .icon {
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+  .storyUser small {
+    max-width: 66px;
+  }
+  .storyUser {
+    min-width: 62px;
+  }
+  .notice .row {
+    gap: 6px;
+  }
+  .notice .grow {
+    font-size: 15px;
+  }
+  .weekSetting {
+    grid-template-columns: 29px minmax(0, 1fr) 105px;
+    gap: 7px;
+  }
+  .weekSetting select,
+  .weekSetting input {
+    font-size: 14px;
+    padding-inline: 5px;
+  }
+  .weekSetting b {
+    font-size: 14px;
+  }
+  .weekSetting input:disabled {
+    opacity: 0.35;
+  }
+  .agendaWeek.card {
+    padding: 11px;
+    gap: 12px;
+  }
+  .agendaWeek .week {
+    gap: 5px;
+  }
+  .agendaWeek .week button {
+    border-radius: 12px;
+  }
+  .feedReactions {
+    gap: 6px;
+  }
+  .feedReactions .soft {
+    padding-inline: 10px;
+  }
+  .chatTop .grow b {
+    font-size: 14px;
+  }
+}
+@media (max-width: 365px) {
+  .top .tools {
+    gap: 5px;
+  }
+  .tools .icon {
+    min-width: 32px;
+    height: 34px;
+    min-height: 34px;
+  }
+  .tools .badge {
+    font-size: 0;
+    padding: 5px 7px;
+  }
+  .tools .badge:after {
+    content: 'Demo';
+    font-size: 11px;
+  }
+  .colors button {
+    width: 28px;
+    height: 28px;
+  }
+  .colors {
+    gap: 5px;
+  }
+  .storyUser,
+  .friendStrip button {
+    min-width: 58px;
+  }
+  .storyUser small {
+    font-size: 11px;
+  }
+  .inbox .avatar {
+    width: 42px !important;
+    height: 42px !important;
+  }
+  .inbox button.left {
+    gap: 9px;
+  }
+  .feedReactions .soft {
+    padding-inline: 7px;
+  }
+  .feedReactions .icon {
+    min-width: 38px;
+  }
+  .profileNav .secondary {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+  .dateInputs {
+    gap: 8px;
+  }
+  .dateInputs input {
+    padding-inline: 5px;
+    font-size: 14px;
+  }
+  .weekSetting {
+    grid-template-columns: 26px minmax(0, 1fr) 98px;
+    gap: 6px;
+  }
+}

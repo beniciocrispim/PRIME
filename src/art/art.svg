@@ -1,0 +1,98 @@
+<svg class="anatomy" viewBox="0 0 420 365" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<defs>
+  <linearGradient id="base" x1="0" y1="0" x2=".9" y2=".25">
+    <stop stop-color="#383d40"/><stop offset=".32" stop-color="#25292b"/><stop offset=".68" stop-color="#171a1b"/><stop offset="1" stop-color="#34383b"/>
+  </linearGradient>
+  <linearGradient id="muscle" x1=".18" y1=".05" x2=".78" y2="1">
+    <stop stop-color="#666b6e"/><stop offset=".38" stop-color="#484d50"/><stop offset=".76" stop-color="#2d3133"/><stop offset="1" stop-color="#16181b"/>
+  </linearGradient>
+  <linearGradient id="rim" x1=".6" y1=".9" x2="1" y2=".1">
+    <stop stop-color="#373b40"/><stop offset=".6" stop-color="#6f7476"/><stop offset="1" stop-color="#b8bcba"/>
+  </linearGradient>
+  <linearGradient id="arm" x1="0" y1=".6" x2="1" y2=".4">
+    <stop stop-color="#1c2022"/><stop offset=".5" stop-color="#484c50"/><stop offset=".83" stop-color="#35393c"/><stop offset="1" stop-color="#616569"/>
+  </linearGradient>
+  <radialGradient id="active" cy=".3" cx=".43" r=".87">
+    <stop stop-color="#e2ff89"/><stop offset=".48" stop-color="#bbf947"/><stop offset=".85" stop-color="#82b826"/><stop offset="1" stop-color="#567b21"/>
+  </radialGradient>
+  <linearGradient id="joint" x2=".14" y2="1">
+    <stop stop-color="#8e9394"/><stop offset=".25" stop-color="#575c5e"/><stop offset=".9" stop-color="#272b30"/>
+  </linearGradient>
+  <path id="outline" d="M0 -4H35Q34 11 42 17C65 32 84 30 112 47Q161 50 167 116L173 137Q183 153 184 179L188 211C193 239 218 244 224 302L232 368H174L144 271Q137 253 142 232L135 213Q117 199 112 156L106 129Q102 151 91 163L79 198Q75 228 70 249L74 291L91 368H0"/>
+  <g id="trunk">
+    <use href="#outline" fill="url(#base)" stroke="#868d93" stroke-width="1.25"/>
+    <path fill="url(#muscle)" d="M41 18L73 32L105 47L61 50Q46 39 41 18Z"/>
+    <path fill="#858b8e" d="M42 17Q69 31 83 32L111 47L96 44L73 34Z"/>
+    <path fill="url(#arm)" d="M164 110L175 145Q184 163 183 179L186 207Q171 188 168 168L162 154L156 127Z"/>
+    <path d="M146 229Q143 248 151 274L166 326L176 368L231 368L220 287Q216 252 189 227L177 210Z" style="fill:var(--fore,url(#arm))"/>
+    <path d="M188 216Q211 242 218 280Q200 248 192 244Q206 278 204 332Q199 286 169 240Z" style="fill:var(--fore,url(#muscle))"/>
+    <path d="M144 234L158 214L160 243L181 315L158 278Z" style="fill:var(--fore,url(#joint))"/>
+    <path d="M151 220Q172 206 172 192L177 213L173 231L165 218L162 245Z" fill="#14171a"/>
+    <path d="M141 230L149 256L149 224L165 209L151 213L135 203Z" fill="#676d71" opacity=".4"/>
+    <path d="M170 235Q197 259 202 343M177 215Q196 234 201 248M152 230L152 264L175 332" stroke="#899397" stroke-width="1.25" fill="none" opacity=".58"/>
+    <path d="M8 1L32 0L26 15L11 34L3 53L1 28Z" fill="url(#muscle)"/>
+    <path d="M36 7Q48 35 58 48L24 55L14 54Z" fill="url(#joint)"/>
+    <path d="M36 -1L32 21Q18 38 12 59L6 58L16 35Z" fill="#111519" opacity=".8"/>
+    <path d="M31 9L22 32L10 55L15 36Z" fill="#acb0ae" opacity=".62"/>
+    <path d="M38 7L62 46L73 48L55 35Z" fill="#3e4348"/>
+    <path d="M91 158L73 222L63 250L64 214L79 173Z" fill="#1b1e20"/>
+    <path d="M73 228L66 262L83 336L45 292Z" fill="url(#muscle)"/>
+  </g>
+  <g id="delts">
+    <path class="shoulder" d="M92 51Q114 42 134 55Q158 69 163 99L168 128L148 110L123 96L112 76Z" stroke="#878d91" stroke-width="1.1" style="fill:var(--delt,url(#joint));stroke:var(--deltEdge,#878d91)"/>
+    <path d="M95 52C125 44 148 67 155 87Q143 66 119 62Q136 76 145 100Q130 80 117 76Z" fill="#fff" opacity=".15"/>
+    <path d="M97 52Q117 58 128 81L144 108L121 96L111 77Z" fill="#121316" opacity=".47"/>
+    <path d="M103 52Q126 52 145 72M107 54Q129 67 139 91L149 106M131 61Q154 83 159 110M129 67L147 89" stroke="#101213" fill="none" opacity=".33"/>
+    <path d="M148 108L162 118L167 127L156 120L142 116L128 100Z" fill="#0d1011" opacity=".54"/>
+  </g>
+  <g id="front">
+    <use href="#trunk"/>
+    <path d="M56 128Q95 121 108 104L96 151Q88 174 56 197L43 217L39 176Z" fill="url(#muscle)"/>
+    <path d="M39 148L88 139L67 155L43 159L80 154L64 171L43 172L72 170L46 202Z" fill="#15191b"/>
+    <path d="M40 156L88 137L74 152ZM43 170L79 153L67 167ZM46 186L72 170L57 186Z" fill="url(#joint)"/>
+    <path d="M44 192Q69 173 81 158L70 203L47 235L72 209L65 241L46 272Z" fill="url(#muscle)"/>
+    <path d="M65 201L42 222L42 198L56 182ZM41 236L62 218L46 254Z" fill="#5b6064" opacity=".38"/>
+    <path d="M8 135L36 143L42 154L38 176L18 168L4 168L4 144Z" style="fill:var(--abs,url(#muscle))"/>
+    <path d="M4 174L20 172L37 181L39 204L18 199L4 202Z" style="fill:var(--abs,url(#muscle))"/>
+    <path d="M4 207L22 205L40 210L38 237L15 233L5 240Z" style="fill:var(--abs,url(#muscle))"/>
+    <path d="M4 244L18 239L37 243L34 280L6 311Z" style="fill:var(--abs,url(#muscle))"/>
+    <path d="M4 174L17 170L37 179M4 206L22 203L39 209M4 243L17 237L36 242" stroke="#858b91" opacity=".48" fill="none"/>
+    <path fill="#121517" d="M113 96L139 109L149 139L139 167L115 166L106 123L93 145Z"/>
+    <path style="fill:var(--bi,url(#arm))" d="M119 118L130 107Q155 116 165 151L166 168L159 195L145 210L126 193Q113 169 119 118Z"/>
+    <path d="M130 107Q151 121 156 150L149 186L132 166L120 139L119 115Z" style="fill:var(--bi,url(#muscle))"/>
+    <path fill="#81878b" opacity=".42" d="M129 111L145 131L153 157L133 134L121 144L122 122Z"/>
+    <path fill="#1f2325" d="M110 136L122 170L144 208L132 202L119 179Z"/>
+    <path d="M166 148L171 185L146 216L159 190Z" fill="url(#joint)"/>
+    <path d="M149 204Q155 171 145 150M125 121L129 150L141 178M166 125L180 161" fill="none" stroke="#80868a" opacity=".53"/>
+    <use href="#delts"/>
+    <path d="M1 60L67 48L99 52L82 57L26 64L6 68Z" fill="#929797" opacity=".78"/>
+    <path d="M2 68L34 60L84 53L103 61L118 87L121 104L104 125L68 145L40 148L7 137Z" fill="#0c1011"/>
+    <path class="pec" d="M5 71Q37 58 84 55L97 60L110 79L117 98L103 116Q84 134 58 139Q28 143 5 129Q1 98 5 71Z" style="fill:var(--pec,url(#muscle));stroke:var(--pecEdge,#888e92)" stroke-width="1.15"/>
+    <path d="M6 75Q41 60 83 56L95 63L100 70Q53 65 6 82Z" fill="#fff" opacity=".17"/>
+    <path d="M4 116Q23 132 60 129L89 117L117 95L106 113Q74 148 29 137L5 128Z" fill="#090e0e" opacity=".21"/>
+    <path d="M4 91Q57 70 101 71M4 100Q71 77 105 77M4 108Q72 86 109 83M4 116Q79 96 111 88M7 122Q69 109 114 91M16 128Q80 115 114 93M31 132Q79 125 111 99" stroke="#161a19" fill="none" opacity=".23" stroke-width="1.05"/>
+    <path d="M7 71L44 61L83 55L95 59M9 130L36 138L63 137L86 128" stroke="#fff" opacity=".28" fill="none"/>
+  </g>
+  <g id="back">
+    <use href="#trunk"/>
+    <path style="fill:var(--trap,url(#muscle))" d="M1 4L34 3Q46 36 105 48L86 67L61 74L24 126L2 164Z"/>
+    <path d="M5 7L21 15L52 44L89 52L38 48L14 33Z" fill="#878a8e" opacity=".42"/>
+    <path d="M3 144L9 55L54 65L22 111Z" fill="#292d30"/>
+    <path d="M1 180L41 98L93 67L117 98L98 140L86 168L70 210L65 233L37 250L4 262Z" style="fill:var(--lat,url(#muscle))"/>
+    <path d="M17 152L50 82L83 65L111 94L84 119L52 106Z" fill="url(#joint)"/>
+    <path d="M39 121L70 116L106 92L99 119L65 131L26 166L48 127Z" fill="#191e22" opacity=".75"/>
+    <path d="M4 182L59 123L104 115L59 148L39 166L25 226L5 264Z" style="fill:var(--lat,url(#muscle))"/>
+    <path d="M65 158L91 133L82 175L69 193L31 221L49 188Z" fill="#53585e" opacity=".48"/>
+    <path d="M108 109L139 105Q151 114 164 133L175 159L178 191L171 217L157 211L141 196L119 179Z" fill="#141718"/>
+    <path class="tri" d="M110 108L125 93L153 115Q173 139 177 166L172 199L158 178L150 160L148 189L156 211Q130 197 119 170Z" style="fill:var(--tri,url(#muscle))" stroke="#62695b" stroke-width="1.2"/>
+    <path d="M122 102L130 150L153 203Q120 176 117 145L111 111Z" fill="#151914" opacity=".23"/>
+    <path d="M135 111L153 124L170 158L171 183L159 164L146 129Z" fill="#fff" opacity=".23"/>
+    <path d="M117 111L137 179M121 105L144 176M126 106L147 161M128 100L162 173M140 109L168 168M145 110L171 155" fill="none" stroke="#244010" opacity=".29"/>
+    <use href="#delts"/>
+  </g>
+</defs>
+<g transform="translate(210 0)">
+  <g class="frontside"><use href="#front"/><use href="#front" transform="scale(-1 1)"/></g>
+  <g class="backside"><use href="#back"/><use href="#back" transform="scale(-1 1)"/></g>
+</g>
+</svg>

@@ -1,0 +1,879 @@
+import { modes, elapsed, isWarm, exercise, begin } from './core.js'
+import { Library } from './Plans.jsx'
+import { progress } from './training.js'
+import { reviewed } from './Extras.jsx'
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  Plus,
+  Minus,
+  Check,
+  ArrowRight,
+  ArrowLeft,
+  ChevronLeft,
+  Timer,
+  SkipForward,
+  MoreHorizontal,
+  ListChecks,
+  RotateCcw,
+  Trash2,
+  Volume2,
+  VolumeX,
+  Trophy,
+  Share2,
+  Repeat2,
+  Flag,
+  Save,
+  Target,
+  ArrowDownToLine,
+} from 'lucide-react'
+import {
+  useApp,
+  Head,
+  Icon,
+  Modal,
+  Segments,
+  MapPic,
+  useNow,
+  Stopwatch,
+  ExerciseRow,
+  download,
+} from './ui.jsx'
+import {
+  num,
+  kg,
+  unit,
+  clock,
+  pad,
+  duration,
+  dateLabel,
+  worksets,
+  weight,
+  total,
+  complete,
+  performed,
+  identity,
+  findLast,
+  markSet,
+  afterRest,
+  nextOpen,
+  variants,
+  target,
+  cleanPlan,
+  goalPoints,
+} from './core.js'
+
+let audio
+function wake() {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)()
+    audio.resume().catch(() => {})
+  } catch {}
+}
+function ring(sound, vibrate) {
+  try {
+    if (vibrate) navigator.vibrate?.([180, 90, 180])
+    if (audio && sound)
+      for (let i = 0; i < 2; i++) {
+        const o = audio.createOscillator(),
+          g = audio.createGain(),
+          t = audio.currentTime + i * 0.22
+        o.frequency.value = 790 + i * 175
+        g.gain.setValueAtTime(0.12, t)
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.18)
+        o.connect(g)
+        g.connect(audio.destination)
+        o.start(t)
+        o.stop(t + 0.18)
+      }
+  } catch {}
+}
+export function Stepper({ label, value, onChange, step = 1, min = 0, decimal = false }) {
+  const adjust = (d) =>
+    onChange(
+      Math.max(
+        min,
+        Math.min(decimal ? 5000 : 9999, Math.round(((kg(value) || 0) + step * d) * 100) / 100),
+      ),
+    )
+  return (
+    <div className="stepper">
+      <small>{label}</small>
+      <div className="row tight">
+        <Icon icon={Minus} label={'Diminuir ' + label} onClick={() => adjust(-1)} />
+        <input
+          className={String(value).length > 4 ? 'longNumber' : ''}
+          aria-label={label}
+          placeholder="0"
+          inputMode={decimal ? 'decimal' : 'numeric'}
+          maxLength={decimal ? 7 : 4}
+          value={String(value).replace('.', ',')}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => onChange(e.target.value.replace(decimal ? /[^\d,.]/g : /[^\d]/g, ''))}
+        />
+        <Icon icon={Plus} label={'Aumentar ' + label} onClick={() => adjust(1)} />
+      </div>
+    </div>
+  )
+}
+function Rest({ a, set, now }) {
+  const { data, patch } = useApp()
+  const r = a.rest,
+    left = Math.min(r.total, Math.max(0, Math.ceil((r.end - Math.max(now, Date.now())) / 1000)))
+  const next = nextOpen(a)
+  const skip = () => set(afterRest(a))
+  useEffect(() => {
+    if (left <= 0) {
+      ring(data.sound, data.vibrate !== false)
+      skip()
+    }
+  }, [left])
+  return (
+    <Modal title="Descanso" onClose={skip} lock>
+      <div className="rest" style={{ '--p': Math.min(100, (left / r.total) * 100) + '%' }}>
+        <div>
+          <Timer />
+          <strong>{clock(left)}</strong>
+          <small>de {duration(r.total)}</small>
+        </div>
+      </div>
+      <div className="center row">
+        <button className="soft" onClick={() => set({ ...a, rest: { ...r, end: r.end - 15000 } })}>
+          −15 s
+        </button>
+        <Icon
+          label={data.sound ? 'Desativar som' : 'Ativar som'}
+          icon={data.sound ? Volume2 : VolumeX}
+          onClick={() => {
+            wake()
+            patch({ sound: !data.sound })
+          }}
+        />
+        <button
+          className="soft"
+          onClick={() => set({ ...a, rest: { total: r.total + 15, end: r.end + 15000 } })}
+        >
+          +15 s
+        </button>
+      </div>
+      <div className="next">
+        {next ? (
+          <>
+            <small>
+              Próxima série · {next.j + 1} de {a.items[next.i].sets.length}
+            </small>
+            <b>{a.items[next.i].name}</b>
+          </>
+        ) : (
+          <b>Séries concluídas. Confira o resumo.</b>
+        )}
+      </div>
+      <button className="primary" onClick={skip}>
+        <SkipForward />
+        Pular descanso
+      </button>
+    </Modal>
+  )
+}
+export function Workout() {
+  const { data, patch, root, notify, confirm } = useApp()
+  const a = data.active,
+    [modal, open] = useState(''),
+    now = useNow(400)
+
+  const { items, i, j } = a,
+    x = items[i],
+    s = x.sets[j],
+    n = items.filter(complete).length,
+    all = worksets(a),
+    done = !nextOpen(a)
+  const current = useRef(null)
+  useEffect(() => {
+    const el = current.current
+    if (el) {
+      const box = el.parentElement
+      box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2
+    }
+  }, [i, j])
+  const prev = performed({ ...x, sets: x.sets.slice(0, j) }).at(-1)
+  const past = findLast(data.history, x),
+    last = past?.sets[j]?.done ? past.sets[j] : performed(past || { sets: [] }).at(-1)
+  const set = (z) => patch({ active: z })
+  const change = (v) => set({ ...a, ...v })
+  const edit = (xv) => change({ items: items.map((y, k) => (i === k ? { ...x, ...xv } : y)) })
+  const log = (v) => edit({ sets: x.sets.map((y, k) => (j === k ? { ...s, ...v } : y)) })
+  const go = (k, l) => {
+    const idx = items[k].sets.findIndex((t) => !t.done)
+    change({ i: k, j: l ?? Math.max(0, idx) })
+    open('')
+    window.scrollTo(0, 0)
+  }
+  function mark() {
+    try {
+      if (data.sound) wake()
+      const z = markSet(a, s.weight === '' && x.body ? 0 : s.weight, s.reps)
+      set(z)
+      if (s.done) notify('Série atualizada')
+    } catch (e) {
+      notify(e.message)
+    }
+  }
+  function finish() {
+    if (!all.length) return notify('Registre uma série antes de finalizar.')
+    const missed = items.filter((y) => !complete(y) && !y.skipped)
+    confirm(
+      'Finalizar treino?',
+      (missed.length
+        ? missed.length +
+          (missed.length === 1 ? ' exercício incompleto. ' : ' exercícios incompletos. ')
+        : '') +
+        (all.length === 1 ? 'Será salva 1 série.' : 'Serão salvas ' + all.length + ' séries.'),
+      () => {
+        const h = { ...a, end: Date.now(), rest: null }
+        patch({ active: null, history: [h, ...data.history] })
+        root('summary', { id: h.id, fresh: true })
+      },
+      'Finalizar',
+    )
+  }
+  function replace(item) {
+    if (items.length >= 35) return notify('Limite de 35 exercícios na sessão.')
+    const next = begin({
+      items: [exercise(item, Math.max(1, x.sets.length - performed(x).length))],
+    }).items[0]
+    next.replaces = x.name
+    const updated = items.slice()
+    updated.splice(i, 1, { ...x, skipped: true, replacedBy: item.name }, next)
+    change({ items: updated, i: i + 1, j: 0 })
+    open('')
+  }
+  const resume = () =>
+    change({ pausedAt: null, pauseMs: (a.pauseMs || 0) + Date.now() - a.pausedAt })
+  const skip = () => {
+    const updated = items.map((y, k) => (k === i ? { ...y, skipped: !y.skipped } : y))
+    change({ items: updated, ...(!x.skipped && nextOpen({ ...a, items: updated })) })
+  }
+  return (
+    <div className="session stack">
+      <div className="row spread sessionHead">
+        <Icon icon={ChevronLeft} label="Salvar e sair" onClick={() => root('home')} />
+        <button className="link" onClick={() => open('list')}>
+          <ListChecks />
+          {n} de {items.length} {items.length === 1 ? 'exercício' : 'exercícios'}
+        </button>
+        <span className="row">
+          <Timer size={18} />
+          {clock(Math.max(0, Math.floor(elapsed(a, now) / 1000)))}
+        </span>
+        <Icon label="Opções" icon={MoreHorizontal} onClick={() => open('menu')} />
+      </div>
+      <div className="progress" aria-label={n + ' exercícios completos'}>
+        {items.map((y, k) => (
+          <button
+            aria-label={y.name}
+            key={k}
+            onClick={() => go(k)}
+            className={(k === i ? 'current ' : '') + (y.skipped ? 'skip' : '')}
+          >
+            <i style={{ width: (100 * performed(y).length) / y.sets.length + '%' }} />
+          </button>
+        ))}
+      </div>
+
+      <div className="sessionGrid">
+        <div className="stack">
+          <div className="workArt">
+            <div>
+              <span className="eyebrow">
+                {pad(i + 1)} / {pad(items.length)} · {x.group}
+              </span>
+              <h1>{x.name}</h1>
+              <small>
+                {x.optional ? 'Opcional · ' : ''}
+                {x.sets.length} {x.sets.length === 1 ? 'série' : 'séries'} ·{' '}
+                {duration(s.restOverride ?? x.rest)} de descanso
+              </small>
+            </div>
+            <MapPic x={x} />
+          </div>
+          {variants[x.name] && (
+            <Segments
+              options={variants[x.name].map((v) => [v, v])}
+              value={x.variant}
+              onChange={(variant) =>
+                performed(x).length
+                  ? notify('Desmarque as séries feitas antes de trocar o aparelho.')
+                  : edit({
+                      variant,
+                      mode: '',
+                      station: '',
+                      setup: '',
+                      sets: x.sets.map((t) => ({ ...t, weight: '' })),
+                    })
+              }
+            />
+          )}
+          <div className="wrap">
+            <button className="soft" onClick={() => open('settings')}>
+              {modes[x.mode] || 'Tipo de carga'} · Ajuste
+            </button>
+            <button className="soft" onClick={() => open('swap')}>
+              Trocar exercício
+            </button>
+          </div>
+          {x.replaces && <small>No lugar de {x.replaces}</small>}
+          {(x.setup || x.station) && (
+            <small>{[x.station, x.setup].filter(Boolean).join(' · ')}</small>
+          )}
+          {x.cue && <p>{x.cue}</p>}
+          {reviewed && progress(data.history, x) && <small>{progress(data.history, x)}</small>}
+          {(x.optional || x.skipped) && (
+            <button className="link" onClick={skip}>
+              {x.skipped ? 'Reincluir exercício' : 'Pular opcional'} <SkipForward />
+            </button>
+          )}
+        </div>
+        <div className="stack">
+          <div className="row spread">
+            <h2>
+              Série {j + 1} <span className="muted">/ {x.sets.length}</span>
+            </h2>
+            <small>
+              {all.length} de {total(a)} {total(a) === 1 ? 'série' : 'séries'}
+            </small>
+          </div>
+          <div className="setTabs">
+            {x.sets.map((v, k) => (
+              <button
+                ref={j === k ? current : null}
+                aria-pressed={j === k}
+                key={k}
+                className={v.done ? 'did' : ''}
+                onClick={() => go(i, k)}
+              >
+                <small>{v.done ? <Check size={15} /> : pad(k + 1)}</small>
+                <b>{v.done ? num(v.weight) + ' kg' : target(v)}</b>
+                <small>
+                  {v.done ? v.reps + ' ' : ''}
+                  {unit(x)}
+                </small>
+              </button>
+            ))}
+          </div>
+          <div className="guidance">
+            <Target size={20} />
+            <b>
+              {target(s)} {unit(x)}
+              {s.note ? ' · ' + s.note : ''}
+            </b>
+          </div>
+          {s.note.includes('Até a falha') && (
+            <small>
+              Orientação da ficha original. Combine o limite com o professor e pare se perder a
+              técnica.
+            </small>
+          )}
+          <div className="card stack entry">
+            <div className="reference">
+              {[
+                [prev, 'Série anterior'],
+                [last, 'Último treino'],
+              ].map(
+                ([v, l]) =>
+                  v && (
+                    <button key={l} onClick={() => log({ weight: v.weight })} disabled={s.done}>
+                      <small>{l}</small>
+                      <b>
+                        {num(v.weight)} kg × {v.reps}
+                      </b>{' '}
+                      {!s.done && <ArrowDownToLine size={14} />}
+                    </button>
+                  ),
+              )}
+              {!prev && !last && <small>Sem carga anterior. Use 0 kg se estiver sem peso.</small>}
+            </div>
+            <fieldset disabled={s.done}>
+              <div className="steppers">
+                <Stepper
+                  label={modes[x.mode] || 'Carga (kg)'}
+                  step={data.step}
+                  value={s.weight}
+                  decimal
+                  onChange={(weight) => log({ weight })}
+                />
+                <Stepper
+                  label={
+                    x.unit === 'rep'
+                      ? x.sides
+                        ? 'Reps por lado'
+                        : 'Reps feitas'
+                      : x.unit === 's'
+                        ? 'Segundos'
+                        : 'Minutos'
+                  }
+                  min={1}
+                  value={s.reps}
+                  onChange={(reps) => log({ reps })}
+                />
+              </div>
+            </fieldset>
+            <details key={i + '-' + j}>
+              <summary>{isWarm(s) ? 'Aquecimento' : 'Trabalho'} · RIR, nota e descanso</summary>
+              <div className="stack">
+                <label>
+                  Tipo de série
+                  <select
+                    value={isWarm(s) ? 'warm' : 'work'}
+                    onChange={(e) => log({ warm: e.target.value === 'warm' })}
+                  >
+                    <option value="work">Trabalho</option>
+                    <option value="warm">Aquecimento</option>
+                  </select>
+                </label>
+                <label>
+                  Repetições em reserva (RIR)
+                  <select value={s.rir ?? ''} onChange={(e) => log({ rir: e.target.value })}>
+                    <option value="">Sem registro</option>
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Nota privada
+                  <input
+                    maxLength={240}
+                    value={s.comment || ''}
+                    onChange={(e) => log({ comment: e.target.value })}
+                  />
+                </label>
+                <label>
+                  Descanso desta série
+                  <select
+                    value={s.restOverride ?? ''}
+                    onChange={(e) =>
+                      log({ restOverride: e.target.value === '' ? null : +e.target.value })
+                    }
+                  >
+                    <option value="">Do exercício · {x.rest} s</option>
+                    {[0, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 600].map((t) => (
+                      <option key={t} value={t}>
+                        {t} s
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </details>
+            {x.unit !== 'rep' && !s.done && (
+              <Stopwatch
+                key={i + '-' + j}
+                onUse={(t) => log({ reps: x.unit === 'min' ? Math.max(1, Math.round(t / 60)) : t })}
+              />
+            )}
+            {!s.done ? (
+              <button className="primary jumbo" onClick={mark}>
+                <Check strokeWidth={3} />
+                Concluir série
+              </button>
+            ) : (
+              <button className="secondary" onClick={() => log({ done: false })}>
+                <RotateCcw />
+                Desmarcar e corrigir série
+              </button>
+            )}
+          </div>
+          <div className="row even">
+            <button className="secondary" disabled={i === 0} onClick={() => go(i - 1)}>
+              <ArrowLeft />
+              Anterior
+            </button>
+            {done ? (
+              <button className="primary" onClick={finish}>
+                <Flag />
+                Finalizar
+              </button>
+            ) : (
+              <button
+                className="secondary"
+                onClick={() =>
+                  i < items.length - 1 ? go(i + 1) : go(nextOpen(a).i, nextOpen(a).j)
+                }
+              >
+                {i < items.length - 1 ? 'Próximo' : 'Pendentes'}
+                <ArrowRight />
+              </button>
+            )}
+          </div>
+          <button className="link" onClick={() => change({ pausedAt: Date.now() })}>
+            Pausar treino
+          </button>
+          {!done && !!all.length && (
+            <button className="link muted center" onClick={finish}>
+              Encerrar agora
+            </button>
+          )}
+        </div>
+      </div>
+      {a.pausedAt && (
+        <Modal title="Treino pausado" lock onClose={resume}>
+          <b>{clock(Math.floor(elapsed(a) / 1000))}</b>
+          <button className="primary" onClick={resume}>
+            Retomar treino
+          </button>
+          <button className="secondary" onClick={() => root('home')}>
+            Guardar e sair
+          </button>
+        </Modal>
+      )}
+      {modal === 'swap' && (
+        <Modal big title="Substituir exercício" onClose={() => open('')}>
+          <small>
+            O original e suas séries continuam no resumo. Confira as metas do novo exercício.
+          </small>
+          <Library initialGroup={x.group} onPick={replace} />
+        </Modal>
+      )}
+      {modal === 'settings' && (
+        <Modal title="Carga e aparelho" onClose={() => open('')}>
+          <label>
+            Como você conta a carga?
+            <select
+              disabled={!!performed(x).length}
+              value={x.mode || ''}
+              onChange={(e) => edit({ mode: e.target.value })}
+            >
+              <option value="">Kg sem tipo</option>
+              {Object.entries(modes).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>
+            Por halter e por lado contam duas cargas. Para um peso só, escolha unilateral. Anote o
+            peso da barra na carga total se quiser incluí-lo.
+          </small>
+          <label>
+            Aparelho ou variante
+            <input
+              maxLength={55}
+              placeholder="Ex. máquina 3"
+              disabled={!!performed(x).length}
+              value={x.station || ''}
+              onChange={(e) => edit({ station: e.target.value })}
+            />
+          </label>
+          <label>
+            Ajuste privado
+            <input
+              maxLength={90}
+              placeholder="Banco 4, encosto 2"
+              value={x.setup || ''}
+              onChange={(e) => edit({ setup: e.target.value })}
+            />
+          </label>
+          <button className="secondary" onClick={() => open('rest')}>
+            Descanso do exercício · {x.rest} s
+          </button>
+          <button className="primary" onClick={() => open('')}>
+            Pronto
+          </button>
+        </Modal>
+      )}
+      {a.rest && <Rest a={a} now={now} set={set} />}
+      {modal === 'list' && (
+        <Modal title={a.name} onClose={() => open('')}>
+          <div className="rows">
+            {items.map((y, k) => (
+              <ExerciseRow
+                key={k}
+                x={y}
+                end={
+                  complete(y) ? (
+                    <Check className="lime" />
+                  ) : (
+                    <b>{y.skipped ? 'Pulado' : performed(y).length + '/' + y.sets.length}</b>
+                  )
+                }
+                onClick={() => go(k)}
+              />
+            ))}
+          </div>
+        </Modal>
+      )}
+      {modal === 'menu' && (
+        <Modal title="Opções do treino" onClose={() => open('')}>
+          <button className="secondary" onClick={() => root('home')}>
+            <Save />
+            Guardar e sair
+          </button>
+          <button
+            className="secondary"
+            onClick={() => {
+              open('')
+              skip()
+            }}
+          >
+            <SkipForward />
+            {x.skipped ? 'Reincluir' : 'Pular'} exercício
+          </button>
+          <button className="secondary" onClick={() => open('rest')}>
+            <Timer />
+            Editar descanso
+          </button>
+          <button
+            className="secondary"
+            onClick={() => {
+              open('')
+              finish()
+            }}
+          >
+            <Flag />
+            Finalizar treino
+          </button>
+          <button
+            className="link danger"
+            onClick={() => {
+              open('')
+              confirm('Descartar treino?', 'As séries desta sessão serão apagadas.', () => {
+                patch({ active: null })
+                root('home')
+              })
+            }}
+          >
+            <Trash2 />
+            Descartar treino
+          </button>
+        </Modal>
+      )}
+      {modal === 'rest' && (
+        <Modal title="Descanso neste exercício" onClose={() => open('')}>
+          <div className="wrap">
+            {[0, 30, 45, 60, 90, 120, 150, 180, 240].map((t) => (
+              <button
+                className={t === x.rest ? 'primary' : 'secondary'}
+                key={t}
+                onClick={() => {
+                  edit({ rest: t })
+                  open('')
+                }}
+              >
+                {t ? duration(t) : 'Sem pausa'}
+              </button>
+            ))}
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+export function Summary({ id, fresh }) {
+  const { data, go, root, start, confirm, patch, pop, show } = useApp(),
+    h = data.history.find((t) => t.id === id)
+  const [fix, correct] = useState(null)
+  const { notify } = useApp()
+  if (!h)
+    return (
+      <button className="secondary" onClick={pop}>
+        Treino indisponível · Voltar
+      </button>
+    )
+  const old = data.history.filter((t) => t.end < h.end)
+  const plan = {
+    ...(cleanPlan({ ...h, items: h.items.filter((t) => !t.replacedBy) }) || cleanPlan(h)),
+    id: h.planId,
+  }
+  const list = h.items.filter((x) => performed(x).length)
+  const mins = Math.max(1, Math.round(elapsed(h) / 60000))
+  const copy = () =>
+    download(
+      'PRIME-' + new Date(h.end).toISOString().slice(0, 10) + '.txt',
+      [
+        h.name,
+        dateLabel(h.end, true),
+        mins + ' min · ' + num(weight(h)) + ' kg',
+        ...list.map(
+          (x) =>
+            identity(x) +
+            '\n' +
+            x.sets
+              .map(
+                (t, i) =>
+                  'Série ' +
+                  (i + 1) +
+                  ' · ' +
+                  (t.done ? num(t.weight) + ' kg × ' + t.reps + ' ' + unit(x) : 'Sem registro'),
+              )
+              .join('\n'),
+        ),
+      ].join('\n\n'),
+      'text/plain;charset=utf-8',
+    )
+  return (
+    <div className="stack slim">
+      <Head
+        title={fresh ? 'Treino salvo' : 'Resumo do treino'}
+        kicker={dateLabel(h.end, true)}
+        back={fresh ? () => root('home') : pop}
+        action={<Icon icon={ArrowDownToLine} label="Baixar resumo" onClick={copy} />}
+      />
+      <div className="card stack success">
+        <Trophy className="lime" />
+        <h2>{h.name}</h2>
+        <div className="row spread">
+          <div>
+            <h3>{mins} min</h3>
+            <small>Tempo</small>
+          </div>
+          <div>
+            <h3>
+              {worksets(h).length}/{total(h)}
+            </h3>
+            <small>Séries</small>
+          </div>
+          <div>
+            <h3>{num(weight(h))} kg</h3>
+            <small>Volume</small>
+          </div>
+        </div>
+      </div>
+      <div className="wrap even">
+        <button
+          className="secondary"
+          onClick={() =>
+            show('share', {
+              text:
+                'Completei ' +
+                worksets(h).length +
+                (worksets(h).length === 1 ? ' série em ' : ' séries em ') +
+                mins +
+                ' min no treino ' +
+                h.name +
+                '.',
+            })
+          }
+        >
+          <Share2 />
+          Compartilhar
+        </button>
+        <button className="secondary" onClick={() => start(plan)}>
+          <Repeat2 />
+          Repetir ficha
+        </button>
+      </div>
+      {h.items.map((x, i) => {
+        const pts = goalPoints(old, identity(x))
+        const pr =
+          pts.length > 0 &&
+          Math.max(
+            ...performed(x)
+              .filter((t) => !isWarm(t))
+              .map((t) => t.weight),
+          ) > Math.max(...pts.map((t) => t.weight))
+        return (
+          <div className="card stack smallgap" key={i}>
+            <div className="row">
+              <span className="thumb">
+                <MapPic x={x} />
+              </span>
+              <b className="grow">{identity(x)}</b>
+              {pr && (
+                <span className="pill">
+                  <Trophy size={15} />
+                  Recorde
+                </span>
+              )}
+            </div>
+            {x.replacedBy && <small>Substituído por {x.replacedBy}</small>}
+            {x.setup && <small>{x.setup}</small>}
+            {x.sets.map((t, j) => (
+              <div className="wrap spread logRow" key={j}>
+                <button className="link" onClick={() => correct({ i, j, ...t })}>
+                  {isWarm(t) ? 'Aquec.' : 'Série'} {j + 1} · Editar
+                </button>
+                <b>{t.done ? num(t.weight) + ' kg × ' + t.reps + ' ' + unit(x) : 'Sem registro'}</b>
+                {t.done && (
+                  <small>
+                    {[t.rir !== '' && t.rir != null ? 'RIR ' + t.rir : '', t.comment]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                )}
+              </div>
+            ))}
+          </div>
+        )
+      })}
+      <button className="primary" onClick={() => root('home')}>
+        Voltar ao início
+      </button>
+      {fix && (
+        <Modal title="Corrigir série" onClose={() => correct(null)}>
+          <Stepper
+            decimal
+            label="Carga em kg"
+            value={fix.weight}
+            onChange={(weight) => correct({ ...fix, weight })}
+          />
+          <Stepper
+            min={1}
+            label={unit(h.items[fix.i])}
+            value={fix.reps}
+            onChange={(reps) => correct({ ...fix, reps })}
+          />
+          <label>
+            Nota
+            <input
+              maxLength={240}
+              value={fix.comment || ''}
+              onChange={(e) => correct({ ...fix, comment: e.target.value })}
+            />
+          </label>
+          <label>
+            RIR
+            <select
+              value={fix.rir ?? ''}
+              onChange={(e) => correct({ ...fix, rir: e.target.value })}
+            >
+              <option value="">Sem registro</option>
+              {Array.from({ length: 11 }, (_, i) => (
+                <option key={i}>{i}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="primary"
+            onClick={() => {
+              try {
+                const z = markSet({ ...h, i: fix.i, j: fix.j }, fix.weight, fix.reps)
+                const item = z.items[fix.i]
+                Object.assign(item.sets[fix.j], { rir: fix.rir, comment: fix.comment })
+                patch({
+                  history: data.history.map((y) => (y.id === h.id ? { ...h, items: z.items } : y)),
+                })
+                correct(null)
+                notify('Correção salva')
+              } catch (e) {
+                notify(e.message)
+              }
+            }}
+          >
+            Salvar correção
+          </button>
+        </Modal>
+      )}
+      <button
+        className="link danger center"
+        onClick={() =>
+          confirm('Excluir registro?', 'Essa sessão sairá das suas estatísticas.', () => {
+            patch({ history: data.history.filter((t) => t.id !== id) })
+            root('stats')
+          })
+        }
+      >
+        Excluir do histórico
+      </button>
+    </div>
+  )
+}

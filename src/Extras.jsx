@@ -1,0 +1,212 @@
+import React, { useEffect, useState } from 'react'
+import {
+  useApp,
+  Head,
+  Empty,
+  Finder,
+  Modal,
+  Segments,
+  ExerciseRow,
+  Avatar,
+  download,
+} from './ui.jsx'
+import { demo, network, reason } from './store.js'
+import { catalog, norm, num, estimates } from './core.js'
+import { parseWorkout, compare } from './training.js'
+export const reviewed = demo || import.meta.env.VITE_CONTENT_REVIEWED === 'yes'
+export function Updates() {
+  const { page, data, status } = useApp()
+  const [next, set] = useState(false)
+  useEffect(() => {
+    const change = () => set(true)
+    window.addEventListener('prime-upgrade', change)
+    if (!demo)
+      navigator.serviceWorker
+        ?.getRegistration()
+        .then((r) => r?.waiting && change())
+        .catch(() => {})
+    return () => window.removeEventListener('prime-upgrade', change)
+  }, [])
+  if (!next || page === 'active' || page === 'editor' || data.active || status !== 'Sincronizado')
+    return null
+  return (
+    <button
+      className="warning"
+      onClick={async () => {
+        const r = await navigator.serviceWorker.getRegistration()
+        if (!r?.waiting) return location.reload()
+        navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
+          once: true,
+        })
+        r.waiting.postMessage('prime-upgrade')
+      }}
+    >
+      Nova versão disponível · Atualizar agora
+    </button>
+  )
+}
+export function SearchAll() {
+  const { data, id, go, plans, show } = useApp(),
+    [q, set] = useState(''),
+    [people, load] = useState([]),
+    [state, say] = useState('')
+  const term = norm(q)
+  useEffect(() => {
+    let live = true
+    load([])
+    say('')
+    if (term.length < 2) return
+    say('Buscando pessoas…')
+    const t = setTimeout(
+      () =>
+        network(id, 'people', term)
+          .then((x) => {
+            if (live) {
+              load(x.people)
+              say('')
+            }
+          })
+          .catch((e) => live && say(reason(e))),
+      320,
+    )
+    return () => {
+      live = false
+      clearTimeout(t)
+    }
+  }, [term])
+  const xs = [...catalog, ...data.custom].filter((x) =>
+    norm([x.name, x.gear, x.group].join(' ')).includes(term),
+  )
+  const list = plans.filter((p) =>
+    norm([p.name, ...p.items.map((x) => x.name)].join(' ')).includes(term),
+  )
+  return (
+    <div className="stack slim">
+      <Head back title="Pesquisar" />
+      <Finder value={q} onChange={set} placeholder="Exercício, ficha ou pessoa" />
+      {term.length < 2 ? (
+        <Empty>Digite pelo menos duas letras.</Empty>
+      ) : (
+        <>
+          <h2>Fichas · {list.length}</h2>
+          {list.map((p) => (
+            <button className="secondary" key={p.id} onClick={() => go('detail', { plan: p })}>
+              {p.name}
+            </button>
+          ))}
+          <h2>Pessoas · {people.length}</h2>
+          {state && <small>{state}</small>}
+          {people.map((p) => (
+            <button
+              key={p.id}
+              className="row card"
+              onClick={() => go('social', { tab: 'people', initialQuery: p.handle })}
+            >
+              <Avatar p={p} />
+              {p.name}
+            </button>
+          ))}
+          <h2>Exercícios · {xs.length}</h2>
+          <div className="card rows">
+            {xs.map((x) => (
+              <ExerciseRow key={x.name} x={x} onClick={() => show('exercise', { x })} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+export function Import() {
+  const { data, go } = useApp(),
+    [open, set] = useState(false),
+    [text, write] = useState('')
+  const { items, errors } = parseWorkout(text, data.custom)
+  return (
+    <>
+      <button className="secondary" onClick={() => set(true)}>
+        Importar texto
+      </button>
+      {open && (
+        <Modal title="Importar treino" onClose={() => set(false)}>
+          <p>Use os nomes da biblioteca, um por linha. Revise tudo no editor antes de salvar.</p>
+          <textarea
+            maxLength={6000}
+            rows={6}
+            placeholder={'Leg press horizontal 3x12\nCadeira flexora 4x8 a 12'}
+            value={text}
+            onChange={(e) => write(e.target.value)}
+          />
+          <b>{items.length} exercícios reconhecidos</b>
+          {errors.map((s, i) => (
+            <small key={i} className="danger">
+              Confira esta linha · {s}
+            </small>
+          ))}
+          <button
+            className="primary"
+            disabled={!items.length || !!errors.length}
+            onClick={() => go('editor', { plan: { name: 'Treino importado', items } })}
+          >
+            Revisar ficha
+          </button>
+        </Modal>
+      )}
+    </>
+  )
+}
+export function Comparison() {
+  const { data } = useApp(),
+    [days, change] = useState(7)
+  const [a, b] = compare(data.history, days)
+  return (
+    <details className="card">
+      <summary>Comparar períodos</summary>
+      <div className="stack">
+        <Segments
+          value={days}
+          options={[
+            [7, '7 dias'],
+            [30, '30 dias'],
+          ]}
+          onChange={change}
+        />
+        <small>
+          Últimos {days} dias e {days} dias anteriores. Volume externo ajustado por tipo de carga,
+          sem aquecimento.
+        </small>
+        <div className="report">
+          <b>Medida</b>
+          <b>Atual</b>
+          <b>Anterior</b>
+          {[...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => (
+            <React.Fragment key={k}>
+              <span>{k}</span>
+              <b>{num(a[k] || 0)}</b>
+              <span>{num(b[k] || 0)}</span>
+            </React.Fragment>
+          ))}
+        </div>
+        <button
+          className="secondary"
+          onClick={() =>
+            download(
+              'PRIME-periodos.json',
+              JSON.stringify({ dias: days, atual: a, anterior: b }, null, 2),
+            )
+          }
+        >
+          Exportar comparação
+        </button>
+      </div>
+    </details>
+  )
+}
+export function traits(p) {
+  return [
+    p.tag === 'Em casa' ? 'Em casa' : 'Academia',
+    ['A', 'B', 'I'].includes(p.id) ? 'Intermediário' : 'Básico',
+    p.id === 'J' ? 'Condicionamento' : p.id === 'H' ? 'Resistência' : 'Força',
+    estimates(p) < 30 ? 'Menos de 30 min' : '30 min ou mais',
+  ]
+}

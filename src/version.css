@@ -1,0 +1,160 @@
+body .desktopNav button.nav-profile,
+body .top .tools .mobileAgenda,
+body .mobileNav button.nav-agenda,
+body .mobileNav button.nav-stats {
+  display: none;
+}
+body .mobileNav button.nav-profile {
+  display: flex;
+}
+summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: bold;
+  color: var(--lime);
+  line-height: 1.3;
+}
+.report {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 12px;
+  font-size: 14px;
+}
+.report b {
+  color: var(--lime);
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--lime);
+  outline-offset: 2px;
+}
+details > button {
+  margin: 4px 0;
+}
+.logRow small:empty {
+  display: none;
+}
+.logRow small:not(:empty) {
+  width: 100%;
+}
+.postPic {
+  max-height: 460px;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 16px;
+}
+@media (max-width: 1020px) {
+  body .top .badge {
+    display: none;
+  }
+}
+@media (max-width: 820px) {
+  body .top .tools .mobileAgenda {
+    display: inline-flex;
+  }
+  body .top .tools > button[aria-label='Meu perfil'] {
+    display: none;
+  }
+  body .top .tools .icon {
+    min-width: 42px;
+    height: 44px;
+  }
+  body .mobileNav button:nth-child(n) {
+    font-size: clamp(11px, 3.1vw, 13px);
+    width: 18%;
+  }
+  body .mobileNav button.nav-social {
+    width: 28%;
+    max-width: none;
+  }
+  body .top > .row {
+    gap: 2px;
+  }
+}
+@media (max-width: 360px) {
+  body .top .tools {
+    gap: 2px;
+  }
+}
+
+body .sessionHead > span.row {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+body .sessionHead > button.link {
+  line-height: 1.2;
+}
+@media (max-width: 365px) {
+  body .sessionHead {
+    gap: 4px;
+  }
+  body .sessionHead .row {
+    font-size: 13px;
+  }
+  body .sessionHead .link {
+    padding-inline: 1px;
+    font-size: 13px;
+  }
+}
+body .card progress {
+  accent-color: var(--lime);
+  width: 100%;
+}
+body .report,
+body .card p,
+body .session .logRow,
+body .prose {
+  overflow-wrap: anywhere;
+}
+body .top > .row .brand {
+  white-space: nowrap;
+}
+body .training .workArt > div {
+  overflow-wrap: anywhere;
+}
+body .logRow .link {
+  min-height: 44px;
+}
+body .tagline {
+  font-size: 11px;
+  color: #c4fa5e;
+}
+body .stepper input::placeholder {
+  color: #899193;
+}
+body .session .entry .stepper input {
+  min-width: 0;
+}
+body .slim select {
+  max-width: 100%;
+}
+body .inChat .bubble .prose {
+  overflow-wrap: anywhere;
+}
+
+.saveState {
+  position: fixed;
+  right: 8px;
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  font-size: 12px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  z-index: 6;
+  pointer-events: none;
+  color: var(--lime);
+  background: #101216;
+}
+@media (max-width: 365px) {
+  body .top > .row {
+    padding-inline: 10px;
+  }
+  body .top .brand {
+    font-size: 26px;
+  }
+  body .sessionHead > span.row {
+    word-break: keep-all;
+    overflow-wrap: normal;
+  }
+}
