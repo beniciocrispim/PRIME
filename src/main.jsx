@@ -1,5 +1,5 @@
 import { Gallery } from './Gallery.jsx'
-import { Clubs, Room, Support } from './Community.jsx'
+import { ACCESS_REQUEST, Clubs, Room, Support } from './Community.jsx'
 import { mergeRecords } from './sync.js'
 import { remoteCopy, table, ask } from './store.js'
 import { Search } from 'lucide-react'
@@ -510,9 +510,9 @@ function App({ id, switchUser, initial }) {
               </p>
               <button
                 className="secondary"
-                onClick={() => go('support', { category: 'Privacidade' })}
+                onClick={() => go('support', { category: 'Privacidade', body: ACCESS_REQUEST })}
               >
-                Suporte e privacidade
+                Solicitar acesso à comunidade
               </button>
               <button className="link" onClick={hub.refresh}>
                 Verificar acesso
