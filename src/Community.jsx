@@ -97,6 +97,7 @@ function useAction(reload) {
   }
   return [busy, run]
 }
+export const ACCESS_REQUEST = 'Solicito verificação de maioridade para acessar a comunidade.'
 export function Support({ category = 'Suporte', body = '' }) {
   const { id, hub, go } = useApp()
   const mod = hub.permissions?.moderator
@@ -213,12 +214,19 @@ export function Support({ category = 'Suporte', body = '' }) {
 }
 function Response({ row, report, reload }) {
   const [busy, run] = useAction(reload),
-    [value, set] = useState('')
+    [value, set] = useState(''), [decision, choose] = useState('record'), [verified, verify] = useState(false)
+  const access = !report && row.category === 'Privacidade' && row.body === ACCESS_REQUEST
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
+        if (decision !== 'record') {
+          if (decision === 'approve_adult' && !verified) return
+          return run(() => ask(sb.rpc('prime_moderate_social', {
+            ticket_id: row.id, decision, explanation: value.trim(),
+          })), decision === 'suspend' ? 'Acesso social suspenso' : 'Acesso social aprovado')
+        }
         run(() =>
           ask(
             table(report ? 'reports' : 'support')
@@ -234,17 +242,27 @@ function Response({ row, report, reload }) {
           <small>Perfil denunciado · {row.target}</small>
         </>
       )}
+      {(report || access) && (
+        <label>Decisão
+          <select value={decision} onChange={(e) => { choose(e.target.value); verify(false) }}>
+            <option value="record">{report ? 'Registrar decisão sem suspender' : 'Responder ao pedido'}</option>
+            {report && <option value="suspend">Suspender acesso social (mantém os treinos privados)</option>}
+            {access && <option value="approve_adult">Aprovar acesso social após verificar maioridade</option>}
+          </select>
+        </label>
+      )}
+      {decision === 'approve_adult' && <label className="row"><input type="checkbox" checked={verified} onChange={(e) => verify(e.target.checked)} required />Confirmei a maioridade por um meio confiável, sem armazenar documentos no PRIME.</label>}
       <input
         aria-label="Resposta"
         placeholder={report ? 'Registre a medida tomada' : 'Resposta ao pedido'}
         value={value}
         onChange={(e) => set(e.target.value)}
-        maxLength={report ? 220 : 1500}
+        maxLength={report || decision !== 'record' ? 220 : 1500}
         minLength={4}
         required
       />
       <button className="secondary" disabled={busy}>
-        {report ? 'Registrar decisão' : 'Responder'}
+        {decision === 'suspend' ? 'Suspender acesso social' : decision === 'approve_adult' ? 'Aprovar acesso' : report ? 'Registrar decisão' : 'Responder'}
       </button>
     </form>
   )
