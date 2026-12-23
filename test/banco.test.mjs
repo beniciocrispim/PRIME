@@ -45,7 +45,9 @@ grant select,insert,delete on storage.objects to authenticated;`)
     await assert.rejects(q(`insert into prime_links(recipient,accepted) values ('${b}',true)`))
     await q(`insert into prime_links(recipient) values ('${b}')`)
     assert.equal((await q('update prime_links set accepted=true returning id')).length, 0)
-    const post = (await q("insert into prime_posts(body) values ('privado') returning id"))[0].id
+    await assert.rejects(q("insert into prime_posts(body,soundtrack) values ('inválido','https://example.invalid/audio.mp3')"))
+    const post = (await q("insert into prime_posts(body,soundtrack) values ('privado','pulso') returning id,soundtrack"))[0].id
+    assert.equal((await q("select soundtrack from prime_posts where id='"+post+"'"))[0].soundtrack,'pulso')
     await user(b)
     assert.equal((await q('select * from prime_vault')).length, 0)
     assert.equal((await q('select * from prime_posts')).length, 0)
@@ -53,7 +55,7 @@ grant select,insert,delete on storage.objects to authenticated;`)
     await q(`insert into prime_messages(recipient,body) values ('${a}','ola') returning id`)
     await q(`insert into prime_likes(post_id) values ('${post}')`)
     await q(`insert into prime_comments(body,post_id) values ('curti','${post}')`)
-    const story = (await q("insert into prime_stories(body) values('Treino') returning id"))[0].id
+    const story = (await q("insert into prime_stories(body,soundtrack) values('Treino','foco') returning id"))[0].id
     const event = (
       await q(
         `insert into prime_events(guest,title,starts_at) values ('${a}','Dupla',now()+interval '1 day') returning *`,

@@ -13,7 +13,7 @@ for (const [file, start] of [
 ])
   writeFileSync(
     'supabase/' + file + '.sql',
-    '-- PRIME 2.0.0 | ' +
+    '-- PRIME 2.1.0 | ' +
       (start ? 'Somente para instalações da versão 1.' : 'Somente para projeto novo.') +
       '\nbegin;\n' +
       scripts.slice(start).join('\n') +

@@ -1,3 +1,4 @@
+import { Choice } from './Choice.jsx'
 import { reviewed, Import, traits } from './Extras.jsx'
 import { guidance, objective } from './training.js'
 import React, { useState } from 'react'
@@ -94,12 +95,12 @@ export function Plans({ tab: initial }) {
       <Finder value={q} onChange={filter} placeholder="Buscar treino, exercício ou músculo" />
       {tab === 'presets' &&
         (reviewed ? (
-          <select aria-label="Categoria" value={tag} onChange={(e) => category(e.target.value)}>
+          <Choice aria-label="Categoria" value={tag} onChange={(e) => category(e.target.value)}>
             <option value="">Todas as categorias</option>
             {[...new Set(presets.flatMap(traits))].map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </select>
+          </Choice>
         ) : (
           <small>Modelos em revisão. Crie sua própria ficha ou importe um treino.</small>
         ))}
@@ -289,7 +290,7 @@ export function ExerciseInfo({ x, close }) {
         Criar treino com este exercício
       </button>
       {data.plans.length > 0 && (
-        <select
+        <Choice
           defaultValue=""
           onChange={(e) => {
             const plan = data.plans.find((y) => y.id === e.target.value)
@@ -307,7 +308,7 @@ export function ExerciseInfo({ x, close }) {
                 {t.name}
               </option>
             ))}
-        </select>
+        </Choice>
       )}
     </Modal>
   )
@@ -338,11 +339,11 @@ function NewExercise({ onSave, back }) {
       </label>
       <label>
         Grupo muscular
-        <select value={group} onChange={(e) => setGroup(e.target.value)}>
+        <Choice value={group} onChange={(e) => setGroup(e.target.value)}>
           {groups.map((g) => (
             <option key={g}>{g}</option>
           ))}
-        </select>
+        </Choice>
       </label>
       <label>
         Equipamento
@@ -355,11 +356,11 @@ function NewExercise({ onSave, back }) {
       </label>
       <label>
         Meta por série
-        <select value={u} onChange={(e) => setUnit(e.target.value)}>
+        <Choice value={u} onChange={(e) => setUnit(e.target.value)}>
           <option value="rep">Repetições</option>
           <option value="s">Segundos</option>
           <option value="min">Minutos</option>
-        </select>
+        </Choice>
       </label>
       {error && <p className="danger">{error}</p>}
       <button className="primary">
@@ -414,7 +415,7 @@ export function Library({ onPick, initialGroup = '' }) {
     <div className="stack">
       {!onPick && <Head title="Biblioteca" kicker={all.length + ' exercícios'} back />}
       <Finder value={q} onChange={setQ} placeholder="Buscar exercício" />
-      <select
+      <Choice
         aria-label="Objetivo do exercício"
         value={goal}
         onChange={(e) => setGoal(e.target.value)}
@@ -423,20 +424,20 @@ export function Library({ onPick, initialGroup = '' }) {
         {[...new Set(all.map(objective))].map((t) => (
           <option key={t}>{t}</option>
         ))}
-      </select>
+      </Choice>
       <div className="row filters">
-        <select aria-label="Grupo" value={group} onChange={(e) => groupBy(e.target.value)}>
+        <Choice aria-label="Grupo" value={group} onChange={(e) => groupBy(e.target.value)}>
           <option value="">Músculo</option>
           {groups.map((g) => (
             <option key={g}>{g}</option>
           ))}
-        </select>
-        <select aria-label="Equipamento" value={gear} onChange={(e) => gearBy(e.target.value)}>
+        </Choice>
+        <Choice aria-label="Equipamento" value={gear} onChange={(e) => gearBy(e.target.value)}>
           <option value="">Aparelho</option>
           {[...new Set(all.map((x) => x.gear))].map((g) => (
             <option key={g}>{g}</option>
           ))}
-        </select>
+        </Choice>
         <Icon
           label="Favoritos"
           icon={Star}

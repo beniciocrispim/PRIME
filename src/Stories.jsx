@@ -1,3 +1,5 @@
+import { Studio, TrackAudio, compressPhoto } from './Studio.jsx'
+import { Choice } from './Choice.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   Plus,
@@ -287,28 +289,7 @@ export function ShareConversation({ messages, user, partner, close }) {
     </Modal>
   )
 }
-export async function compress(f) {
-  if (!/^image\/(png|jpeg|webp)$/.test(f.type) || f.size > 15000000) throw Error()
-  const img = new Image(),
-    url = URL.createObjectURL(f)
-  try {
-    img.src = url
-    await img.decode()
-    const c = document.createElement('canvas')
-    for (const w of [720, 600, 480, 360]) {
-      const k = Math.min(1, w / img.naturalWidth, (w * 1.6) / img.naturalHeight)
-      c.width = Math.round(k * img.naturalWidth)
-      c.height = Math.round(k * img.naturalHeight)
-      const ctx = c.getContext('2d')
-      ctx.drawImage(img, 0, 0, c.width, c.height)
-      const data = c.toDataURL('image/jpeg', 0.78)
-      if (data.startsWith('data:image/jpeg;base64,') && data.length <= 190000) return data
-    }
-    throw Error()
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+export const compress = compressPhoto
 const themes = ['Lima', 'Violeta', 'Azul', 'Coral', 'Ouro']
 function StoryArt({ story, compact = false }) {
   const plan = cleanPlan(story.shared)
@@ -353,12 +334,15 @@ export function StoryEditor({ plan, text = '', close }) {
   const [theme, color] = useState(0),
     [body, write] = useState(text.slice(0, 320)),
     [image, photo] = useState(''),
+    [music,setMusic] = useState(''),
+    [studio,setStudio] = useState(''),
     [busy, wait] = useState(false),
     [chosen, select] = useState(plan ? 'attached' : '')
   const shared = chosen === 'attached' ? plan : plans.find((t) => t.id === chosen)
   const story = {
     viewer: viewer || null,
     image,
+    soundtrack: music || null,
     theme,
     body: body.trim() || (shared ? 'Treino do dia' : 'Meu treino'),
     shared: shared || null,
@@ -392,32 +376,10 @@ export function StoryEditor({ plan, text = '', close }) {
             </button>
           ))}
         </div>
-        {image ? (
-          <Icon icon={Trash2} label="Remover foto" onClick={() => photo('')} />
-        ) : (
-          <label className="soft row file">
-            <ImagePlus />
-            Foto
-            <input
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              disabled={busy}
-              onChange={async (e) => {
-                const f = e.target.files[0]
-                if (!f) return
-                wait(true)
-                try {
-                  photo(await compress(f))
-                } catch {
-                  notify('Use uma foto JPG, PNG ou WebP de até 15 MB.')
-                } finally {
-                  wait(false)
-                }
-              }}
-            />
-          </label>
-        )}
+        <button type="button" className="soft row" onClick={()=>setStudio('photo')}><ImagePlus/> Estúdio</button>
       </div>
+      {music && <TrackAudio id={music} />}
+      {image && <button type="button" className="link" onClick={()=>{photo('');setMusic('')}}>Remover edição</button>}
       <textarea
         aria-label="Texto do story"
         placeholder="O que rolou no treino?"
@@ -425,7 +387,7 @@ export function StoryEditor({ plan, text = '', close }) {
         value={body}
         onChange={(e) => write(e.target.value)}
       />
-      <select aria-label="Ficha do story" value={chosen} onChange={(e) => select(e.target.value)}>
+      <Choice aria-label="Ficha do story" value={chosen} onChange={(e) => select(e.target.value)}>
         <option value="">Sem ficha</option>
         {plan && <option value="attached">{plan.name}</option>}
         {plans.map((t) => (
@@ -433,8 +395,8 @@ export function StoryEditor({ plan, text = '', close }) {
             {t.name}
           </option>
         ))}
-      </select>
-      <select
+      </Choice>
+      <Choice
         aria-label="Público do story"
         value={viewer}
         onChange={(e) => audience(e.target.value)}
@@ -445,19 +407,20 @@ export function StoryEditor({ plan, text = '', close }) {
             Só {u.name}
           </option>
         ))}
-      </select>
+      </Choice>
       <small>
         Só amigos · Visível por 24 horas. {shared ? 'Inclui as notas da ficha, sem cargas. ' : ''}
         Evite mostrar localização e horários.
       </small>
       <button
         className="primary"
-        disabled={busy || (!image && !body.trim() && !shared)}
+        disabled={busy || (!image && !body.trim() && !shared && !music)}
         onClick={publish}
       >
         <Send />
         Publicar story
       </button>
+      {studio && <Studio story initialTab={studio} initialImage={image} initialMusic={music} onClose={()=>setStudio('')} onSave={v=>{photo(v.image);setMusic(v.music)}}/>}
     </Modal>
   )
 }
@@ -648,6 +611,7 @@ export function Viewer({ author, first, close }) {
               <ChevronRight />
             </button>
           </div>
+          {row.soundtrack && <TrackAudio key={row.id} id={row.soundtrack}/> }
           {mode ? (
             <div className="stack smallgap">
               {mode === 'delete' ? (

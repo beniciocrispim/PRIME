@@ -1,4 +1,6 @@
-import { StoryRail, compress } from './Stories.jsx'
+import { Choice } from './Choice.jsx'
+import { StoryRail } from './Stories.jsx'
+import { Studio, TrackAudio } from './Studio.jsx'
 import { Share2, CalendarPlus, HeartPulse, UserPlus as UserAdd } from 'lucide-react'
 import { Inbox, Thread } from './Chat.jsx'
 import { HealthLine } from './Health.jsx'
@@ -23,6 +25,8 @@ import {
   X,
   ChevronLeft,
   Ellipsis,
+  ImagePlus,
+  Music2,
 } from 'lucide-react'
 import {
   useApp,
@@ -90,6 +94,8 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     [refresh, force] = useState(0),
     [error, fail] = useState('')
   const [image, photo] = useState(''),
+    [music,setMusic] = useState(''),
+    [studio,setStudio] = useState(''),
     [filter, setFilter] = useState('all')
   const composer = useRef(null),
     lock = useRef(false)
@@ -206,12 +212,13 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     const cleaned = plan ? cleanPlan(plan) : null
     if (plan && (!cleaned || new Blob([JSON.stringify(cleaned)]).size > 29000))
       return notify('Essa ficha é grande demais para publicar. Faça uma cópia menor.')
-    if (!post.trim() && !plan && !image) return
+    if (!post.trim() && !plan && !image && !music) return
     action(
       'posts',
       'add',
       {
         image,
+        soundtrack: music || null,
         body: post.trim() || (plan ? 'Minha ficha de treino' : 'Meu treino'),
         shared: cleaned,
         audience,
@@ -220,6 +227,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
       () => {
         compose('')
         photo('')
+        setMusic('')
         pick(null)
         notify('Publicado')
       },
@@ -351,6 +359,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
             <BookmarkPlus className="lime" />
           </button>
         )}
+        {a.soundtrack && <TrackAudio id={a.soundtrack} />}
         <div className="row feedReactions">
           <button
             disabled={busy}
@@ -517,7 +526,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
       {tab === 'feed' && (
         <>
           {!postID && (
-            <div className="card stack">
+            <div className="card stack feed-composer">
               <div className="row">
                 <Avatar p={p} />
                 <textarea
@@ -529,34 +538,14 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
                   onChange={(e) => compose(e.target.value)}
                 />
               </div>
-              {image ? (
-                <>
-                  <img className="postPic" alt="Prévia da publicação" src={image} />
-                  <button className="link" onClick={() => photo('')}>
-                    Remover foto
-                  </button>
-                </>
-              ) : (
-                <label className="soft file">
-                  Adicionar foto
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={async (e) => {
-                      const f = e.target.files[0]
-                      if (!f) return
-                      setBusy(true)
-                      try {
-                        photo(await compress(f))
-                      } catch {
-                        notify('Use JPG, PNG ou WebP até 15 MB.')
-                      } finally {
-                        setBusy(false)
-                      }
-                    }}
-                  />
-                </label>
-              )}
+              {image && <img className="postPic" alt="Prévia da publicação" src={image}/>}
+              {music && <TrackAudio id={music}/>}
+              <div className="row composer-actions">
+                <button type="button" className="soft" onClick={()=>setStudio('photo')}><ImagePlus/> {image?'Editar':'Foto e figurinhas'}</button>
+                <button type="button" className="soft" onClick={()=>setStudio('music')}><Music2/> Música</button>
+                {(image||music)&&<Icon icon={X} label="Remover edição" onClick={()=>{photo('');setMusic('')}}/>}
+              </div>
+              {studio && <Studio initialTab={studio} initialImage={image} initialMusic={music} onClose={()=>setStudio('')} onSave={v=>{photo(v.image);setMusic(v.music)}}/>}
               {plan && (
                 <>
                   <div className="row spread">
@@ -570,7 +559,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
               )}
               <div className="wrap">
                 <Icon label="Anexar ficha" icon={Dumbbell} onClick={() => setModal('plans')} />
-                <select
+                <Choice
                   className="grow"
                   aria-label="Visibilidade"
                   value={audience}
@@ -578,10 +567,10 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
                 >
                   <option value="friends">Amigos</option>
                   {p.listed && <option value="members">Comunidade</option>}
-                </select>
+                </Choice>
                 <button
                   className="primary"
-                  disabled={busy || (!post.trim() && !plan && !image)}
+                  disabled={busy || (!post.trim() && !plan && !image && !music)}
                   onClick={send}
                 >
                   Publicar

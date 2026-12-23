@@ -1,3 +1,4 @@
+import { Choice } from './Choice.jsx'
 import React, { useState, useEffect } from 'react'
 import { Head, Empty, useApp, Modal, Finder, Avatar, download } from './ui.jsx'
 import { norm, dateLabel, keyDay, dateAt, cleanPlan, dayIndex } from './core.js'
@@ -11,7 +12,7 @@ export function Terms() {
     <details className="card">
       <summary>Termos, dados e privacidade</summary>
       <div className="stack">
-        <small>PRIME 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
+        <small>PRIME 2.1.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
         <b>Uso do PRIME</b>
         <p>
           Registre seus treinos e compartilhe só o que quiser. O app não substitui acompanhamento
@@ -142,13 +143,13 @@ export function Support({ category = 'Suporte', body = '' }) {
           >
             <label>
               Assunto
-              <select value={type} onChange={(e) => choose(e.target.value)}>
+              <Choice value={type} onChange={(e) => choose(e.target.value)}>
                 {['Suporte', 'Privacidade', 'Academia', 'Correção', 'Equipamento', 'Personal'].map(
                   (t) => (
                     <option key={t}>{t}</option>
                   ),
                 )}
-              </select>
+              </Choice>
             </label>
             <label>
               Mensagem
@@ -244,11 +245,11 @@ function Response({ row, report, reload }) {
       )}
       {(report || access) && (
         <label>Decisão
-          <select value={decision} onChange={(e) => { choose(e.target.value); verify(false) }}>
+          <Choice value={decision} onChange={(e) => { choose(e.target.value); verify(false) }}>
             <option value="record">{report ? 'Registrar decisão sem suspender' : 'Responder ao pedido'}</option>
             {report && <option value="suspend">Suspender acesso social (mantém os treinos privados)</option>}
             {access && <option value="approve_adult">Aprovar acesso social após verificar maioridade</option>}
-          </select>
+          </Choice>
         </label>
       )}
       {decision === 'approve_adult' && <label className="row"><input type="checkbox" checked={verified} onChange={(e) => verify(e.target.checked)} required />Confirmei a maioridade por um meio confiável, sem armazenar documentos no PRIME.</label>}
@@ -604,7 +605,7 @@ export function Room({ room }) {
             <>
               <label>
                 Convidar amigo
-                <select value={guest} onChange={(e) => pick(e.target.value)}>
+                <Choice value={guest} onChange={(e) => pick(e.target.value)}>
                   <option value="">Selecione</option>
                   {hub.peers
                     .filter((u) => !result.members.some((m) => m.owner === u.id))
@@ -613,7 +614,7 @@ export function Room({ room }) {
                         {u.name}
                       </option>
                     ))}
-                </select>
+                </Choice>
               </label>
               <button
                 className="secondary"
@@ -658,14 +659,14 @@ export function Room({ room }) {
               onChange={(e) => write(e.target.value)}
               placeholder="Escreva para o grupo"
             />
-            <select aria-label="Anexar ficha" value={plan} onChange={(e) => select(e.target.value)}>
+            <Choice aria-label="Anexar ficha" value={plan} onChange={(e) => select(e.target.value)}>
               <option value="">Sem ficha</option>
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </select>
+            </Choice>
             <button className="primary" disabled={busy || (!plan && !text.trim())}>
               Publicar no grupo
             </button>
@@ -825,14 +826,14 @@ export function Benefits() {
           </label>
         </>
       )}
-      <select aria-label="Ficha base" value={plan} onChange={(e) => choose(e.target.value)}>
+      <Choice aria-label="Ficha base" value={plan} onChange={(e) => choose(e.target.value)}>
         <option value="">Escolha a ficha</option>
         {plans.map((p) => (
           <option value={p.id} key={p.id}>
             {p.name}
           </option>
         ))}
-      </select>
+      </Choice>
       {plus && (
         <>
           <button

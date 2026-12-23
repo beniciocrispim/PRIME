@@ -9,6 +9,7 @@ const files = [
   ...readdirSync('dist')
     .filter((s) => s.endsWith('.woff'))
     .map((s) => '/' + s),
+  ...readdirSync('dist/audio').filter(s => s.endsWith('.mp3')).map(s => '/audio/' + s),
   ...readdirSync('dist/assets').map((s) => '/assets/' + s),
 ]
 const version = createHash('sha256')
@@ -82,6 +83,24 @@ function worker(version, staticPaths) {
       !staticPaths.includes(u.pathname)
     )
       return
+    const range = req.headers?.get('range')
+    if (range && u.pathname.startsWith('/audio/')) {
+      event.respondWith(caches.match(u.pathname).then(async hit => {
+        if (!hit) return fetch(req)
+        const m = /^bytes=(\d*)-(\d*)$/.exec(range)
+        if (!m || (!m[1] && !m[2])) return fetch(req)
+        const bytes = await hit.arrayBuffer(), len = bytes.byteLength
+        const start = m[1] ? Number(m[1]) : Math.max(0, len - Number(m[2]))
+        const end = m[1] ? Math.min(len - 1, m[2] ? Number(m[2]) : len - 1) : len - 1
+        if (start >= len || end < start) return new Response(null, {status:416,headers:{'Content-Range':'bytes */'+len}})
+        return new Response(bytes.slice(start,end+1), {status:206,headers:{
+          'Content-Type':hit.headers.get('content-type') || 'audio/mpeg',
+          'Content-Range':'bytes '+start+'-'+end+'/'+len,
+          'Content-Length':String(end-start+1), 'Accept-Ranges':'bytes'
+        }})
+      }))
+      return
+    }
     if (req.mode === 'navigate') {
       event.respondWith(fetch(req).catch(() => caches.match('/')))
     } else event.respondWith(caches.match(req).then((hit) => hit || fetch(req)))

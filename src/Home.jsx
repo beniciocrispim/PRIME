@@ -1,3 +1,4 @@
+import { Choice } from './Choice.jsx'
 import { demo } from './store.js'
 import { elapsed } from './core.js'
 import { StoryRail } from './Stories.jsx'
@@ -66,7 +67,7 @@ export function Schedule({ day, onClose, initial }) {
           <b className={day === i ? 'lime' : ''} style={{ width: 42 }}>
             {d}
           </b>
-          <select
+          <Choice
             aria-label={'Ficha de ' + d}
             className="grow"
             value={week[i]}
@@ -78,7 +79,7 @@ export function Schedule({ day, onClose, initial }) {
                 {p.name}
               </option>
             ))}
-          </select>
+          </Choice>
           <input
             aria-label={'Horário de ' + d}
             type="time"

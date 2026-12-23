@@ -9,6 +9,6 @@ export default async function handler(req, res) {
   const db = createClient(host, key, { auth: { persistSession: false, autoRefreshToken: false } })
   const { data, error } = await db.auth.getUser(req.headers.authorization.slice(7))
   if (error || !data.user || data.user.is_anonymous) return res.status(401).end()
-  console.error('PRIME 2.0.0 | Falha de renderização')
+  console.error('PRIME 2.1.0 | Falha de renderização')
   return res.status(204).end()
 }

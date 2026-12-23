@@ -1,3 +1,4 @@
+import { Choice } from './Choice.jsx'
 import { Comparison } from './Extras.jsx'
 import { isWarm } from './core.js'
 import React, { useState } from 'react'
@@ -119,7 +120,7 @@ export function Stats() {
                   <h2>Por exercício</h2>
                   <TrendingUp className="lime" />
                 </div>
-                <select
+                <Choice
                   aria-label="Exercício"
                   value={name}
                   onChange={(e) => {
@@ -131,7 +132,7 @@ export function Stats() {
                   {names.map((n) => (
                     <option key={n}>{n}</option>
                   ))}
-                </select>
+                </Choice>
                 <Segments
                   options={[
                     ['weight', 'Carga'],

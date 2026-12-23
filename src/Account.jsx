@@ -1,7 +1,8 @@
+import { PhotoPicker } from './PhotoPicker.jsx'
+import { Choice } from './Choice.jsx'
 import { Terms, Benefits } from './Community.jsx'
 import React, { useState } from 'react'
 import {
-  Camera,
   Check,
   LogOut,
   UserPlus,
@@ -15,7 +16,7 @@ import {
   Eye,
   EyeOff,
 } from 'lucide-react'
-import { useApp, Avatar, Head, Toggle, Modal, Brand, Icon, MapPic, download } from './ui.jsx'
+import { useApp, Avatar, Head, Toggle, Modal, Brand, Icon, download } from './ui.jsx'
 import { uid, num } from './core.js'
 import { sb, demo, ask, reason, sample, resetSample, profileWrite, erase } from './store.js'
 
@@ -24,14 +25,8 @@ export function Welcome({ children }) {
     <div className="welcome">
       <section>
         <Brand />
-        <div className="authArt">
-          <MapPic group="Peito" />
-        </div>
-        <h1>
-          Seu treino.
-          <br />
-          <span className="lime">Seu ritmo.</span>
-        </h1>
+        <div className="auth-brand-art" aria-hidden="true"><i/><i/><i/></div>
+        <div className="auth-intro"><h1>Treine.<br/><span className="lime">Evolua.</span></h1><p>Seu treino, seus amigos, sua evolução.</p></div>
       </section>
       <div className="card stack">{children}</div>
     </div>
@@ -92,14 +87,13 @@ export function Login({ recovery, onRecover, close }) {
   }
   return (
     <Welcome>
-      <h2>{title[mode]}</h2>
+      <h2 className="login-title">{title[mode]}</h2>
       {demo && (
         <p>
           Prévia da tela de acesso. As contas por e-mail serão ativadas com o Supabase. Use um
           perfil de teste para explorar.
         </p>
       )}
-      <Terms />
       <form onSubmit={submit} className="stack">
         {mode === 'criar' && (
           <label className="row">
@@ -159,6 +153,7 @@ export function Login({ recovery, onRecover, close }) {
           {mode === 'login' ? 'Criar conta' : 'Voltar para entrar'}
         </button>
       )}
+      <Terms />
       {demo && (
         <button className="link" onClick={close}>
           Voltar à demonstração
@@ -255,61 +250,48 @@ export function EditProfile({ close, initial }) {
     }
   }
   return (
-    <form className="stack slim" onSubmit={send}>
+    <form className={"stack slim profile-editor "+(initial?"onboarding":"")} onSubmit={send}>
       {initial && (
         <>
-          <Brand />
-          <h1>Crie seu perfil</h1>
-          <p>Escolha um apelido e sua meta para começar.</p>
+          <header className="profile-intro"><Brand/><h1>Seu perfil</h1><p>Personalize sua conta para começar a treinar.</p></header>
         </>
       )}
-      <div className="row">
-        <Avatar p={a} size={72} />
-        <label className="secondary file">
-          <Camera />
-          Foto
-          <input
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={async (e) => {
-              if (!e.target.files[0]) return
-              try {
-                change('photo', await shrink(e.target.files[0]))
-                say('')
-              } catch {
-                say('Escolha uma foto JPG, PNG ou WebP de até 10 MB.')
-              }
-            }}
-          />
-        </label>
+      <div className="profile-photo row">
+        <Avatar p={a} size={82} />
+        <PhotoPicker label={a.photo?'Alterar foto':'Adicionar foto'} className="secondary" front max={10000000} onError={say} onPhoto={async f => {
+          try { change('photo', await shrink(f)); say('') }
+          catch { say('Escolha uma foto JPG, PNG ou WebP de até 10 MB.') }
+        }} />
         {a.photo && <Icon label="Remover foto" icon={Trash2} onClick={() => change('photo', '')} />}
       </div>
-      {fields('Nome ou apelido', 'name', 48)}
-      {fields('Usuário', 'handle', 25, 'ex. meu_treino')}
+      <h2 className="field-section">Sobre você</h2>
+      {fields('Nome ou apelido', 'name', 48, 'Seu nome')}
+      {fields('Nome de usuário', 'handle', 25, 'ex. meu_treino')}
       <label>
         Bio
         <textarea maxLength={180} value={a.bio} onChange={(e) => change('bio', e.target.value)} />
       </label>
+      <h2 className="field-section">Seu treino</h2>
       <div className="grid2">
         <label>
           Meta semanal
-          <select value={a.goal} onChange={(e) => change('goal', +e.target.value)}>
+          <Choice value={a.goal} onChange={(e) => change('goal', +e.target.value)}>
             {[1, 2, 3, 4, 5, 6, 7].map((x) => (
               <option key={x} value={x}>
                 {x} {x === 1 ? 'treino' : 'treinos'}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>
           Objetivo
-          <select value={a.focus} onChange={(e) => change('focus', e.target.value)}>
+          <Choice value={a.focus} onChange={(e) => change('focus', e.target.value)}>
             {['Massa e força', 'Mobilidade', 'Resistência', 'Condicionamento', 'Consistência'].map(
               (v) => (
                 <option key={v}>{v}</option>
               ),
             )}
-          </select>
+          </Choice>
         </label>
       </div>
       <div className="grid2">
@@ -323,16 +305,17 @@ export function EditProfile({ close, initial }) {
         ].map(([k, title, list]) => (
           <label key={k}>
             {title}
-            <select value={a[k]} onChange={(e) => change(k, e.target.value)}>
+            <Choice value={a[k]} onChange={(e) => change(k, e.target.value)}>
               {list.map((x) => (
                 <option key={x}>{x}</option>
               ))}
-            </select>
+            </Choice>
           </label>
         ))}
       </div>
-      {fields('Interesses no perfil (opcional)', 'interests', 100)}
-      {fields('Conquista no perfil (opcional)', 'achievement', 90)}
+      <h2 className="field-section">Detalhes do perfil</h2>
+      {fields('Interesses (opcional)', 'interests', 100, 'O que você gosta de treinar?')}
+      {fields('Conquista (opcional)', 'achievement', 90)}
       {allowed ? (
         <Toggle
           value={a.listed}
@@ -499,7 +482,7 @@ export function Profile() {
         <button className="secondary" onClick={() => go('support')}>
           {hub.permissions?.moderator ? 'Moderação e indicadores' : 'Suporte e privacidade'}
         </button>
-        <small>PRIME 2.0.0 · Treino essencial gratuito</small>
+        <small>PRIME 2.1.0 · Treino essencial gratuito</small>
         <div className="profileNav">
           {[
             ['alerts', 'Notificações'],
@@ -533,13 +516,13 @@ export function Profile() {
         />
         <label>
           Incremento dos botões de carga
-          <select value={data.step} onChange={(e) => patch({ step: +e.target.value })}>
+          <Choice value={data.step} onChange={(e) => patch({ step: +e.target.value })}>
             {[0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10].map((s) => (
               <option key={s} value={s}>
                 {num(s)} kg
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
       </div>
       <div className="card stack">

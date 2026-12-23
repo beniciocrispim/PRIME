@@ -32,6 +32,7 @@ import { Health } from './Health.jsx'
 import './style.css'
 import './social.css'
 import './version.css'
+import './polish.css'
 const pages = {
   gallery: Gallery,
   clubs: Clubs,

@@ -1,3 +1,4 @@
+import { Choice } from './Choice.jsx'
 import { Consent } from './Community.jsx'
 import { demo } from './store.js'
 import React, { useState } from 'react'
@@ -118,7 +119,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
       <form className="stack" onSubmit={submit}>
         <label>
           Com quem?
-          <select
+          <Choice
             aria-label="Parceiro de treino"
             disabled={!!entry}
             value={guest}
@@ -130,7 +131,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
                 {t.name} · @{t.handle}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         {!hub.peers.length && (
           <small>
@@ -170,7 +171,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
         </label>
         <label>
           Ficha
-          <select value={selected} onChange={(e) => select(e.target.value)}>
+          <Choice value={selected} onChange={(e) => select(e.target.value)}>
             <option value="">Sem ficha</option>
             {plan && !plans.some((t) => t.id === plan.id) && (
               <option value="extra">{plan.name}</option>
@@ -181,7 +182,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
                 {t.name}
               </option>
             ))}
-          </select>
+          </Choice>
         </label>
         <label>
           Nome do treino

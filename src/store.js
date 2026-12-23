@@ -263,7 +263,12 @@ export async function mutate(user, tableName, op, fields, where = {}) {
         : op === 'del'
           ? t.delete().match(where)
           : t.update(fields).match(where)
-    result = await ask(tableName === 'events' && op !== 'del' ? q.select().single() : q)
+    try {
+      result = await ask(tableName === 'events' && op !== 'del' ? q.select().single() : q)
+    } catch (error) {
+      if (key) await sb.storage.from('prime-media').remove([key]).catch(() => {})
+      throw error
+    }
     if (old?.media?.startsWith(user + '/')) await sb.storage.from('prime-media').remove([old.media])
     if (op !== 'del' && ['messages', 'links', 'events'].includes(tableName))
       pushCall('notify').catch(() => {})

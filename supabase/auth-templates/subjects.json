@@ -1,0 +1,8 @@
+{
+  "confirmation": "PRIME | Confirme seu e-mail",
+  "recovery": "PRIME | Redefina sua senha",
+  "magic_link": "PRIME | Seu link de acesso",
+  "invite": "PRIME | Você recebeu um convite",
+  "email_change": "PRIME | Confirme a mudança de e-mail",
+  "reauthentication": "PRIME | Seu código de segurança"
+}

@@ -1,3 +1,4 @@
+import { Choice } from './Choice.jsx'
 import { modes, elapsed, isWarm, exercise, begin } from './core.js'
 import { Library } from './Plans.jsx'
 import { progress } from './training.js'
@@ -421,22 +422,22 @@ export function Workout() {
               <div className="stack">
                 <label>
                   Tipo de série
-                  <select
+                  <Choice
                     value={isWarm(s) ? 'warm' : 'work'}
                     onChange={(e) => log({ warm: e.target.value === 'warm' })}
                   >
                     <option value="work">Trabalho</option>
                     <option value="warm">Aquecimento</option>
-                  </select>
+                  </Choice>
                 </label>
                 <label>
                   Repetições em reserva (RIR)
-                  <select value={s.rir ?? ''} onChange={(e) => log({ rir: e.target.value })}>
+                  <Choice value={s.rir ?? ''} onChange={(e) => log({ rir: e.target.value })}>
                     <option value="">Sem registro</option>
                     {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((v) => (
                       <option key={v}>{v}</option>
                     ))}
-                  </select>
+                  </Choice>
                 </label>
                 <label>
                   Nota privada
@@ -448,7 +449,7 @@ export function Workout() {
                 </label>
                 <label>
                   Descanso desta série
-                  <select
+                  <Choice
                     value={s.restOverride ?? ''}
                     onChange={(e) =>
                       log({ restOverride: e.target.value === '' ? null : +e.target.value })
@@ -460,7 +461,7 @@ export function Workout() {
                         {t} s
                       </option>
                     ))}
-                  </select>
+                  </Choice>
                 </label>
               </div>
             </details>
@@ -537,7 +538,7 @@ export function Workout() {
         <Modal title="Carga e aparelho" onClose={() => open('')}>
           <label>
             Como você conta a carga?
-            <select
+            <Choice
               disabled={!!performed(x).length}
               value={x.mode || ''}
               onChange={(e) => edit({ mode: e.target.value })}
@@ -548,7 +549,7 @@ export function Workout() {
                   {v}
                 </option>
               ))}
-            </select>
+            </Choice>
           </label>
           <small>
             Por halter e por lado contam duas cargas. Para um peso só, escolha unilateral. Anote o
@@ -832,7 +833,7 @@ export function Summary({ id, fresh }) {
           </label>
           <label>
             RIR
-            <select
+            <Choice
               value={fix.rir ?? ''}
               onChange={(e) => correct({ ...fix, rir: e.target.value })}
             >
@@ -840,7 +841,7 @@ export function Summary({ id, fresh }) {
               {Array.from({ length: 11 }, (_, i) => (
                 <option key={i}>{i}</option>
               ))}
-            </select>
+            </Choice>
           </label>
           <button
             className="primary"

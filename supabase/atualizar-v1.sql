@@ -1,4 +1,4 @@
--- PRIME 2.0.0 | Somente para instalações da versão 1.
+-- PRIME 2.1.0 | Somente para instalações da versão 1.
 begin;
 -- PRIME 2.0. Somente se a versão 1 já estiver instalada.
 
@@ -498,5 +498,16 @@ create function public.prime_moderate_social(ticket_id uuid, decision text, expl
 language sql security invoker set search_path='' as $$select prime_private.moderate_social($1,$2,$3)$$;
 revoke all on function public.prime_moderate_social(uuid,text,text) from public,anon;
 grant execute on function public.prime_moderate_social(uuid,text,text) to authenticated;
+
+
+-- Nullable for compatibility with every existing publication and older clients.
+-- Track IDs refer only to original, bundled PRIME audio. No external URL or upload.
+alter table public.prime_posts add column soundtrack text
+  check (soundtrack is null or soundtrack in ('pulso','foco','impulso','ritmo','respiro'));
+alter table public.prime_stories add column soundtrack text
+  check (soundtrack is null or soundtrack in ('pulso','foco','impulso','ritmo','respiro'));
+grant insert(soundtrack) on public.prime_posts to authenticated;
+grant insert(soundtrack) on public.prime_stories to authenticated;
+-- SELECT and DELETE remain governed by existing audience, adult and block policies.
 
 commit;

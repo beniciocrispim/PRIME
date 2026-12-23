@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { Head, Empty, useApp, download } from './ui.jsx'
 import { sb, reason, ask } from './store.js'
-import { compress } from './Stories.jsx'
+import { compressPhoto } from './Studio.jsx'
+import { PhotoPicker } from './PhotoPicker.jsx'
 import { uid, dateLabel } from './core.js'
 export function Gallery() {
   const { id, notify, confirm } = useApp()
@@ -38,12 +39,11 @@ export function Gallery() {
   useEffect(() => {
     refresh()
   }, [page])
-  const upload = async (e) => {
-    const f = e.target.files[0]
+  const upload = async (f) => {
     if (!f) return
     wait(true)
     try {
-      const data = await compress(f)
+      const data = await compressPhoto(f)
       const bytes = Uint8Array.from(atob(data.split(',')[1]), (ch) => ch.charCodeAt(0))
       await ask(
         bucket.upload(id + '/progress-' + uid() + '.jpg', bytes, {
@@ -58,7 +58,6 @@ export function Gallery() {
       say(e?.message ? reason(e) : 'Escolha JPG, PNG ou WebP até 15 MB.')
     } finally {
       wait(false)
-      e.target.value = ''
     }
   }
   return (
@@ -67,15 +66,7 @@ export function Gallery() {
       <small>
         Galeria privada de evolução. Só você tem acesso. Fotos desta galeria não entram no feed.
       </small>
-      <label className="primary file">
-        {busy ? 'Salvando…' : 'Adicionar foto privada'}
-        <input
-          type="file"
-          disabled={busy}
-          accept="image/png,image/jpeg,image/webp"
-          onChange={upload}
-        />
-      </label>
+      <PhotoPicker className="primary" disabled={busy} label={busy?'Salvando…':'Adicionar foto privada'} onPhoto={upload} onError={say} />
       {error ? (
         <button className="link" onClick={refresh}>
           {error} Atualizar
