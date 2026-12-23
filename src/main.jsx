@@ -21,6 +21,7 @@ import { Workout, Summary } from './Workout.jsx'
 import { Stats } from './Stats.jsx'
 import { Social } from './Social.jsx'
 import { Profile, EditProfile, Accounts, Login, Welcome } from './Account.jsx'
+import { StartScreen } from './StartScreen.jsx'
 import { Modal, AppContext, Brand, Icon, Avatar, download } from './ui.jsx'
 import { demo, sb, localKey, loadAccount, read, save, pushVault, reason } from './store.js'
 import { uid, presets, begin, cleanPlan } from './core.js'
@@ -68,18 +69,19 @@ const initialRecovery = location.hash.includes('type=recovery')
 function Main() {
   const [id, setUser] = useState(() => (demo ? read(demoKey, 'alex') : undefined)),
     [recovery, recover] = useState(initialRecovery),
-    [login, log] = useState(false),
+    [entry, setEntry] = useState('welcome'),
     [error, fail] = useState('')
   function switchUser(u) {
     if (demo) save(demoKey, u || '')
     setUser(u || '')
-    log(false)
+    setEntry('welcome')
   }
   useEffect(() => {
     if (!sb) return
     const { data } = sb.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') recover(true)
-      if (!s && event === 'SIGNED_OUT') recover(false)
+      if (event === 'SIGNED_OUT') { recover(false); setEntry('welcome') }
+      else if (event === 'SIGNED_IN') setEntry('welcome')
       setUser(s?.user?.id || '')
     })
     sb.auth
@@ -103,19 +105,22 @@ function Main() {
     )
   if (error) return <Oops what={error} />
   if (id === undefined) return <Loading />
-  if (!id && demo && !login)
+  if (!id && demo && !recovery && entry === 'demo')
     return (
       <Welcome>
         <h2>Perfis de teste</h2>
         <Accounts
           onSelect={switchUser}
           onCreate={() => switchUser(uid())}
-          login={() => log(true)}
+          login={() => setEntry('login')}
         />
+        <button className="link" onClick={() => setEntry('welcome')}>Voltar à tela inicial</button>
       </Welcome>
     )
-  if (!id || recovery || login)
-    return <Login recovery={recovery} onRecover={() => recover(false)} close={() => log(false)} />
+  if (recovery || (!id && ['login', 'criar'].includes(entry)))
+    return <Login key={recovery ? 'recovery' : entry} recovery={recovery} initialMode={entry} onRecover={() => recover(false)} close={() => setEntry('welcome')} />
+  if (!id)
+    return <StartScreen onSignUp={() => setEntry('criar')} onSignIn={() => setEntry('login')} onDemo={demo ? () => setEntry('demo') : undefined} />
   return <Loader key={id} id={id} switchUser={switchUser} />
 }
 function Loading() {

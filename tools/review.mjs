@@ -7,7 +7,7 @@ const css = asset(/href="(\/assets\/.*?\.css)"/).replace(
   /url\(["']?\/([^)"']+\.woff)["']?\)/g,
   (_, path) => 'url(data:font/woff;base64,' + read('.review/' + path).toString('base64') + ')',
 )
-const js = asset(/src="(\/assets\/.*?\.js)"/)
+const js = asset(/src="(\/assets\/.*?\.js)"/).replace(/\/assets\/[A-Za-z0-9_-]+\.webp/g, path => 'data:image/webp;base64,' + read('.review' + path).toString('base64'))
 if (
   js.includes('sb_publishable_') ||
   js.includes('sb_secret_') ||

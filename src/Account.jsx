@@ -9,6 +9,7 @@ import {
   RefreshCw,
   MapPin,
   ArrowRight,
+  ArrowLeft,
   Trash2,
   ArrowDownToLine,
   Users,
@@ -32,8 +33,8 @@ export function Welcome({ children }) {
     </div>
   )
 }
-export function Login({ recovery, onRecover, close }) {
-  const [mode, set] = useState(recovery ? 'nova' : 'login'),
+export function Login({ recovery, initialMode, onRecover, close }) {
+  const [mode, set] = useState(recovery ? 'nova' : initialMode === 'criar' ? 'criar' : 'login'),
     [email, setEmail] = useState(''),
     [password, pass] = useState(''),
     [show, see] = useState(false),
@@ -87,6 +88,7 @@ export function Login({ recovery, onRecover, close }) {
   }
   return (
     <Welcome>
+      {!recovery && <button type="button" className="auth-back" onClick={close}><ArrowLeft size={19}/> Voltar</button>}
       <h2 className="login-title">{title[mode]}</h2>
       {demo && (
         <p>
@@ -154,11 +156,6 @@ export function Login({ recovery, onRecover, close }) {
         </button>
       )}
       <Terms />
-      {demo && (
-        <button className="link" onClick={close}>
-          Voltar à demonstração
-        </button>
-      )}
     </Welcome>
   )
 }
