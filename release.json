@@ -1,5 +1,5 @@
 {
-  "version": "2.1.2",
+  "version": "2.1.3",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,13 +14,13 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Registro privado de treino e feed coletivo com conquistas predefinidas. Rede de amigos continua restrita.",
-    "database": "Migração incremental 011: três tabelas privadas, RLS, RPCs exclusivas para autenticados.",
+    "scope": "Treino privado, feed de conquistas, stories visuais, salas temáticas e avisos de apoios sem aprovação manual. Rede identificável e mensagens livres continuam com autorização separada.",
+    "database": "Migração 012 incremental: cartões e salas privados, notificação de apoios. RLS e direitos anteriores preservados.",
     "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
     "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
-    "social": "Feed coletivo sem identificação de outros membros; publicações, apoio, ocultar e excluir. Mensagens, mídia e descoberta mantêm as proteções existentes.",
+    "social": "Feed, stories e salas com opções predefinidas sem identificação. Sem mensagens privadas ou fotos pessoais para contas não verificadas.",
     "local": "Testes adicionais do importador e build de produção; evidências completas continuam pendentes.",
-    "pending": "Verificação de adultos, moderação, testes sociais completos e conteúdo editorial continuam pendentes."
+    "pending": "Rede identificável, envio livre e moderação continuam sujeitos à proteção e verificação."
   },
   "historicalObservations": {
     "version": "2.0.0",

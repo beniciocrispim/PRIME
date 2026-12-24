@@ -118,8 +118,7 @@ export function ShareSheet({ plan, text = '', close, onlyChat = false }) {
     return (
       <Modal title="Compartilhar" onClose={close}>
         <small>
-          Modo protegido. A comunidade exige verificação. A exportação inclui apenas o texto
-          escolhido e as instruções da ficha.
+          Compartilhe sua ficha por outro aplicativo. A exportação inclui apenas o texto escolhido e as instruções da ficha.
         </small>
         <Outside text={shareText(clean, text)} />
       </Modal>

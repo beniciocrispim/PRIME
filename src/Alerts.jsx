@@ -14,7 +14,7 @@ import {
   MessagesSquare,
 } from 'lucide-react'
 import { useApp, Head, Icon, Avatar, Empty, Segments, Toggle } from './ui.jsx'
-import { demo, sb, getHub, seeAlerts, reason, pushCall, localKey, read, save } from './store.js'
+import { demo, sb, ask, getHub, seeAlerts, reason, pushCall, localKey, read, save } from './store.js'
 import {
   labels,
   localTime,
@@ -40,8 +40,10 @@ export function useHub(p, data, plans, notify, page) {
     if (!id) return
     let live = true
     getHub(id)
-      .then((next) => {
+      .then(async (next) => {
+        const community = demo ? [] : await ask(sb.rpc('prime_community_activity')).catch(()=>[])
         if (!live) return
+        next.community = Array.isArray(community) ? community : []
         fail('')
         setLoaded(true)
         update(next)
@@ -125,6 +127,11 @@ export function useHub(p, data, plans, notify, page) {
       refresh()
     }
   }
+  const markCommunity = async () => {
+    if(demo)return
+    try { await ask(sb.rpc('prime_community_activity_seen')); update(v=>({...v,community:(v.community||[]).map(a=>({...a,unread:false}))}));refresh() }
+    catch(e){notify(reason(e))}
+  }
   const person = (u) => (u === id ? p : db.profiles.find((t) => t.id === u))
   const events = [...db.events, ...routine(data, plans, id)].sort(agendaSort)
   const alerts = db.alerts
@@ -138,7 +145,9 @@ export function useHub(p, data, plans, notify, page) {
     stories: db.stories.filter((t) => isLive(t)),
     error,
     loaded,
-    unread: alerts.filter((a) => !a.seen).length,
+    markCommunity,
+    community: db.community||[],
+    unread: alerts.filter((a) => !a.seen).length+(db.community||[]).filter(a=>a.unread).length,
     chats: countUnread(alerts),
     pending: events.filter(
       (e) => e.guest === id && e.status === 'pending' && startOf(e) > Date.now(),
@@ -238,6 +247,7 @@ export function Alerts() {
       (filter === 'unread' && !x.seen) ||
       (filter === 'calendar' && ['meeting', 'accepted', 'declined', 'cancelled'].includes(x.kind)),
   )
+  const community=(hub.community||[]).filter(a=>filter==='all'||(filter==='unread'&&a.unread))
   function open(x) {
     hub.mark([x])
     if (x.kind === 'message') go('chat', { peerID: x.actor })
@@ -262,11 +272,12 @@ export function Alerts() {
           ['calendar', 'Treinos'],
         ]}
       />
-      <button className="link" disabled={!hub.unread} onClick={() => hub.mark(hub.alerts)}>
+      <button className="link" disabled={!hub.unread} onClick={() => {hub.mark(hub.alerts);hub.markCommunity()}}>
         <CheckCheck />
         Marcar todas como lidas
       </button>
       {hub.error && <p>{hub.error}</p>}
+      {!!community.length&&<div className="card rows">{community.map(a=><button key={a.id} className={'notice row left '+(a.unread?'new':'')} onClick={()=>{hub.markCommunity();go('protected')}}><div className="communityMember"><Heart/></div><span className="grow"><b>{a.supports} {a.supports===1?'apoio':'apoios'}</b> na sua conquista.<small>{a.day.split('-').reverse().join('/')}</small></span>{a.unread&&<i className="dot lime"/>}<ChevronRight size={18}/></button>)}</div>}
       {!!list.length && (
         <div className="card rows">
           {list.map((x) => {
@@ -312,7 +323,7 @@ export function Alerts() {
           })}
         </div>
       )}
-      {!list.length && (
+      {!list.length && !community.length && (
         <Empty icon={Bell}>{hub.loaded ? 'Nenhum aviso por aqui.' : 'Atualizando…'}</Empty>
       )}
       <div className="card stack">

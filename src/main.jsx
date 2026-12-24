@@ -1,6 +1,7 @@
+import { CommunityChat } from './CommunityChannels.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
 import { Gallery } from './Gallery.jsx'
-import { ACCESS_REQUEST, Clubs, Room, Support, PublicInfo } from './Community.jsx'
+import { Clubs, Room, Support, PublicInfo } from './Community.jsx'
 import { mergeRecords } from './sync.js'
 import { remoteCopy, table, ask } from './store.js'
 import { Search } from 'lucide-react'
@@ -37,6 +38,7 @@ import './version.css'
 import './polish.css'
 const pages = {
   protected: ProtectedCommunity,
+  communitychat: CommunityChat,
   gallery: Gallery,
   clubs: Clubs,
   room: Room,
@@ -422,6 +424,7 @@ function App({ id, switchUser, initial }) {
   }
   const selected = ['library', 'editor', 'detail'].includes(page)
     ? 'plans'
+    : page === 'communitychat' ? 'chat'
     : page === 'protected' ? 'social'
     : page === 'summary'
       ? 'stats'
@@ -508,22 +511,7 @@ function App({ id, switchUser, initial }) {
           !demo && page === 'social' && !hub.permissions?.social_ok ? (
             <ProtectedCommunity key={stack.at(-1).key || page}/>
           ) : !demo && page === 'chat' && !hub.permissions?.social_ok ? (
-            <div className="card slim stack">
-              <h2>{hub.loaded ? 'Modo protegido' : hub.error || 'Carregando permissões…'}</h2>
-              <p>
-                O feed de conquistas está disponível na Comunidade. Mensagens privadas e perfis identificáveis exigem verificação de maioridade. Para pedir orientação, use o suporte sem anexar documentos.
-              </p>
-              <button
-                className="secondary"
-                onClick={() => go('support', { category: 'Privacidade', body: ACCESS_REQUEST })}
-              >
-                Entender o acesso à rede de amigos
-              </button>
-              <button className="secondary" onClick={()=>go('social')}>Abrir feed de conquistas</button>
-              <button className="link" onClick={hub.refresh}>
-                Verificar acesso
-              </button>
-            </div>
+            <CommunityChat key={stack.at(-1).key || page}/>
           ) : page === 'active' && !data.active ? null : (
             <Screen key={stack.at(-1).key || page} {...params} />
           )

@@ -36,3 +36,40 @@
 .communityChoice span{flex:1}.communityChoice svg{width:20px;height:20px;flex:none;color:var(--muted)}
 .communityChoice.chosen{border-color:var(--lime);background:var(--tint)}
 .communityChoice.chosen svg{color:var(--lime)}
+.communityStories h2,.roomPanel h2{font-size:18px;margin:0}
+.communityStories small,.roomPanel small{color:var(--muted)}
+.storyTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.storyTile{padding:0;display:block;background:none;min-width:0;text-align:left}
+.primeStoryCard{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;isolation:isolate;overflow:hidden;aspect-ratio:4/5;position:relative;padding:16px;border-radius:16px;min-width:0;color:#fff;border:1px solid #ffffff18}
+.primeStoryCard:before{content:'';width:180px;height:180px;border:1px solid #ffffff40;border-radius:50%;position:absolute;top:-60px;right:-60px;z-index:-1}
+.primeStoryCard .storyBrand{font-weight:900;font-style:italic;letter-spacing:.12em;font-size:12px}
+.primeStoryCard h2{font-size:clamp(19px,4vw,30px);line-height:1.16;letter-spacing:-.025em;margin:0}
+.primeStoryCard .storySticker{width:48px;height:48px;stroke-width:2.5;filter:drop-shadow(0 4px 12px #0004)}
+.storyFoot{font-size:11px;font-weight:bold;opacity:.85}
+.storyTheme-lime{background:linear-gradient(155deg,#1e430d,#6fa311);color:white}
+.storyTheme-violet{background:linear-gradient(155deg,#3f2c74,#784bb3)}
+.storyTheme-sunset{background:linear-gradient(155deg,#71342a,#c16935)}
+.storyTheme-ocean{background:linear-gradient(155deg,#12364c,#247b8d)}
+.storyThemes,.storyStickers{display:flex;gap:9px;margin-top:8px;flex-wrap:wrap}
+.storyThemes button,.storyStickers button{display:grid;place-items:center;border-radius:12px;width:46px;height:46px;color:white;border:1px solid var(--edge)}
+.storyThemes button[aria-pressed=true],.storyStickers .chosen{outline:2px solid var(--lime);outline-offset:2px}
+.storyStickers button{background:var(--card)}
+.storyStickers button.chosen{color:var(--lime)}
+dialog .primeStoryCard{max-width:240px;width:100%;margin-inline:auto}
+dialog .primeStoryCard h2{font-size:27px}
+.communityRooms{display:grid;gap:8px}
+.communityRoom{display:flex;align-items:center;gap:12px;min-height:64px;padding:13px;border:1px solid var(--edge);background:var(--card);text-align:left}
+.communityRoom>svg:first-child{color:var(--lime);width:24px;height:24px;flex:none}
+.communityRoom>svg:last-child{width:18px;flex:none;color:var(--muted)}
+.communityRoom span{flex:1}.communityRoom small{display:block;color:var(--muted);font-size:12px}
+.communityRoom.chosen{background:var(--tint);border-color:var(--lime)}
+.roomMessages{display:flex;flex-direction:column;gap:12px;max-height:400px;overflow:auto;padding:8px 0;min-height:110px}
+.roomMessages>p{color:var(--muted);text-align:center;margin:auto;font-size:14px}
+.roomBubble{border-radius:14px;background:#272a2c;border:1px solid var(--edge);max-width:92%;padding:10px 12px;align-self:flex-start}
+.roomBubble.mine{background:var(--tint);align-self:flex-end}
+.roomBubble .icon{min-height:36px;width:36px;height:36px;padding:5px;background:none;border:0}
+.roomBubble .icon svg{width:16px;height:16px}
+.roomBubble b{font-weight:500}
+.quickMessages{display:grid;gap:8px}.quickMessages h3{margin:0;font-size:16px}
+.quickMessages button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:8px;background:#1c2119;border:1px solid #37422d;min-height:44px;padding:10px 12px}
+.quickMessages button svg{flex:none;width:17px;height:17px;color:var(--lime)}

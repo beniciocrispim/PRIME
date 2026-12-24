@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, Dumbbell, EyeOff, Heart, HeartHandshake, Leaf, Plus, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Trash2, UsersRound } from 'lucide-react'
 import { Head, Icon, Modal, useApp } from './ui.jsx'
 import { ask, demo, reason, sb } from './store.js'
-import { ACCESS_REQUEST } from './Community.jsx'
+import { CommunityStories } from './CommunityChannels.jsx'
+import { Segments } from './ui.jsx'
 import './community.css'
 
 const choices = [
@@ -23,6 +24,7 @@ function errorText(e) {
 }
 export function ProtectedCommunity() {
   const {go,hub,notify,confirm,page} = useApp()
+  const [tab,setTab]=useState('feed')
   const [feed,setFeed] = useState(null), [loading,setLoading]=useState(true), [error,setError]=useState(''),
     [compose,setCompose]=useState(false),[milestone,setMilestone]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('')
   const alive=useRef(false), sequence=useRef(0), working=useRef(false)
@@ -53,7 +55,8 @@ export function ProtectedCommunity() {
   const posts=Array.isArray(feed?.posts)?feed.posts:[]
   return <main className="slim stack communitySafe">
     <Head title="Comunidade" back={page==='protected'} action={<Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/>}/>
-    <section className="communityHero">
+    <Segments value={tab} onChange={t=>t==='chat'?go('communitychat'):setTab(t)} options={[['feed','Feed'],['stories','Stories'],['chat','Chat']]}/>
+    {tab==='stories'?<CommunityStories/>:<><section className="communityHero">
       <div className="communityHeroArt"><UsersRound aria-hidden="true"/></div>
       <div className="communityHeroCopy">
         <h2>Juntos no progresso.</h2>
@@ -82,9 +85,11 @@ export function ProtectedCommunity() {
           <div className="row communityReact">{post.mine?<span><Heart/> {post.supports||0} {post.supports===1?'apoio':'apoios'}</span>:<button className={'communityLike '+(post.supported?'isSupported':'')} disabled={busy||loading} aria-pressed={!!post.supported} onClick={()=>act('react',{post:post.id,enabled:!post.supported})}><Heart/> {post.supported?'Apoiado':'Apoiar'} <span>{post.supports||0}</span></button>}</div>
         </article>
       })}</div>}
+    </>}
     <section className="card stack communityOther">
-      <div className="row"><div className="grow"><b>{hub.permissions?.social_ok||demo?'Rede de amigos':'Rede de amigos e mensagens'}</b><small>{hub.permissions?.social_ok||demo?'Acesse publicações, stories e conversas da sua rede.':'Perfis, fotos, stories e chat têm regras de acesso próprias.'}</small></div><ShieldCheck/></div>
-      <button className="secondary" onClick={()=>hub.permissions?.social_ok||demo?go('social'):go('support',{category:'Privacidade',body:ACCESS_REQUEST})}>{hub.permissions?.social_ok||demo?'Abrir rede de amigos':'Entender as regras de acesso'}<ChevronRight/></button>
+      <div className="row"><div className="grow"><b>Salas de conversa</b><small>Treino, hábitos e recuperação.</small></div><UsersRound/></div>
+      <button className="secondary" onClick={()=>go('communitychat')}>Abrir chat da comunidade<ChevronRight/></button>
+      {(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Abrir rede de amigos<ChevronRight/></button>}
     </section>
     {compose&&<Modal title="Compartilhar conquista" onClose={()=>!busy&&setCompose(false)} lock={busy}>
       <p>Escolha o que você quer compartilhar. Apenas uma conquista por dia.</p>

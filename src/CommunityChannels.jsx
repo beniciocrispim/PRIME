@@ -1,0 +1,88 @@
+import React,{useEffect,useRef,useState} from 'react'
+import { Bolt, Check, ChevronRight, Dumbbell, EyeOff, Heart, Leaf, MessageCircle, Plus, RefreshCw, Sparkles, Star, Trash2, UsersRound } from 'lucide-react'
+import { Choice } from './Choice.jsx'
+import { Head, Icon, Modal, Segments, useApp } from './ui.jsx'
+import { ask,demo,reason,sb } from './store.js'
+import './community.css'
+export const milestones={workout:'Treino concluído',first:'Meu primeiro treino',return:'Voltei a me movimentar',rest:'Dia de recuperação',mobility:'Cuidei da mobilidade'}
+const themes=[['lime','Verde PRIME'],['violet','Violeta'],['sunset','Pôr do sol'],['ocean','Oceano']]
+const stickers=[['bolt','Energia',Bolt],['star','Estrela',Star],['heart','Coração',Heart],['leaf','Recuperação',Leaf],['check','Conquista',Check]]
+const rooms=[
+ {id:'training',title:'Treino',desc:'Exercícios, técnica e aprendizado', icon:Dumbbell, messages:{trained:'Treino concluído!',learning:'Aprendendo novos exercícios.',encourage:'Boa sessão para todos!',technique:'Hoje foquei na técnica.'}},
+ {id:'habits',title:'Hábitos',desc:'Rotina e pequenos passos',icon:Star,messages:{started:'Começando uma nova rotina.',routine:'Consegui manter minha rotina.',smallsteps:'Um passo de cada vez.',back:'Voltei depois de uma pausa.'}},
+ {id:'recovery',title:'Recuperação',desc:'Descanso, sono e mobilidade',icon:Leaf,messages:{rest:'Hoje foi dia de descanso.',mobility:'Reservei um tempo para mobilidade.',sleep:'Priorizei meu sono.',balance:'Respeitar meus limites faz parte.'}},
+]
+function useCards(kind,room){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true)
+ const epoch=useRef(0), valid=useRef(false), lock=useRef(false)
+ const load=async (silent=false)=>{
+  const n=++epoch.current
+  if(!silent)setLoading(true)
+  try{ const d=demo?{today:'',published:false,sent:[],cards:[]}:await ask(sb.rpc('prime_community_cards',{card_kind:kind,room})); if(valid.current&&n===epoch.current){setData(d);setError('')} }
+  catch(e){if(valid.current&&n===epoch.current)setError(reason(e))}
+  finally{if(valid.current&&n===epoch.current)setLoading(false)}
+ }
+ useEffect(()=>{valid.current=true;setData(null);setError('');load();const t=setInterval(()=>{if(!document.hidden&&!lock.current)load(true)},20000);return()=>{valid.current=false;epoch.current++;clearInterval(t)}},[kind,room])
+ const write=async (name,params,onDone)=>{
+  if(lock.current||demo)return
+  lock.current=true;setBusy(true);setError('')
+  try{await ask(sb.rpc('prime_community_'+name,params));if(valid.current){onDone?.();await load()}}
+  catch(e){if(valid.current)setError(e?.code==='23505'?'Você já publicou esta opção hoje. Atualize para conferir.':reason(e))}
+  finally{lock.current=false;if(valid.current)setBusy(false)}
+ }
+ return {data,error,busy,loading,load,write}
+}
+const displayDay=(day,today)=>day===today?'Hoje':new Date(day+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'short'})
+function StoryCard({card}){
+ const selected=stickers.find(s=>s[0]===card.sticker)||stickers[0],Glyph=selected[2]
+ return <div className={'primeStoryCard storyTheme-'+card.theme}><div className="storyBrand">PRIME</div><Glyph className="storySticker"/><h2>{milestones[card.phrase]}</h2><div className="storyFoot">{card.mine?'Seu story':'Membro PRIME'}</div></div>
+}
+export function CommunityStories(){
+ const {notify,confirm,go}=useApp()
+ const api=useCards('story','')
+ const [compose,setCompose]=useState(false),[phrase,setPhrase]=useState('workout'),[theme,setTheme]=useState('lime'),[sticker,setSticker]=useState('bolt'),[view,setView]=useState(null)
+ const cards=api.data?.cards||[]
+ const publish=()=>api.write('card_publish',{card_kind:'story',room:'',preset:phrase,card_theme:theme,card_sticker:sticker},()=>{setCompose(false);notify('Story publicado!')})
+ const dismiss=card=>confirm(card.mine?'Excluir story?':'Ocultar story?',card.mine?'Ele deixará de aparecer para todos.':'Ele não aparecerá mais nos seus stories.',()=>api.write('card_dismiss',{card_id:card.id},()=>setView(null)),card.mine?'Excluir':'Ocultar')
+ return <div className="stack communityStories">
+  <div className="row spread"><div><h2>Stories</h2><small>Conquistas visíveis por 24 horas</small></div><Icon icon={RefreshCw} label="Atualizar stories" onClick={()=>api.load()} disabled={api.loading||api.busy}/></div>
+  <button className="primary" disabled={demo||!api.data||api.data.published||api.busy||api.loading} onClick={()=>setCompose(true)}>{api.data?.published?<Check/>:<Plus/>}{api.data?.published?'Story publicado hoje':'Criar story'}</button>
+  {api.error&&<div role="alert" className="card stack">{api.error}<button className="secondary" onClick={()=>api.load()}>Tentar novamente</button></div>}
+  {api.loading&&!api.data?<div className="card">Carregando stories…</div>:!cards.length?<div className="communityEmpty card"><Sparkles/><h3>Nenhum story publicado</h3><p>Crie um cartão de conquista e compartilhe na comunidade.</p></div>:
+    <div className="storyTiles">{cards.map(card=><button key={card.id} className="storyTile" onClick={()=>setView(card)} aria-label={'Abrir story: '+milestones[card.phrase]}><StoryCard card={card}/></button>)}</div>}
+  {compose&&<Modal title="Criar story" lock={api.busy} onClose={()=>setCompose(false)}>
+    <StoryCard card={{phrase,theme,sticker,mine:true}}/>
+    <label>Conquista<Choice value={phrase} onChange={e=>setPhrase(e.target.value)}>{Object.entries(milestones).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Choice></label>
+    <div><b>Tema</b><div className="storyThemes">{themes.map(([id,label])=><button key={id} aria-label={label} aria-pressed={theme===id} className={'storyTheme-'+id} onClick={()=>setTheme(id)}>{theme===id&&<Check/>}</button>)}</div></div>
+    <div><b>Figurinha</b><div className="storyStickers">{stickers.map(([id,label,Glyph])=><button key={id} className={sticker===id?'chosen':''} aria-label={label} aria-pressed={sticker===id} onClick={()=>setSticker(id)}><Glyph/></button>)}</div></div>
+    <small>O story não mostra seu perfil, foto ou localização.</small>
+    {api.error&&<p role="alert">{api.error}</p>}
+    <button className="primary" disabled={api.busy} onClick={publish}>{api.busy?'Publicando…':'Publicar story'}</button>
+  </Modal>}
+  {view&&<Modal title="Story" lock={api.busy} onClose={()=>setView(null)}>
+    <StoryCard card={view}/><button className="secondary" disabled={api.busy} onClick={()=>{setView(null);dismiss(view)}}>{view.mine?<Trash2/>:<EyeOff/>}{view.mine?'Excluir story':'Ocultar story'}</button>
+  </Modal>}
+ </div>
+}
+export function CommunityChat(){
+ const {go,confirm,hub}=useApp()
+ const [room,setRoom]=useState('training')
+ return <main className="slim stack communitySafe">
+  <Head title="Chat da comunidade" action={<Icon icon={MessageCircle} label="Abrir comunidade" onClick={()=>go('social')}/>}/>
+  <div className="communityRooms">{rooms.map(r=><button key={r.id} aria-pressed={room===r.id} className={'communityRoom '+(room===r.id?'chosen':'')} onClick={()=>setRoom(r.id)}><r.icon/><span><b>{r.title}</b><small>{r.desc}</small></span><ChevronRight/></button>)}</div>
+  <CommunityRoom key={room} room={rooms.find(r=>r.id===room)} confirm={confirm}/>
+  {hub.permissions?.social_ok&&<button className="secondary" onClick={()=>go('chat')}>Abrir mensagens privadas</button>}
+ </main>
+}
+function CommunityRoom({room,confirm}){
+ const api=useCards('room',room.id),cards=api.data?.cards||[],sent=api.data?.sent||[]
+ const send=preset=>api.write('card_publish',{card_kind:'room',room:room.id,preset,card_theme:'',card_sticker:''})
+ const dismiss=card=>confirm(card.mine?'Excluir mensagem?':'Ocultar mensagem?','A mensagem deixará de aparecer '+(card.mine?'para todos.':'para você.'),()=>api.write('card_dismiss',{card_id:card.id}),card.mine?'Excluir':'Ocultar')
+ return <section className="card stack roomPanel">
+  <div className="row spread"><div><h2>Conversa: {room.title}</h2><small>Mensagens rápidas da comunidade</small></div><Icon icon={RefreshCw} label="Atualizar conversa" onClick={()=>api.load()} disabled={api.loading||api.busy}/></div>
+  <div className="roomMessages" aria-live="polite">
+   {api.error?<p role="alert">{api.error}</p>:api.loading&&!api.data?<p>Carregando conversa…</p>:!cards.length?<p>Sem mensagens neste tema. Compartilhe a primeira.</p>:cards.map(card=><div key={card.id} className={'roomBubble '+(card.mine?'mine':'')}><div className="row spread"><small>{card.mine?'Você':'Membro PRIME'} · {displayDay(card.day,api.data.today)}</small><Icon icon={card.mine?Trash2:EyeOff} label={card.mine?'Excluir mensagem':'Ocultar mensagem'} disabled={api.busy} onClick={()=>dismiss(card)}/></div><b>{room.messages[card.phrase]}</b></div>)}
+  </div>
+  <div className="quickMessages"><h3>Enviar mensagem</h3><small>Escolha uma das frases. Ninguém vê seus dados de contato.</small>{Object.entries(room.messages).map(([id,msg])=><button key={id} disabled={demo||!api.data||api.busy||sent.includes(id)} onClick={()=>send(id)}>{msg}{sent.includes(id)?<Check/>:<ChevronRight/>}</button>)}</div>
+ </section>
+}

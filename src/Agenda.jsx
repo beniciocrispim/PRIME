@@ -137,7 +137,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
           <small>
             {demo || hub.permissions?.social_ok
               ? 'Adicione amigos na Comunidade para marcar treinos em dupla.'
-              : 'Sua agenda individual está disponível no modo protegido.'}
+              : 'Você pode organizar seus próprios horários na agenda.'}
           </small>
         )}
         <div className="dateInputs">

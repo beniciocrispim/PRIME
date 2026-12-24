@@ -291,7 +291,7 @@ export function EditProfile({ close, initial }) {
           sub="Membros podem ver seu perfil e enviar convites. Se desligado, só amigos e pessoas com convites pendentes veem o perfil."
         />
       ) : (
-        <small>Modo protegido · Sua academia e seu perfil ficam privados.</small>
+        <small>Sua academia e seu perfil ficam privados.</small>
       )}
       {fields('Academia (opcional)', 'gym', 70, 'Nome da academia')}
       {fields('Cidade e estado (opcional)', 'city', 60, 'Cidade, UF')}
@@ -449,7 +449,7 @@ export function Profile() {
         <button className="secondary" onClick={() => go('support')}>
           {hub.permissions?.moderator ? 'Moderação e indicadores' : 'Suporte e privacidade'}
         </button>
-        <small>PRIME 2.1.2 · Treino essencial gratuito</small>
+        <small>PRIME 2.1.3 · Treino essencial gratuito</small>
         <div className="profileNav">
           {[
             ['alerts', 'Notificações'],
