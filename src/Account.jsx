@@ -3,7 +3,7 @@ import { Choice } from './Choice.jsx'
 import { Terms, Benefits, PublicLinks } from './Community.jsx'
 import { TERMS_VERSION } from './policy.js'
 import { AppearanceSettings } from './Appearance.jsx'
-import { SocialProfileContent, SocialStats } from './Social.jsx'
+import { SocialProfileContent, SocialStats, SavedPosts } from './Social.jsx'
 import { PrivateMediaGrid, PendingMedia } from './MediaLibrary.jsx'
 import { loadMedia } from './MediaStore.js'
 import packageInfo from '../package.json'
@@ -300,7 +300,7 @@ export function Accounts({ onSelect, onCreate, login }) {
 export function Profile({ edit=false }) {
   const { p, id, data, patch, go, confirm, logout, switchUser, status, notify, hub } = useApp()
   const [modal, open] = useState(edit?'edit':''),
-    [typed, type] = useState(''),[profileTab,setProfileTab]=useState('private'),[passwordPending,setPasswordPending]=useState(false)
+    [typed, type] = useState(''),[profileTab,setProfileTab]=useState('posts'),[passwordPending,setPasswordPending]=useState(false)
   const close = () => open('')
   const backup = () => exportRecords().catch((e) => notify(reason(e)))
   async function exportRecords() {
@@ -355,21 +355,21 @@ export function Profile({ edit=false }) {
         <div className="profile-identity"><Avatar p={p} size={92}/><div><h2>{p.name}</h2>{p.bio&&<p>{p.bio}</p>}<small>{[p.interests,p.achievement].filter(Boolean).join(' · ')}</small></div></div>
         <div className="profile-stats"><div><b>{currentCount}</b><small>treinos registrados</small></div><div><b>{data.goal||0}</b><small>meta semanal</small></div>{allowed&&<SocialStats profileID={id}/>}</div>
         {(data.gym||data.city||data.unitName)&&<div className="profile-location"><MapPin size={17}/><div>{[data.unitName,data.gym,data.city].filter(Boolean).join(' · ')}<small>{data.shareGym&&allowed?'Visível no perfil, quando permitido':'Somente você'}</small></div></div>}
-        <div className="profile-actions"><button className="secondary" onClick={()=>open('edit')}><PenLine size={16}/> Editar perfil</button><button className="secondary" onClick={()=>go('socialprofile',{profileID:id,own:true})}><UserRound size={16}/> Ver perfil</button>{p.listed&&allowed&&!demo&&<Icon icon={Share2} label="Compartilhar perfil" onClick={shareProfile}/>}</div>
+        <div className="profile-actions"><button className="secondary" onClick={()=>open('edit')}><PenLine size={16}/> Editar perfil</button><button className="secondary" onClick={()=>go('social',{create:true})}><Plus size={16}/> Criar conteúdo</button>{p.listed&&allowed&&!demo&&<Icon icon={Share2} label="Compartilhar perfil" onClick={shareProfile}/>}</div>
       </section>
       {!allowed&&<p className="profile-access-note"><LockKeyhole size={18}/><span>Seu perfil e conteúdo pessoal estão disponíveis. A descoberta, seguidores e conversas identificáveis dependem de verificação e permissões. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>}
       <div className="profile-content-tabs" role="group" aria-label="Conteúdo do perfil">
-        {[['private','Privado',LockKeyhole],['posts','Publicações',Grid3X3],['shorts','Curtos',Video],['stories','Stories',Images],['saved','Salvos',Bookmark]].map(([value,title,Glyph])=><button key={value} type="button" aria-pressed={profileTab===value} onClick={()=>setProfileTab(value)}><Glyph size={18}/><span>{title}</span></button>)}
+        {[['posts','Publicações',Grid3X3],['shorts','Curtos',Video],['stories','Stories',Images],['private','Coleções',LockKeyhole],['saved','Salvos',Bookmark]].map(([value,title,Glyph])=><button key={value} type="button" aria-pressed={profileTab===value} onClick={()=>setProfileTab(value)}><Glyph size={18}/><span>{title}</span></button>)}
       </div>
       {profileTab==='private'&&<>
         <h3>Meu conteúdo</h3>
         <PrivateMediaGrid kind="all"/><PendingMedia/>{demo&&<small>Na demonstração, suas mídias ficam apenas neste navegador.</small>}
         <button className="secondary" onClick={()=>go('gallery')}>Abrir fotos privadas de evolução <ChevronRight size={18}/></button>
       </>}
-      {profileTab==='posts'&&(allowed?<SocialProfileContent profileID={id} own hideTabs includePrivate={false}/>:<Empty>Publicações compartilhadas ficam aqui quando sua conta tem acesso social. Continue criando no espaço privado.</Empty>)}
+      {profileTab==='posts'&&<><h3>Minhas publicações</h3>{allowed&&<div className="profile-shared-grid"><small>Compartilhadas com conexões</small><SocialProfileContent profileID={id} own hideTabs includePrivate={false}/></div>}<PrivateMediaGrid kind="post"/><PendingMedia/></>}
       {profileTab==='shorts'&&<><h3>Meus curtos</h3><PrivateMediaGrid kind="short"/></>}
       {profileTab==='stories'&&<><h3>Minhas histórias</h3><PrivateMediaGrid kind="story"/></>}
-      {profileTab==='saved'&&<button className="secondary" onClick={()=>go('saved')}>Abrir publicações salvas <ChevronRight size={18}/></button>}
+      {profileTab==='saved'&&(allowed?<SavedPosts/>:<div className="dm-empty"><Bookmark size={32}/><h3>Suas publicações salvas</h3><p>Você poderá salvar as publicações que tiver permissão para ver na rede social. Seu conteúdo particular continua nas suas coleções.</p><button className="secondary" onClick={()=>setProfileTab('private')}>Minhas coleções</button></div>)}
       {modal==='settings'&&<Modal title="Configurações" onClose={close}>
         <div className="profile-settings-list">
           {settingsRow(UserRound,'Conta e perfil','Nome, bio e visibilidade',()=>open('edit'))}

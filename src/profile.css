@@ -59,3 +59,16 @@
   .objective-grid button svg:first-child {width:18px}
   .objective-grid button svg:last-child:not(:first-child){width:14px}
 }
+.profile-topline h1,.profile-identity h2{overflow-wrap:anywhere}
+.profile-identity p,.profile-location{overflow-wrap:anywhere}
+.profile-header .profile-stats{gap:clamp(12px,4.5vw,28px);justify-content:space-between}
+.profile-stats>.net-stats{min-width:0;flex:1}
+.profile-content-tabs{margin-top:5px}
+.profile-content-tabs button[aria-pressed=true]{font-weight:700}
+.profile-shared-grid{display:grid;gap:8px}
+.profile-shared-grid>small{color:var(--muted)}
+.prime-profile .prime-media-grid{gap:3px}
+.prime-profile .prime-media-thumb{border-radius:3px}
+.prime-profile .prime-media-display{min-width:0}
+.prime-profile .net-grid{gap:3px}
+.prime-profile .net-grid-cell{border-radius:3px}

@@ -81,6 +81,7 @@ export function useHub(p, data, plans, notify, page) {
       if (e.key === 'prime-1.sample') resume()
     }
     window.addEventListener('prime-change', refresh)
+    window.addEventListener('prime-social-change', refresh)
     window.addEventListener('storage', storage)
     document.addEventListener('visibilitychange', resume)
     const timer = setInterval(resume, demo ? 20000 : 45000)
@@ -111,6 +112,7 @@ export function useHub(p, data, plans, notify, page) {
       document.removeEventListener('visibilitychange', resume)
       window.removeEventListener('storage', storage)
       window.removeEventListener('prime-change', refresh)
+      window.removeEventListener('prime-social-change', refresh)
     }
   }, [id])
   const mark = async (list) => {
@@ -241,17 +243,20 @@ export function PushSetting() {
 export function Alerts() {
   const { hub, go, data, patch } = useApp()
   const [filter, set] = useState('all')
+  const socialKinds = ['like','comment','invite','friend','follow','follow_request','follow_accepted']
   const list = hub.alerts.filter(
     (x) =>
       filter === 'all' ||
       (filter === 'unread' && !x.seen) ||
+      (filter === 'social' && socialKinds.includes(x.kind)) ||
       (filter === 'calendar' && ['meeting', 'accepted', 'declined', 'cancelled'].includes(x.kind)),
   )
   const community=(hub.community||[]).filter(a=>filter==='all'||(filter==='unread'&&a.unread))
   function open(x) {
     hub.mark([x])
     if (x.kind === 'message') go('chat', { peerID: x.actor })
-    else if (['invite', 'friend'].includes(x.kind)) go('social', { tab: 'people' })
+    else if (['invite', 'friend', 'follow_request'].includes(x.kind)) go('people')
+    else if (['follow','follow_accepted'].includes(x.kind)) go('socialprofile',{profileID:x.actor})
     else if (['like', 'comment'].includes(x.kind)) go('social', { postID: x.subject })
     else go('agenda', { selected: x.subject })
   }
@@ -269,6 +274,7 @@ export function Alerts() {
         options={[
           ['all', 'Todas'],
           ['unread', 'Não lidas'],
+          ['social', 'Social'],
           ['calendar', 'Treinos'],
         ]}
       />
@@ -289,7 +295,7 @@ export function Alerts() {
                     ? Heart
                     : x.kind === 'comment'
                       ? MessageCircle
-                      : ['invite', 'friend'].includes(x.kind)
+                      : ['invite', 'friend','follow','follow_request','follow_accepted'].includes(x.kind)
                         ? UserPlus
                         : CalendarClock
             const e = hub.events.find((t) => t.id === x.subject)
@@ -339,3 +345,4 @@ export function Alerts() {
     </div>
   )
 }
+

@@ -79,7 +79,7 @@ function worker(version, staticPaths) {
     if (
       req.method !== 'GET' ||
       u.origin !== self.location.origin ||
-      !staticPaths.includes(u.pathname)
+      !staticPaths.includes(u.pathname) && !(req.mode==='navigate' && ['/app','/conheca','/entrar','/cadastro'].includes(u.pathname))
     )
       return
     const range = req.headers?.get('range')

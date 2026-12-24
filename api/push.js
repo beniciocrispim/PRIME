@@ -102,7 +102,7 @@ export default async function handler(req, res) {
         .eq('dispatched', false)
         .eq('seen', false)
         .gte('created_at', new Date(Date.now() - 90000).toISOString())
-        .in('kind', ['message', 'meeting', 'friend', 'invite', 'accepted', 'declined', 'cancelled'])
+        .in('kind', ['message', 'meeting', 'friend', 'invite', 'accepted', 'declined', 'cancelled', 'follow', 'follow_request','follow_accepted'])
         .select('recipient,kind'),
     )
     const recipients = [...new Set(events.map((e) => e.recipient))]

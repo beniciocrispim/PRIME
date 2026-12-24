@@ -17,6 +17,13 @@ export async function loadMediaItem(id){
 export async function downloadMedia(asset){
   return ask(bucket().download(asset.path))
 }
+export async function signedMediaURL(asset,seconds=300) {
+  // Short-lived scoped read grants, issued only through the bucket's RLS.
+  // Keep the response URL in memory; never save it inside vault/saved drafts.
+  const response=await ask(bucket().createSignedUrl(asset.path,seconds))
+  if(!response?.signedUrl)throw Error('Mídia indisponível.')
+  return response.signedUrl
+}
 export async function saveMedia(owner,draft,onProgress=()=>{},signal){
   if(!sb)return {id:draft.id,owner,kind:draft.kind,caption:draft.caption,layout:draft.layout,assets:draft.assets,status:'ready',audience:'private',local:true,created_at:new Date(draft.when).toISOString()}
   const session=(await sb.auth.getSession()).data?.session

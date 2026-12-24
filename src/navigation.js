@@ -28,3 +28,12 @@ export function parseRoute(hash) {
   if(!id && (byName[kind] || publicRoutes.has(kind)))return {page:byName[kind]||kind,params:{}}
   return null
 }
+
+export function entryMode(path) {
+ const clean=String(path||'/').replace(/\/$/,'')||'/'
+ return clean==='/entrar'?'login':clean==='/cadastro'?'criar':'welcome'
+}
+export function initialAppRoute(hash,hasActive) {
+ const target=parseRoute(hash)
+ return target?.page==='active'&&!hasActive?{page:'home',params:{}}:target||{page:'home',params:{}}
+}

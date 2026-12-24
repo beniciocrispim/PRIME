@@ -6,12 +6,13 @@ import { StoryRail } from './Stories.jsx'
 import { Studio } from './Studio.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
 import { Choice } from './Choice.jsx'
+import { PrivateShortPlayer } from './MediaPlayback.jsx'
 import { MediaCreator } from './MediaCreator.jsx'
 import { PrivateMediaGrid, useMediaItems, MediaDisplay } from './MediaLibrary.jsx'
 import { hashtags,topicNormalize,topicList,topicFeed } from './topics.js'
 import { cleanPlan,dateLabel,total } from './core.js'
 import { ask, table, demo, reason, mutate, photoURL, peer } from './store.js'
-import { searchPeople,followsFor,changeFollow,socialCounts,visibleProfiles,savedFor,toggleSaved,profileData,feedPage,postDetails } from './socialData.js'
+import { searchPeople,followsFor,changeFollow,socialCounts,visibleProfiles,savedFor,toggleSaved,profileData,feedPage,postDetails,hashtagPage } from './socialData.js'
 import './social3.css'
 
 const eligible=hub=>demo||hub?.permissions?.social_ok===true
@@ -61,13 +62,37 @@ function Requests({rows,onChange}){
   <button className="soft" onClick={()=>onChange(u.id,'reject')}>Recusar</button>
  </RowPerson>)}</section>
 }
-function ConnectionsPage(){
+function savedTopicPrefs(id){
+ try{const p=JSON.parse(localStorage.getItem('prime-topic-preferences.'+id));return {interests:Array.isArray(p?.interests)?p.interests.filter(x=>typeof x==='string'):[],muted:Array.isArray(p?.muted)?p.muted.filter(x=>typeof x==='string'):[]}}
+ catch{return {interests:[],muted:[]}}
+}
+function Explore({initialTopic=''}) {
+ const {hub,id,go}=useApp(),auth=eligible(hub)
+ const [mode,setMode]=useState(initialTopic?'tags':'people'),[term,setTerm]=useState(initialTopic?'#'+initialTopic:''),[topic,setTopic]=useState(topicNormalize(initialTopic))
+ const prefs=savedTopicPrefs(id),searchRef=useRef(null)
+ const validTerm=/^#?[\p{L}\p{N}_]{1,48}$/u.test(term.trim().normalize('NFC'));useEffect(()=>{const timer=setTimeout(()=>setTopic(validTerm?topicNormalize(term):''),250);return()=>clearTimeout(timer)},[term,validTerm])
+ useEffect(()=>{if(mode==='tags')searchRef.current?.querySelector('input')?.focus()},[mode])
+ if(!auth)return <ConnectionsPage/>
+ return <section className="net-shell">
+ <Head title="Explorar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>
+ <div className="net-feed-tabs" role="group" aria-label="Pesquisar"><button aria-pressed={mode==='people'} className={mode==='people'?'active':''} onClick={()=>setMode('people')}>Pessoas</button><button aria-pressed={mode==='tags'} className={mode==='tags'?'active':''} onClick={()=>setMode('tags')}>Hashtags</button></div>
+ {mode==='people'?<ConnectionsPage embedded onTagSearch={v=>{setTerm(v);setTopic(topicNormalize(v));setMode('tags')}}/>:<>
+ <div ref={searchRef}><Finder value={term} onChange={setTerm} placeholder="Pesquisar #peito, #treino…" /></div>
+ <small>Pesquise por uma hashtag exata, inclusive em publicações mais antigas que você pode ver. {term.trim()&&!validTerm&&'Use apenas letras, números e _.'}</small>
+ <div className="net-topics">{topicList.map(t=><button className="soft" key={t} aria-pressed={topicNormalize(t)===topic} onClick={()=>{setTerm('#'+t);setTopic(topicNormalize(t))}}>#{t}</button>)}</div>
+ {topic?<><div className="net-explore-result"><h2>#{topic}</h2><small>Mais recentes primeiro</small></div><Feed key={topic} filter="explore" topic={topic} preferences={prefs}/></>:<Empty icon={Search}>Escolha uma hashtag ou digite um assunto.</Empty>}
+ </>}
+ <button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button>
+ </section>
+}
+function ConnectionsPage({embedded=false,onTagSearch}={}){
  const {hub,id,go,notify,confirm,data}=useApp()
  const auth=eligible(hub)
  const {rows,error,change}=useFollows(auth)
  const [blocked,setBlocked]=useState([]),[q,setQ]=useState(''),[list,setList]=useState([]),[offset,off]=useState(0),[loading,wait]=useState(false),[failure,fail]=useState(''),[more,setMore]=useState(false)
  const seq=useRef(0)
  const term=q.trim()
+ const inputChange=v=>{if(onTagSearch&&v.startsWith('#')){onTagSearch(v);return}setQ(v)}
  const [oldRequests,setOld]=useState([])
  const pendingLinks=hub.links?.filter(x=>x.recipient===id&&!x.accepted)||[]
  useEffect(()=>{let live=true;if(auth){visibleProfiles(pendingLinks.map(x=>x.sender)).then(r=>live&&setOld(r)).catch(()=>{});if(!demo)ask(table('blocks').select('target')).then(v=>live&&setBlocked(v)).catch(()=>{})}return()=>{live=false}},[auth,id,pendingLinks.map(x=>x.id).join(',')])
@@ -78,9 +103,9 @@ function ConnectionsPage(){
   try{const r=await searchPeople(id,term,start);if(n===seq.current){setList(prev=>start?[...new Map([...prev,...r].map(v=>[v.id,v])).values()]:r);off(start);setMore(r.length===25)}}catch(e){if(n===seq.current)fail(reason(e))}finally{if(n===seq.current)wait(false)}
  }
  useEffect(()=>{seq.current++;setList([]);setMore(false);wait(false);fail('');const t=setTimeout(()=>find(0),250);return()=>{clearTimeout(t);seq.current++}},[term,id,auth])
- return <main className="net-shell">
- <Head title="Pesquisar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>
- {auth&&<Finder value={q} onChange={setQ} placeholder="Pesquisar nome ou @usuário"/>}
+ return <section className={embedded?"stack":"net-shell"}>
+ {!embedded&&<Head title="Pesquisar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>}
+ {auth&&<Finder value={q} onChange={inputChange} placeholder="Pesquisar nome ou @usuário"/>}
  {!auth?<><Access/><button className="secondary" onClick={()=>go('social',{distribution:'community'})}>Explorar conquistas da comunidade</button></>:<>
  <Requests rows={rows} onChange={change}/>
  {!!oldRequests.length&&<div className="net-list"><h2>Solicitações para conversar</h2>{oldRequests.map(u=><RowPerson key={u.id} user={u} onClick={()=>go('socialprofile',{profileID:u.id})}><button className="net-follow" onClick={()=>changeLink(u.id,true)}>Aceitar</button><button className="soft" onClick={()=>changeLink(u.id,false)}>Recusar</button></RowPerson>)}</div>}
@@ -95,8 +120,8 @@ function ConnectionsPage(){
  {auth&&term.length<2&&<small>Digite pelo menos duas letras. Somente perfis elegíveis e visíveis entram na pesquisa.</small>}
  {more&&<button className="secondary" disabled={loading} onClick={()=>find(offset+25)}>Mais resultados</button>}
  </>}
- <button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button>
- </main>
+ {!embedded&&<button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button>}
+ </section>
 }
 
 function FollowModal({kind,close,rows,change}){
@@ -165,7 +190,7 @@ function PostImage({post,small=false}){
 }
 function Caption({body}){
  const {go}=useApp()
- return String(body||'').split(/(#[\p{L}\p{N}_]{1,48})/gu).map((part,i)=>part.startsWith('#')&&hashtags(part).length?<button className="net-topic-link" key={i} onClick={()=>go('social',{distribution:'recommend',topic:topicNormalize(part)})}>{part}</button>:<React.Fragment key={i}>{part}</React.Fragment>)
+ return String(body||'').normalize('NFC').split(/((?<![\p{L}\p{N}_])#[\p{L}\p{N}_]{1,48}(?![\p{L}\p{N}_]))/gu).map((part,i)=>i%2===1&&hashtags(part).length?<button className="net-topic-link" key={i} onClick={()=>go('people',{topic:topicNormalize(part)})}>{part}</button>:<React.Fragment key={i}>{part}</React.Fragment>)
 }
 function PostCard({post,user,onChange,onSave,saved}){
  const {id,p,go,confirm,notify}=useApp()
@@ -232,7 +257,7 @@ function Feed({postID,create,share,text='',onlySaved=false,author=null,filter='a
  const {id,p,hub,go}=useApp(),auth=eligible(hub)
  const {rows}=useFollows(auth)
  const [posts,set]=useState([]),[profiles,setProfiles]=useState([]),[saved,setSaved]=useState([]),[loading,wait]=useState(true),[more,setMore]=useState(false),[error,fail]=useState(''),[composer,compose]=useState(!!create||!!share||!!text)
- const privateMedia=useMediaItems({kind:'post'})
+ const privateMedia=useMediaItems({kind:'post',enabled:includePrivate})
  const version=useRef(0),savedLock=useRef(new Set())
  const followingIds=rows.filter(f=>f.follower===id&&f.accepted).map(f=>f.followed)
  const related=filter==='following'?[id,...followingIds]:null
@@ -243,22 +268,22 @@ function Feed({postID,create,share,text='',onlySaved=false,author=null,filter='a
   try{
    const s=await savedFor(id)
    const cursor=reset?null:posts.at(-1)
-   const result=await feedPage(id,{cursor,author,postID,savedIds:onlySaved?s:null,followingIds:related})
+   const result=topic?await hashtagPage(id,{topic,cursor,muted:preferences.muted||[]}):await feedPage(id,{cursor,author,postID,savedIds:onlySaved?s:null,followingIds:related})
    const people=await visibleProfiles(result.map(x=>x.author))
    if(v!==version.current)return
    setSaved(s);set(prev=>reset?result:[...new Map([...prev,...result].map(x=>[x.id,x])).values()])
    setProfiles(prev=>reset?people:[...new Map([...prev,...people].map(x=>[x.id,x])).values()])
-   setMore(result.length===20)
+   setMore(result.length===(topic?25:20))
   }catch(e){if(v===version.current)fail(reason(e))}finally{if(v===version.current)wait(false)}
  }
- useEffect(()=>{set([]);setProfiles([]);if(auth)load();else wait(false);return()=>{version.current++}},[auth,id,author,postID,onlySaved,filter,related?.join(',')])
+ useEffect(()=>{set([]);setProfiles([]);if(auth)load();else wait(false);return()=>{version.current++}},[auth,id,author,postID,onlySaved,filter,related?.join(','),topic,preferences.muted?.join(',')])
  async function savePost(post,yes){if(savedLock.current.has(post))return;savedLock.current.add(post);setSaved(s=>yes?[...s,post]:s.filter(x=>x!==post));try{await toggleSaved(id,post,yes);if(onlySaved&&!yes)set(xs=>xs.filter(x=>x.id!==post))}catch(e){setSaved(s=>yes?s.filter(x=>x!==post):[...new Set([...s,post])]);fail(reason(e))}finally{savedLock.current.delete(post)}}
  if(!auth)return <Access/>
  return <>
  {!postID&&!author&&!onlySaved&&<button className="link net-refresh" onClick={()=>{load();privateMedia.reload()}}>Atualizar</button>}
  {loading&&!posts.length&&<div className="net-skeleton tall" role="status" aria-label="Carregando feed"/>}
  {error&&<p role="alert">{error}<button className="link" onClick={()=>load()}> Tentar novamente</button></p>}
- {!loading&&!error&&!visible.length&&(!includePrivate||!privateMedia.items.length)&&<Empty icon={onlySaved?Bookmark:Image}>{postID?'Publicação indisponível para esta conta.':onlySaved?'Nenhuma publicação salva disponível.':topic?'Nenhuma publicação com essa hashtag nas páginas carregadas.':'Nenhuma publicação por aqui. Crie uma ou encontre pessoas.'}</Empty>}
+ {!loading&&!error&&!visible.length&&(!includePrivate||!privateMedia.items.length)&&<Empty icon={onlySaved?Bookmark:Image}>{postID?'Publicação indisponível para esta conta.':onlySaved?'Nenhuma publicação salva disponível.':topic?'Nenhuma publicação visível com essa hashtag.':'Nenhuma publicação por aqui. Crie uma ou encontre pessoas.'}</Empty>}
  {includePrivate&&privateMedia.error&&<p role="alert">{privateMedia.error}<button className="link" onClick={privateMedia.reload}>Tentar novamente</button></p>}
  {[...visible.map(post=>({item:post,private:false})),...(includePrivate?privateMedia.items.map(item=>({item,private:true})):[])].sort((a,b)=>includePrivate?Date.parse(b.item.created_at)-Date.parse(a.item.created_at)||String(b.item.id).localeCompare(String(a.item.id)):0).map(({item,private:personal})=>personal?<PrivatePost key={'private-'+item.id} item={item}/>:<PostCard key={item.id} post={item} user={profiles.find(x=>x.id===item.author)||(item.author===id?p:null)} onChange={()=>load()} saved={saved.includes(item.id)} onSave={savePost}/>)}
  {more&&<button className="secondary" disabled={loading} onClick={()=>load(false)}>Ver mais publicações</button>}{includePrivate&&privateMedia.hasMore&&<button className="secondary" onClick={privateMedia.more}>Ver mais publicações privadas</button>}
@@ -314,16 +339,14 @@ export function SocialProfile({profileID,own=false}){
 }
 function Shorts(){
  const {go}=useApp()
- const {items,loading,error,reload}=useMediaItems({kind:'short'})
+ const {items,loading,error,reload,hasMore,more}=useMediaItems({kind:'short'})
  const [view,setView]=useState(0),[create,setCreate]=useState(false)
- const current=items[Math.min(view,items.length-1)],touch=useRef(0)
- function next(d){setView(i=>Math.max(0,Math.min(items.length-1,i+d)))}
+ const current=items[Math.min(view,items.length-1)]
  if(create)return <main className="net-shell"><MediaCreator overlay kind="short" onSaved={reload} onClose={()=>{setCreate(false);reload()}}/></main>
  return <main className="net-shell"><Head title="Curtos" action={<Icon icon={Plus} label="Criar vídeo" onClick={()=>setCreate(true)}/>}/>
  <small><Lock size={13}/> Vídeos privados, acessíveis apenas na sua conta. Publicação externa de vídeo depende da validação de mídia no servidor.</small>
- {loading?<div className="net-skeleton tall" role="status" aria-label="Carregando vídeos"/>:error?<p role="alert">{error}<button className="link" onClick={reload}> Tentar novamente</button></p>:current?
- <><div className="net-short-frame" onTouchStart={e=>touch.current=e.touches[0].clientY} onTouchEnd={e=>{const d=touch.current-e.changedTouches[0].clientY;if(Math.abs(d)>60)next(d>0?1:-1)}}><MediaDisplay key={current.id} item={current}/>{current.caption&&<p>{current.caption}</p>}</div>
- <div className="row spread"><button className="secondary" disabled={view<=0} onClick={()=>next(-1)}>Anterior</button><small>{view+1} / {items.length}</small><button className="secondary" disabled={view>=items.length-1} onClick={()=>next(1)}>Próximo</button></div></>:
+ {loading&&!items.length?<div className="net-skeleton tall" role="status" aria-label="Carregando vídeos"/>:error?<p role="alert">{error}<button className="link" onClick={reload}> Tentar novamente</button></p>:current?
+ <PrivateShortPlayer items={items} index={view} onIndex={setView} hasMore={hasMore} onMore={more} loadingMore={loading}/>: 
  <div className="net-short-empty"><Film size={36}/><h2>Seus vídeos começam aqui.</h2><p>Escolha um vídeo do aparelho. Assista e revise o resultado no seu espaço privado.</p><button className="primary" onClick={()=>setCreate(true)}>Criar vídeo</button></div>}
  <button className="link" onClick={()=>go('gallery',{kind:'short'})}>Gerenciar meus vídeos</button>
  </main>
@@ -363,6 +386,7 @@ function PublicationChoice({close,shared}){
  {eligible(hub)&&<button type="button" onClick={()=>{close();shared()}}><UsersRound/><span><b>Minha rede</b><small>Compartilhe texto, foto ou ficha com conexões e seguidores autorizados.</small></span></button>}
  </div></Modal>
 }
+export function SavedPosts(){return <Feed onlySaved/>}
 export function Social(props){
  const {hub,page,go,id}=useApp()
  const tab=props.tab||'feed'
@@ -370,20 +394,20 @@ export function Social(props){
  const [distribution,setDistribution]=useState(props.distribution||null),[choice,choose]=useState(!auth&&!!props.create),[shareComposer,setShareComposer]=useState(false)
  const [topic,setTopic]=useState(props.topic||''),[topicsOpen,setTopicsOpen]=useState(false)
  const storageKey='prime-topic-preferences.'+id
- const [prefs,setPrefs]=useState(()=>{try{return JSON.parse(localStorage.getItem(storageKey))||{interests:[],muted:[]}}catch{return {interests:[],muted:[]}}})
+ const [prefs,setPrefs]=useState(()=>savedTopicPrefs(id))
  function toggleTopic(group,value){const t=topicNormalize(value);if(!t)return;setPrefs(prev=>{const next={...prev,[group]:(prev[group]||[]).includes(t)?prev[group].filter(x=>x!==t):[...(prev[group]||[]),t].slice(-40)};try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}return next})}
  const current=auth?(distribution||'all'):(distribution==='community'?'community':'private')
- if(page==='people'||tab==='people')return <ConnectionsPage/>
+ if(page==='people'||tab==='people')return <Explore initialTopic={props.topic||''}/>
  if(page==='socialprofile')return <SocialProfile {...props}/>
  if(page==='shorts'||tab==='shorts')return <Shorts/>
  if(page==='chat'||tab==='chat')return auth?<LegacySocial {...props}/>:<InboxGate/>
- if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><Feed onlySaved/></main>
+ if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><SavedPosts/></main>
  return <main className="net-shell">
  <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions">{auth&&<><Icon icon={Search} label="Pesquisar pessoas" onClick={()=>go('people')}/><Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/></>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
  {!props.postID&&<><SocialStoryRail/><div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button><button onClick={()=>go('communitychat')}>Salas da comunidade</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>
  <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{(auth?[['all','Rede'],['following','Seguindo'],['recommend','Para você']]:[]).concat([['community','Comunidade'],['private','Privado']]).map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
  </>}
- {props.postID?(auth?<Feed {...props}/>:<Empty>Publicação indisponível para esta conta.</Empty>):current==='community'?<ProtectedCommunity embedded initialCompose={props.milestone}/>:current==='private'?<PersonalTimeline/>:auth?<>{current==='recommend'&&<><div className="row spread"><small>Primeiro os assuntos que você escolheu; depois, os mais recentes. Sem usar curtidas nem tempo de tela.</small><button className="secondary" onClick={()=>setTopicsOpen(true)}>Meus interesses</button></div><Finder value={topic} onChange={v=>setTopic(v)} placeholder="Filtrar hashtag, ex. #peito"/><small>Busca nas publicações carregadas e autorizadas; use Mais publicações para ampliar.</small></>}<small>{current==='following'?'Publicações dos perfis que você segue, mais recentes primeiro.':current==='recommend'?'A seleção não altera quem pode ver suas publicações.':'Publicações às quais você tem acesso, inclusive as suas privadas, em ordem de data.'}</small><Feed key={current} {...props} filter={current} includePrivate={current==='all'} topic={topic} preferences={prefs}/></>:<PersonalTimeline/>}
+ {props.postID?(auth?<Feed {...props}/>:<Empty>Publicação indisponível para esta conta.</Empty>):current==='community'?<ProtectedCommunity embedded initialCompose={props.milestone}/>:current==='private'?<PersonalTimeline/>:auth?<>{current==='recommend'&&<><div className="row spread"><small>Primeiro os assuntos que você escolheu; depois, os mais recentes. Sem usar curtidas nem tempo de tela.</small><button className="secondary" onClick={()=>setTopicsOpen(true)}>Meus interesses</button></div><button className="secondary" onClick={()=>go('people',{topic:topic||'treino'})}><Search size={18}/> Explorar hashtags</button><small>Pesquisa por hashtag nas publicações às quais você tem acesso.</small></>}<small>{current==='following'?'Publicações dos perfis que você segue, mais recentes primeiro.':current==='recommend'?'A seleção não altera quem pode ver suas publicações.':'Publicações às quais você tem acesso, inclusive as suas privadas, em ordem de data.'}</small><Feed key={current} {...props} filter={current} includePrivate={current==='all'} topic={topic} preferences={prefs}/></>:<PersonalTimeline/>}
  {topicsOpen&&<Modal title="Personalizar meu feed" onClose={()=>setTopicsOpen(false)}><p>As escolhas ficam neste aparelho. Ocultar tem precedência sobre interesse.</p><h2>Mostrar primeiro</h2><div className="net-topics">{[...new Set([...topicList,...(prefs.interests||[])])].map(t=><button key={t} className="soft" aria-pressed={prefs.interests?.includes(topicNormalize(t))} onClick={()=>toggleTopic('interests',t)}>#{t}</button>)}</div><h2>Ocultar assuntos</h2><div className="net-topics">{[...new Set([...topicList,'suplementação',...(prefs.muted||[])])].map(t=><button key={t} className="soft" aria-pressed={prefs.muted?.includes(topicNormalize(t))} onClick={()=>toggleTopic('muted',t)}>#{t}</button>)}</div><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;toggleTopic('muted',new FormData(form).get('topic'));form.reset()}}><label>Outro tema para ocultar<input name="topic" placeholder="Ex. #suplementação" maxLength={48}/></label><button className="secondary" type="submit">Ocultar tema</button></form><button className="primary" onClick={()=>setTopicsOpen(false)}>Concluir</button></Modal>}
  {choice&&<PublicationChoice close={()=>choose(false)} shared={()=>setShareComposer(true)}/>}
  {shareComposer&&auth&&<PostComposer close={()=>setShareComposer(false)} onDone={()=>{setDistribution('all');go('social')}}/>}

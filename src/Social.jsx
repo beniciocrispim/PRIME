@@ -891,4 +891,4 @@ export function LegacySocial({ share, text, tab: initial, peerID = '', postID = 
 }
 
 
-export { Social, SocialProfile, SocialProfileContent, SocialStats, SocialStoryRail } from "./SocialHub.jsx"
+export { Social, SocialProfile, SocialProfileContent, SocialStats, SocialStoryRail, SavedPosts } from "./SocialHub.jsx"

@@ -1,5 +1,6 @@
 import { ask, sb, demo, table, sample, read, save, network, mutate, pushCall } from './store.js'
 import { norm } from './core.js'
+import {topicNormalize,topicFeed} from './topics.js'
 const demoKey='prime-review-follows'
 const localFollows=()=>read(demoKey,[])
 export async function searchPeople(id,q,offset=0){
@@ -31,6 +32,7 @@ export async function changeFollow(id,target,op){
     save(demoKey,next)
   }
   window.dispatchEvent(new Event('prime-social-change'))
+  if (!demo && ['follow','accept'].includes(op)) pushCall('notify').catch(()=>{})
 }
 export async function socialCounts(profile){
   if(!demo)return ask(sb.rpc('prime_follow_counts',{profile}))
@@ -106,4 +108,12 @@ export async function sendMessageOnce(id,{recipient,body,shared,reply_to,client_
  catch(e){let saved=null;try{saved=await existing()}catch{}if(!matching(saved))throw e}
  window.dispatchEvent(new Event('prime-change'))
  pushCall('notify').catch(()=>{})
+}
+
+export async function hashtagPage(id,{topic,cursor,muted=[]}={}){
+ const term=topicNormalize(topic)
+ if(!term)return []
+ if(!demo)return ask(sb.rpc('prime_hashtag_search',{term,before_time:cursor?.created_at||null,before_id:cursor?.id||null,excluded:muted.map(topicNormalize)}))
+ const rows=topicFeed((await network(id,'feed','',null,200)).posts,{query:term,muted})
+ return rows.slice(cursor?rows.findIndex(p=>p.id===cursor.id)+1:0).slice(0,25)
 }

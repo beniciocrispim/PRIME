@@ -125,3 +125,5 @@ dialog:has(.story-view-live) .panel{padding:8px;gap:8px}
 .net-topic-link{background:none!important;border:0;color:var(--lime);padding:0;font-size:inherit;vertical-align:baseline;font-weight:700;display:inline}
 .net-topics{display:flex;gap:7px;flex-wrap:wrap}
 .net-topics button[aria-pressed=true]{border-color:var(--lime);color:var(--lime)}
+.net-explore-result{border-bottom:1px solid var(--edge);padding:12px 0;display:flex;justify-content:space-between;align-items:center}
+.net-explore-result h2{overflow-wrap:anywhere;min-width:0}

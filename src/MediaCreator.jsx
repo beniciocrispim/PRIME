@@ -6,13 +6,14 @@ import {inspectMedia,mediaError,LIMITS} from './MediaFile.js'
 import {saveDraft,removeDraft} from './MediaCache.js'
 import {saveMedia} from './MediaStore.js'
 import {InlineMediaCamera} from './InlineMediaCamera.jsx'
+import {layoutFor,withAssetLayout,pruneLayout,moveAsset,fitsLayout} from './MediaLayout.js'
 import './media-private.css'
 const blankLayer=()=>({text:'',x:50,y:50,scale:1,rotation:0,color:'#ffffff',style:'bold'})
 const initialLayout=()=>({ratio:'original',fit:'contain',zoom:1,x:50,y:50,filter:'none',layers:[]})
 const names={post:'Publicação',story:'Story',short:'Curto',progress:'Diário'}
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
 const defaults={ratio:'original',fit:'contain',zoom:1,x:50,y:50,filter:'none',layers:[]}
-export function MediaCanvas({asset,src,layout={},onLayerChange,activeLayer,onSelectLayer,showControls=true,className=''}) {
+export function MediaCanvas({asset,src,layout={},onLayerChange,activeLayer,onSelectLayer,showControls=true,className='',autoPlay=false,muted=false,loop=false,videoRef,videoEvents={}}) {
   const l={...defaults,...layout,layers:Array.isArray(layout?.layers)?layout.layers.filter(a=>a&&typeof a==='object'):[]}
   const el=useRef(null), gesture=useRef({pointers:new Map()})
   function down(e,i) {
@@ -38,7 +39,7 @@ export function MediaCanvas({asset,src,layout={},onLayerChange,activeLayer,onSel
   const safeFilter=['none','grayscale(1)','saturate(1.35)','sepia(.25)','contrast(1.2)'].includes(l.filter)?l.filter:'none'
   const mediaStyle={objectFit:l.fit==='cover'?'cover':'contain',objectPosition:clamp(Number(l.x)||50,0,100)+'% '+clamp(Number(l.y)||50,0,100)+'%',transform:'scale('+clamp(Number(l.zoom)||1,1,2.5)+')',filter:safeFilter}
   return <div ref={el} className={'prime-media-canvas '+className} style={{aspectRatio:ratio}}>
-    {src&&(asset?.mime?.startsWith('video/')?<video controls={showControls} playsInline preload="metadata" src={src} style={mediaStyle}/>:<img alt="Prévia da mídia" src={src} style={mediaStyle}/>)}
+    {src&&(asset?.mime?.startsWith('video/')?<video key={src} ref={videoRef} controls={showControls} autoPlay={autoPlay} muted={muted} loop={loop} playsInline preload="metadata" src={src} style={mediaStyle} {...videoEvents}/>:<img alt="Prévia da mídia" src={src} style={mediaStyle}/>)}
     {!src&&<div className="prime-media-placeholder"><ImagePlus size={28}/><span>Selecione uma foto ou vídeo</span></div>}
     {l.layers?.slice(0,12).map((layer,i)=><button type="button" disabled={!onLayerChange} key={i} className={'prime-media-layer '+(activeLayer===i?'selected':'')+(layer.style==='badge'?' badge-layer':'')} 
       style={{left:clamp(Number(layer.x)||50,7,93)+'%',top:clamp(Number(layer.y)||50,7,93)+'%',transform:'translate(-50%,-50%) rotate('+clamp(Number(layer.rotation)||0,-180,180)+'deg) scale('+clamp(Number(layer.scale)||1,.5,3)+')',color:/^#[0-9a-f]{6}$/i.test(layer.color)?layer.color:'#ffffff',fontWeight:layer.style==='normal'?400:750}}
@@ -51,13 +52,18 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
   const [itemID,setID]=useState(initialDraft?.id||crypto.randomUUID())
   const [assets,setAssets]=useState(initialDraft?.assets||[])
   const [caption,setCaption]=useState(initialDraft?.caption||'')
-  const [layout,setLayout]=useState(initialDraft?.layout||{...initialLayout(),ratio:kind==='story'||kind==='short'?'story':'original'})
+  const [documentLayout,setDocumentLayout]=useState(initialDraft?.layout||{...initialLayout(),ratio:kind==='story'||kind==='short'?'story':'original'})
   const [index,setIndex]=useState(0),[layer,setLayer]=useState(-1),[mode,setMode]=useState('media'),[cameraOpen,setCameraOpen]=useState(false),[panelOpen,setPanelOpen]=useState(false)
   const [progress,setProgress]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false),[reserved,setReserved]=useState(Boolean(initialDraft?.reserved))
   const [back,setBack]=useState([]),[forward,setForward]=useState([])
+  const currentAssetId=assets[index]?.id
+  const layout=layoutFor(documentLayout,currentAssetId)
+  function setLayout(next){setDocumentLayout(previous=>withAssetLayout(previous,currentAssetId,typeof next==='function'?next(layoutFor(previous,currentAssetId)):next))}
+  function selectAsset(i){setIndex(i);setLayer(-1);setBack([]);setForward([])}
+  function nextAsset(delta){const i=Math.max(0,Math.min(assets.length-1,index+delta));if(i!==index)selectAsset(i)}
   const editorRef=useRef(null),input=useRef(null),cameraPhoto=useRef(null),cameraVideo=useRef(null),abort=useRef(null),alive=useRef(true),lock=useRef(false),stateRef=useRef(null),draftWrites=useRef(Promise.resolve()),completed=useRef(false)
   const [urls,setURLs]=useState([])
-  const data={id:itemID,kind:kindState,caption,layout,assets,when:initialDraft?.when||Date.now(),reserved}
+  const data={id:itemID,kind:kindState,caption,layout:pruneLayout(documentLayout,assets),assets,when:initialDraft?.when||Date.now(),reserved}
   stateRef.current=data
   const persist=d=>{const next=draftWrites.current.catch(()=>{}).then(()=>saveDraft(appID,d));draftWrites.current=next;return next}
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;abort.current?.abort();if(!completed.current&&stateRef.current?.assets.length)persist(stateRef.current).catch(()=>{})}},[])
@@ -67,7 +73,7 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
     if(!assets.length||!appID||busy||lock.current||completed.current)return
     const t=setTimeout(()=>persist(stateRef.current).then(()=>{if(alive.current)setSaved(true)}).catch(()=>{if(alive.current)setSaved(false)}),300)
     return()=>clearTimeout(t)
-  },[assets,caption,layout,reserved,appID,itemID,busy])
+  },[assets,caption,documentLayout,reserved,appID,itemID,busy])
   function changeLayout(next,transient=false){
     if(!transient)setBack(x=>[...x.slice(-39),layout]);setForward([])
     setLayout(next)
@@ -86,10 +92,10 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
       if(files.length>remaining)throw Error('Escolha até '+max+' arquivo(s).')
       const next=[]
       for(const f of files)next.push(await inspectMedia(f,kindState))
-      setAssets(old=>[...old,...next]);setIndex(assets.length);setMode('media');setPanelOpen(false)
+      setAssets(old=>[...old,...next]);selectAsset(assets.length);setMode('media');setPanelOpen(false)
     }catch(e){setError(mediaError(e))}finally{setBusy(false)}
   }
-  function shift(delta){const to=index+delta;if(to<0||to>=assets.length)return;const next=[...assets];[next[index],next[to]]=[next[to],next[index]];setAssets(next);setIndex(to)}
+  function shift(delta){const next=moveAsset(assets,index,delta);setAssets(next.items);selectAsset(next.index)}
   useEffect(()=>{if(overlay){
     const previous=document.activeElement
     const shell=document.querySelector('.prime-shell'),oldInert=shell?.inert
@@ -97,11 +103,12 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
     editorRef.current?.focus();const old=document.body.style.overflow;document.body.style.overflow='hidden'
     return()=>{document.body.style.overflow=old;if(shell)shell.inert=oldInert;previous?.focus?.()}
   }},[overlay])
-  function remove(i){setAssets(a=>a.filter((_,j)=>i!==j));setIndex(Math.max(0,Math.min(i,assets.length-2)))}
+  function remove(i){const remaining=assets.filter((_,j)=>i!==j);setAssets(remaining);setDocumentLayout(l=>pruneLayout(l,remaining));selectAsset(Math.max(0,Math.min(i,assets.length-2)))}
   async function close(){if(lock.current)return;if(assets.length){try{await persist(stateRef.current)}catch{setError('O rascunho não pôde ser salvo neste aparelho. Salve a mídia antes de sair ou descarte explicitamente.');return}}onClose()}
   async function discard(){if(lock.current)return;if(!window.confirm('Descartar esta edição?'))return;completed.current=true;try{await draftWrites.current.catch(()=>{});await removeDraft(appID,itemID)}catch{completed.current=false;setError('Não foi possível remover o rascunho. Tente novamente.');return}onClose()}
   async function save(){
     if(lock.current||!assets.length)return
+    if(!fitsLayout(stateRef.current.layout)){setError('Reduza os textos ou figurinhas do álbum para salvar.');return}
     lock.current=true;setBusy(true);setError('');setProgress(0)
     const request=new AbortController();abort.current=request
     try{
@@ -120,6 +127,7 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
   const chooseButton=<button type="button" className="secondary" disabled={!canAdd} onClick={()=>input.current.click()}><ImagePlus size={18}/> Galeria</button>
   const editor=<section className={'prime-media-editor '+(overlay?'prime-media-overlay':'')} ref={editorRef} tabIndex={overlay?-1:undefined} onKeyDown={e=>{
       if(e.key==='Escape'){e.preventDefault();cameraOpen?setCameraOpen(false):close()}
+      if(!/INPUT|TEXTAREA|VIDEO/.test(e.target.tagName)&&assets.length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();nextAsset(e.key==='ArrowRight'?1:-1)}
       if(overlay&&e.key==='Tab'){
         const items=[...editorRef.current.querySelectorAll('button:not(:disabled),textarea:not(:disabled),input:not([hidden]):not(:disabled),a[href]')].filter(x=>!x.hidden&&x.getClientRects().length)
         if(items.length&&e.shiftKey&&(document.activeElement===items[0]||document.activeElement===editorRef.current)){e.preventDefault();items.at(-1).focus()}
@@ -141,7 +149,7 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
        <small><Lock size={13}/> Somente eu · Salvo no seu diário</small>
       </div>}
      </div>
-    {assets.length>1&&<div className="prime-media-reorder" aria-label="Ordem das mídias">{assets.map((a,i)=><button type="button" aria-pressed={i===index} onClick={()=>setIndex(i)} key={a.id}>{a.mime.startsWith('image/')?<img src={urls[i]} alt={'Mídia '+(i+1)}/>:<><Video size={18}/><span>Vídeo {i+1}</span></>}</button>)}</div>}
+    {kindState==='post'&&assets.length>0&&<div className="prime-carousel-tray"><div className="row spread"><small>{assets.length} de {LIMITS.maxFiles} mídias · Editando {index+1}</small><div className="wrap"><button type="button" className="icon" aria-label="Mudar mídia para a esquerda" disabled={reserved||index===0} onClick={()=>shift(-1)}><ChevronLeft size={18}/></button><button type="button" className="icon" aria-label="Mudar mídia para a direita" disabled={reserved||index===assets.length-1} onClick={()=>shift(1)}><ChevronRight size={18}/></button><button type="button" className="icon" aria-label="Remover esta mídia" disabled={reserved} onClick={()=>remove(index)}><Trash2 size={17}/></button></div></div><div className="prime-media-reorder" aria-label="Ordem das mídias">{assets.map((a,i)=><button type="button" aria-pressed={i===index} onClick={()=>selectAsset(i)} key={a.id} aria-label={'Editar mídia '+(i+1)}>{a.mime.startsWith('image/')?<img src={urls[i]} alt={'Mídia '+(i+1)}/>:<><Video size={18}/><span>Vídeo {i+1}</span></>}<span className="prime-media-order">{i+1}</span></button>)}<button type="button" className="prime-media-add" disabled={!canAdd} onClick={()=>input.current.click()} aria-label="Adicionar mídia ao álbum"><Plus size={21}/><small>Adicionar</small></button></div></div>}
     </main>
     {current&&!cameraOpen&&<div className="prime-editor-dock">
      <nav className="prime-media-tools" aria-label="Ferramentas de edição">{[['media','Mídia',ImagePlus],['text','Texto',Type],['crop','Enquadrar',ZoomIn],['filters','Visual',RotateCcw]].map(([k,label,Icon])=><button key={k} type="button" aria-pressed={panelOpen&&mode===k} className={panelOpen&&mode===k?'selected':''} onClick={()=>{setPanelOpen(mode!==k||!panelOpen);setMode(k)}}><Icon size={20}/>{label}</button>)}<button type="button" onClick={undo} disabled={!back.length} aria-label="Desfazer"><Undo2 size={19}/></button><button type="button" onClick={redo} disabled={!forward.length} aria-label="Refazer"><Redo2 size={19}/></button></nav>

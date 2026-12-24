@@ -2,63 +2,49 @@ import React,{useEffect,useState,useRef} from 'react'
 import {Image,Video,Plus,X,Trash2,Download,ChevronLeft,ChevronRight,Lock,PenLine,RefreshCw} from 'lucide-react'
 import {useApp, Modal, download} from './ui.jsx'
 import {sb, ask} from './store.js'
-import {MediaCanvas,MediaCreator} from './MediaCreator.jsx'
+import {MediaCreator} from './MediaCreator.jsx'
+import {PrivateMediaCarousel,useAssetSource} from './MediaPlayback.jsx'
 import {loadMedia,loadPendingMedia,downloadMedia,removeMedia} from './MediaStore.js'
 import {listDrafts,removeDraft} from './MediaCache.js'
 import {mediaError} from './MediaFile.js'
 import './media-private.css'
-export function useMediaItems({kind='all',owner,audience='private',refreshKey=0}={}){
+export function useMediaItems({kind='all',owner,audience='private',refreshKey=0,enabled=true}={}){
   const {id}=useApp(),who=owner||id
   const [items,set]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[counter,setCounter]=useState(0),[limit,setLimit]=useState(24)
   useEffect(()=>{
     let alive=true
-    set([]);setLoading(true);setError('')
+    set([]);setLoading(enabled);setError('')
     const read=async()=>{
       try{
-        if(!who)return
+        if(!who||!enabled)return
         const records=sb?await loadMedia(who,{kind,audience,limit}):who===id?(await listDrafts(id)).filter(i=>i.localReady&&(kind==='all'||i.kind===kind)).map(i=>({...i,created_at:new Date(i.when).toISOString()})):[]
         if(alive)set(records)
       }catch(e){if(alive)setError(mediaError(e))}finally{if(alive)setLoading(false)}
     }
     read()
     return()=>{alive=false}
-  },[who,kind,audience,refreshKey,counter,id,limit])
+  },[who,kind,audience,refreshKey,counter,id,limit,enabled])
   return {items,loading,error,hasMore:!!sb&&items.length>=limit,more:()=>setLimit(i=>i+24),reload:()=>setCounter(i=>i+1)}
 }
-function useAssetURL(asset,enabled=true){
-  const [state,set]=useState({url:'',error:'',loading:true})
-  useEffect(()=>{
-    let live=true,url
-    set({url:'',error:'',loading:!!asset&&enabled})
-    if(!asset||!enabled)return
-    const get=async()=>{
-      try{const blob=asset.blob||await downloadMedia(asset);if(!live)return
-        url=URL.createObjectURL(blob);set({url,error:'',loading:false})
-      }catch(e){if(live)set({url:'',error:mediaError(e),loading:false})}
-    }
-    get()
-    return()=>{live=false;if(url)URL.revokeObjectURL(url)}
-  },[asset?.id,asset?.blob,enabled])
-  return state
-}
 export function MediaDisplay({item,className='',compact=false,onOpen}){
-  const assets=item.assets||item.prime_media_assets||[]
-  const [index,setIndex]=useState(0),[visible,setVisible]=useState(!compact)
-  const ref=useRef(null),asset=assets[Math.min(index,assets.length-1)]
-  useEffect(()=>{
-    if(!compact||typeof IntersectionObserver==='undefined'){setVisible(true);return}
-    const io=new IntersectionObserver(([entry])=>{if(entry.isIntersecting){setVisible(true);io.disconnect()}},{rootMargin:'80px'})
-    if(ref.current)io.observe(ref.current)
-    return()=>io.disconnect()
-  },[item.id,compact])
-  // A grid tile never downloads full video bytes. Playback starts only when the viewer opens.
-  const video=asset?.mime?.startsWith('video/')
-  const {url,error,loading}=useAssetURL(asset,visible&&(!video||!compact))
-  return <div ref={ref} className={'prime-media-display '+className}>
-    {compact ? <button type="button" className={'prime-media-thumb '+(video?'video-thumb':'')} onClick={onOpen} aria-label={video?'Abrir vídeo':'Abrir foto'}>{url?<img src={url} alt="Mídia privada"/>:<>{video?<Video size={25}/>:<Image size={25}/>}<small>{video?'Vídeo':error?'Foto indisponível':loading?'Carregando…':'Foto'}</small></>}{assets.length>1&&<span className="prime-media-count">{assets.length}</span>}</button>:
-      <><MediaCanvas asset={asset} src={url} layout={item.layout||{}}/>{loading&&<small role="status">Carregando…</small>}{error&&<small role="alert">{error}</small>}
-      {assets.length>1&&<div className="row spread"><button type="button" className="icon" disabled={index===0} onClick={()=>setIndex(i=>i-1)} aria-label="Anterior"><ChevronLeft/></button><small>{index+1}/{assets.length}</small><button type="button" className="icon" disabled={index>=assets.length-1} onClick={()=>setIndex(i=>i+1)} aria-label="Próxima"><ChevronRight/></button></div>}</>}
-  </div>
+  if(!compact)return <PrivateMediaCarousel item={item} className={className}/>
+  return <MediaTile item={item} className={className} onOpen={onOpen}/>
+}
+function MediaTile({item,className='',onOpen}){
+ const assets=item.assets||item.prime_media_assets||[],asset=assets[0],video=asset?.mime?.startsWith('video/')
+ const [visible,setVisible]=useState(false),[failed,setFailed]=useState(false),ref=useRef(null)
+ useEffect(()=>{setFailed(false);setVisible(typeof IntersectionObserver==='undefined')
+  if(typeof IntersectionObserver==='undefined')return
+  const io=new IntersectionObserver(([entry])=>{setVisible(entry.isIntersecting)},{rootMargin:'70px'})
+  if(ref.current)io.observe(ref.current);return()=>io.disconnect()
+ },[item.id])
+ const source=useAssetSource(asset,visible&&!video)
+ // Video tiles deliberately show the play glyph; loading a full 20 MB blob
+ // on the grid would be costly. Real preview starts on open, not on scroll.
+ return <div ref={ref} className={'prime-media-display '+className}><button type="button" className={'prime-media-thumb '+(video?'video-thumb':'')} onClick={onOpen} aria-label={video?'Abrir vídeo':'Abrir foto'}>
+  {source.url&&!failed?<img src={source.url} loading="lazy" alt="Mídia privada" onError={()=>setFailed(true)}/>:<>{video?<Video size={25}/>:<Image size={25}/>}<small>{video?'Vídeo':source.error||failed?'Foto indisponível':source.loading?'Carregando…':'Foto'}</small></>}
+  {assets.length>1&&<span className="prime-media-count">{assets.length}</span>}
+ </button></div>
 }
 export function PrivateMediaGrid({kind='all',refreshKey=0}){
   const {id,notify,confirm}=useApp()

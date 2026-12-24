@@ -2,7 +2,7 @@ import { CommunityChat } from './CommunityChannels.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
 
 import { useAppearance } from './Appearance.jsx'
-import { routeHash, parseRoute } from './navigation.js'
+import { routeHash, parseRoute, entryMode, initialAppRoute } from './navigation.js'
 import { clearMediaDrafts } from './MediaCache.js'
 import { Clubs, Room, Support, PublicInfo } from './Community.jsx'
 import { mergeRecords } from './sync.js'
@@ -86,12 +86,14 @@ const desktopTabs = [
   ['gallery','Meu diário',Images],
 ]
 const demoKey = 'prime.demo.user'
+const entryPath = location.pathname.replace(/\/$/,'') || '/'
+const entryFromURL = () => entryMode(entryPath)
 const initialRecovery = location.hash.includes('type=recovery')
 const initialRecoveryError = location.hash.includes('error=') || location.hash.includes('error_description=')
 function Main() {
   const [id, setUser] = useState(() => (demo ? read(demoKey, 'alex') : undefined)),
     [recovery, recover] = useState(false),
-    [entry, setEntry] = useState('welcome'),
+    [entry, setEntry] = useState(entryFromURL),
     [publicPage,setPublicPage]=useState(()=>['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):''),
     [error, fail] = useState('')
   function switchUser(u) {
@@ -133,13 +135,17 @@ function Main() {
   if (id === undefined) return <Loading />
   const backPublic=()=>{history.replaceState(null,'',location.pathname+location.search);setPublicPage('')}
   if(recovery)return <Login key="recovery" recovery={true} initialMode={entry} onRecover={()=>{recover(false);history.replaceState(null,'',location.pathname+location.search)}} close={()=>setEntry('welcome')}/>
+  if(entryPath==='/conheca') {
+    return <><div hidden={!!publicPage}><StartScreen onSignUp={()=>location.assign('/cadastro')} onSignIn={()=>location.assign('/entrar')} signedIn={!!id}/></div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
+  }
   if(!id) {
     let content
     if(demo&&entry==='demo')content=<Welcome><h2>Perfis de teste</h2><Accounts onSelect={switchUser} onCreate={()=>switchUser(uid())} login={()=>setEntry('login')}/><button className="link" onClick={()=>setEntry('welcome')}>Voltar à tela inicial</button></Welcome>
-    else if(['login','criar'].includes(entry))content=<Login key={entry} initialMode={entry} onRecover={()=>recover(false)} close={()=>setEntry('welcome')}/>
-    else content=<StartScreen onSignUp={()=>setEntry('criar')} onSignIn={()=>setEntry('login')} onDemo={demo?()=>setEntry('demo'):undefined}/>
+    else if(['login','criar'].includes(entry))content=<Login key={entry} initialMode={entry} onRecover={()=>recover(false)} close={()=>{history.replaceState(null,'','/');setEntry('welcome')}}/>
+    else content=<StartScreen onSignUp={()=>{history.replaceState(null,'','/cadastro');setEntry('criar')}} onSignIn={()=>{history.replaceState(null,'','/entrar');setEntry('login')}} onDemo={demo?()=>setEntry('demo'):undefined}/>
     return <><div hidden={!!publicPage}>{content}</div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
   }
+  if(entryPath==='/entrar'||entryPath==='/cadastro'){history.replaceState(null,'','/app'+location.hash)}
   return <><div hidden={!!publicPage}><Loader key={id} id={id} switchUser={switchUser}/></div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
 
 }
@@ -245,14 +251,9 @@ function App({ id, switchUser, initial }) {
       if(prior){nav(prior);modal(null)}
       else restore(parseRoute(location.hash)||{page:'home',params:{}})
     }
-    const fromUrl=parseRoute(location.hash)
-    if(record.current.data.active)restore({page:'active',params:{}},true)
-    else if(fromUrl)restore(fromUrl,true)
-    else if(!location.hash || location.hash==='#inicio'){
-      const one=currentStack.current.at(-1)
-      routeHistory.current.set(one.key,currentStack.current)
-      history.replaceState({primeKey:one.key},'',routeHash(one.page,one.params))
-    }
+    // Fresh entry is Home even when a workout is pending. Explicit deep links still work.
+    if(!['#termos','#ajuda'].includes(location.hash))
+      restore(initialAppRoute(location.hash,!!record.current.data.active),true)
     const cb=e=>{
       if(e.data?.type!=='prime-open')return
       const target=e.data.page
