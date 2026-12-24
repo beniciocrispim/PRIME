@@ -132,7 +132,9 @@ test('private playback retains constrained signed URL reads and usable carousel 
 })
 test('story creation routes from one audience chooser, with a separate anonymous preset writer and verified friends only',async()=>{
  const [gallery,rail,channels,stories]=await Promise.all(['Gallery','SocialHub','CommunityChannels','Stories'].map(f=>readFile('src/'+f+'.jsx','utf8')))
- assert.match(gallery,/audience==='community'\)return <CommunityStoryComposer/)
+ assert.match(gallery,/audience==='community'\)return <section[^>]*><CommunityComposer inline kind="story"/)
+ assert.match(gallery,/audience==='card'\)return <CommunityStoryComposer/)
+ assert.match(gallery,/options.filter\(option=>!option.disabled\)/)
  assert.match(gallery,/audience==='friends'&&eligible\)return/)
  assert.match(gallery,/eligible=demo\|\|hub\?\.permissions\?\.social_ok===true/)
  assert.match(gallery,/disabled:!eligible/)

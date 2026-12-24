@@ -18,7 +18,7 @@ await x(`create role anon;create role service_role bypassrls;create role authent
  create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,created_at timestamptz default now(),version text,metadata jsonb default '{}'::jsonb);
  grant usage on schema storage to authenticated;alter table storage.objects enable row level security;
  grant select,insert,delete on storage.objects to authenticated;`)
-for(const f of (await readdir('supabase/migrations')).filter(f=>/^0(0[1-9]|1[0-9]|20)_/.test(f)).sort())await x(await readFile('supabase/migrations/'+f,'utf8'))
+for(const f of (await readdir('supabase/migrations')).filter(f=>/^0(0[1-9]|1[0-9]|2[01])_/.test(f)).sort())await x(await readFile('supabase/migrations/'+f,'utf8'))
 await x(`insert into prime_rights(owner,social_ok) values('${a}',true),('${b}',true),('${d}',true),('${e}',true);update prime_rights set moderator=true where owner='${d}'`)
 const user=(id,anon=false)=>x(`reset role;set role authenticated;set app.testid='${id}';set app.anon='${anon}';`)
 for(const [i,id] of [a,b,c,d,e].entries()){await user(id);await q(`insert into prime_profiles(handle,name,listed) values('secret${i}','Pessoa ${i}',false)`)}
@@ -65,6 +65,14 @@ assert.ok(!JSON.stringify(visible).includes(c));assert.ok(!JSON.stringify(visibl
 assert.equal((await source(submission)).path,dp)
 assert.equal((await q("select name from storage.objects where bucket_id in ('prime-private-media','prime-community-reviewed')")).length,0)
 await user(c);assert.equal((await feed())[0].mine,true)
+await x(`reset role;update prime_media_items set kind='story' where id='${item}'`)
+await user(a);const stories=async()=>(await q('select prime_community_story_feed() as data'))[0].data
+assert.equal((await feed()).length,0);assert.equal((await stories())[0].id,submission)
+assert.deepEqual(Object.keys((await stories())[0]).sort(),['day','id','media_kind','mine'])
+await x(`reset role;update prime_community_media_submissions set decided_at=now()-interval '25 hours' where id='${submission}'`)
+await user(a);assert.equal((await stories()).length,0);assert.equal(await source(submission),null)
+await x(`reset role;update prime_media_items set kind='post' where id='${item}';update prime_community_media_submissions set decided_at=now() where id='${submission}'`)
+
 await user(b);assert.equal((await feed()).length,1);await q(`select prime_community_media_report('${submission}','Possível identificação')`);assert.equal((await feed()).length,0)
 await user(c);assert.equal((await q('select status from prime_community_media_submissions'))[0].status,'revoked')
 await user(a,true);await assert.rejects(feed());assert.equal(await source(submission),null)

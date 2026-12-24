@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, Dumbbell, EyeOff, Heart, HeartHandshake, Leaf, Plus, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Trash2, UsersRound } from 'lucide-react'
 import { Head, Icon, Modal, useApp } from './ui.jsx'
 import { ask, demo, reason, sb } from './store.js'
-import {CommunityMediaFeed} from './CommunityMedia.jsx'
+import {CommunityMediaFeed,CommunityMediaStoryRail} from './CommunityMedia.jsx'
 import { CommunityStories } from './CommunityChannels.jsx'
 import { communityTopics } from './topics.js'
 import './community.css'
@@ -63,7 +63,7 @@ export function ProtectedCommunity({embedded=false,initialCompose=false,initialT
       <button onClick={()=>go('shorts')}>Meus vídeos</button>
     </div>
     {communityTab==='media'?<CommunityMediaFeed initialCompose={initialMediaCompose}/>:<>
-    <CommunityStories/>
+    <CommunityStories/><CommunityMediaStoryRail/>
     <div className="stack communityTopicExplore">
       <div className="row spread"><h2>Explorar assuntos</h2><Icon icon={RefreshCw} label="Atualizar comunidade" disabled={loading||busy} onClick={refresh}/></div>
       <div className="communityTopicRail" role="group" aria-label="Filtrar conquistas">

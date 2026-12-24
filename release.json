@@ -1,5 +1,5 @@
 {
-  "version": "4.2.0",
+  "version": "4.2.1",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Comunidade unificada, publicação com seleção de foto/vídeo direta, preparação JPEG e revisão anônima; originais privados.",
+    "scope": "Story com câmera/galeria direto para revisão da comunidade; audiência indisponível retirada da escolha; stories aprovados expiram após 24h.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
     "social": "Fotos podem ser submetidas sem social_ok, publicadas após revisão independente. Vídeos aguardam transcodificação em worker de produção; protótipo local testado.",
-    "database": "020 comunidade mídia aplicada; funções Edge de preparação JPEG e reprodução autorizada implantadas. Sem alteração das concessões de acesso.",
+    "database": "021 separação entre stories e publicações aplicada preservando a mídia privada e as permissões.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {

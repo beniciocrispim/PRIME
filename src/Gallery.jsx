@@ -4,6 +4,7 @@ import {sb,ask,reason,demo} from './store.js'
 import {MediaCreator} from './MediaCreator.jsx'
 import {PrivateMediaGrid,PendingMedia} from './MediaLibrary.jsx'
 import {CommunityStoryComposer} from './CommunityChannels.jsx'
+import {CommunityComposer} from './CommunityMedia.jsx'
 import {StoryEditor} from './Stories.jsx'
 import {dateLabel} from './core.js'
 import {ImagePlus,Image,Video,Lock,Trash2,Plus,Download,UsersRound,Globe,ChevronRight,ShieldCheck} from 'lucide-react'
@@ -22,7 +23,8 @@ export function Gallery({create:initialCreate=false,kind:initialKind='all'}){
    return()=>{live=false}
  },[id,rev,page])
  if(create&&creatorKind==='story'){
-   if(audience==='community')return <CommunityStoryComposer onBack={()=>setAudience('')} onDone={()=>go('protected')}/>
+   if(audience==='community')return <section className="stack slim"><CommunityComposer inline kind="story" close={()=>setAudience('')}/><button className="link" onClick={()=>setAudience('card')}>Criar cartão de conquista</button></section>
+   if(audience==='card')return <CommunityStoryComposer onBack={()=>setAudience('')} onDone={()=>go('protected')}/>
    if(audience==='friends'&&eligible)return <section className="stack slim prime-story-friends"><StoryEditor inline close={()=>setAudience('')} onPublished={()=>go('social')}/></section>
    if(audience!=='private')return <StoryAudienceChooser eligible={eligible} onChoose={setAudience} onBack={()=>{setCreate(false);setAudience('')}}/>
  }
@@ -49,10 +51,10 @@ function LegacyPreview({item,onClick,full=false}){
 function StoryAudienceChooser({eligible,onChoose,onBack}){
  const options=[
   {id:'private',icon:Lock,title:'Meu story privado',detail:'Fotos e vídeos reais da câmera ou da galeria. Visível apenas para você.',badge:'Só você'},
-  {id:'community',icon:Globe,title:'Comunidade',detail:'Cartão de conquista personalizável, sem nome ou foto de perfil. Visível por 24 horas.',badge:'Sem aprovação adicional'},
+  {id:'community',icon:Globe,title:'Comunidade',detail:'Escolha uma foto ou vídeo da galeria ou câmera. Stories preparados e aprovados aparecem por até 24 horas.',badge:'Enviar mídia para revisão'},
   {id:'friends',icon:UsersRound,title:'Amigos',detail:eligible?'Foto, texto ou ficha de treino para amigos confirmados por 24 horas.':'Disponível somente para contas qualificadas com acesso verificado à rede.',badge:eligible?'Amigos confirmados':'Indisponível nesta conta',disabled:!eligible}
  ]
- return <section className="stack slim prime-story-audience"><Head title="Criar story" kicker="Etapa 1 · Audiência" back={onBack}/><p>Quem deve ver seu story? Escolha primeiro a audiência; só depois prepare seu conteúdo.</p>
- <div className="prime-story-audience-options" role="group" aria-label="Escolher audiência">{options.map(option=><button type="button" className="prime-story-audience-option" key={option.id} disabled={option.disabled} onClick={()=>onChoose(option.id)}><span className="prime-story-audience-icon"><option.icon/></span><span><b>{option.title}</b><small>{option.detail}</small><em>{option.badge}</em></span>{!option.disabled?<ChevronRight aria-hidden="true"/>:<Lock aria-hidden="true"/>}</button>)}</div>
+ return <section className="stack slim prime-story-audience"><Head title="Criar story" kicker="Etapa 1 · Audiência" back={onBack}/><p>Quem deve ver seu story? Escolha onde você quer compartilhar.</p>
+ <div className="prime-story-audience-options" role="group" aria-label="Escolher audiência">{options.filter(option=>!option.disabled).map(option=><button type="button" className="prime-story-audience-option" key={option.id} disabled={option.disabled} onClick={()=>onChoose(option.id)}><span className="prime-story-audience-icon"><option.icon/></span><span><b>{option.title}</b><small>{option.detail}</small><em>{option.badge}</em></span>{!option.disabled?<ChevronRight aria-hidden="true"/>:<Lock aria-hidden="true"/>}</button>)}</div>
  <div className="prime-story-audience-note"><ShieldCheck size={18}/><small>Seu conteúdo privado nunca é compartilhado automaticamente. A comunidade aceita apenas conteúdo que preserve a privacidade dos membros.</small></div></section>
 }
