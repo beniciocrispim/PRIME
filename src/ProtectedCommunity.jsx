@@ -24,7 +24,7 @@ function errorText(e) {
 }
 export function ProtectedCommunity() {
   const {go,hub,notify,confirm,page} = useApp()
-  const [tab,setTab]=useState('feed')
+
   const [feed,setFeed] = useState(null), [loading,setLoading]=useState(true), [error,setError]=useState(''),
     [compose,setCompose]=useState(false),[milestone,setMilestone]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('')
   const alive=useRef(false), sequence=useRef(0), working=useRef(false)
@@ -54,15 +54,9 @@ export function ProtectedCommunity() {
   const publish=()=>act('publish',{milestone},()=>{setCompose(false);notify('Conquista compartilhada!')})
   const posts=Array.isArray(feed?.posts)?feed.posts:[]
   return <main className="slim stack communitySafe">
-    <Head title="Comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>
-    <div className="communityNav" role="group" aria-label="Navegação da comunidade">
-      <button aria-pressed={tab==='feed'} onClick={()=>setTab('feed')}>Feed</button>
-      <button aria-pressed={tab==='reels'} onClick={()=>setTab('reels')}>Curtos</button>
-      <button onClick={()=>go('communitychat')}>Chat</button>
-    </div>
-    {tab==='reels'?<CommunityStories variant="reels"/>:<>
+    <Head title="Feed" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" onClick={()=>go('create')}/></div>}/>
     <CommunityStories/>
-    <div className="row communityHeading"><h2>Publicações</h2><button className="soft" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}>{feed?.published?<Check/>:<Plus/>}{feed?.published?'Publicado hoje':'Publicar'}</button></div>
+    <div className="row communityHeading"><h2>Conquistas</h2><button className="soft" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}>{feed?.published?<Check/>:<Plus/>}{feed?.published?'Publicado hoje':'Publicar'}</button></div>
     {actionError&&!compose&&<div className="card" role="alert">{actionError}<button className="link" onClick={()=>setActionError('')}>Fechar</button></div>}
     {error?<section className="card stack" role="alert"><b>Não foi possível carregar o feed</b><p>{error}</p><button className="secondary" onClick={refresh}>Tentar novamente</button></section>:
       !feed&&loading?<section className="card stack" role="status">Carregando conquistas…</section>:
@@ -79,7 +73,6 @@ export function ProtectedCommunity() {
           <div className="row communityReact">{post.mine?<span><Heart/> {post.supports||0} {post.supports===1?'apoio':'apoios'}</span>:<button className={'communityLike '+(post.supported?'isSupported':'')} disabled={busy||loading} aria-pressed={!!post.supported} onClick={()=>act('react',{post:post.id,enabled:!post.supported})}><Heart/> {post.supported?'Apoiado':'Apoiar'} <span>{post.supports||0}</span></button>}</div>
         </article>
       })}</div>}
-    </>}
     {(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Rede de amigos<ChevronRight/></button>}
     {compose&&<Modal title="Compartilhar conquista" onClose={()=>!busy&&setCompose(false)} lock={busy}>
       <p>Escolha o que você quer compartilhar. Apenas uma conquista por dia.</p>

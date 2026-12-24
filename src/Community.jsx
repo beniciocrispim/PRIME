@@ -5,14 +5,15 @@ import { norm, dateLabel, keyDay, dateAt, cleanPlan, dayIndex } from './core.js'
 import { ask, table, sb, demo, reason } from './store.js'
 import { packed } from './circle.js'
 
+export const termsVersion="2.0.0"
 export function Terms({expanded=false} = {}) {
-  const support = import.meta.env.VITE_SUPPORT_EMAIL,
+  const support = import.meta.env.VITE_SUPPORT_EMAIL || 'beniciocrispim8@gmail.com',
     controller = import.meta.env.VITE_CONTROLLER
   return (
     <details className="card" open={expanded||undefined}>
       <summary>Termos, dados e privacidade</summary>
       <div className="stack">
-        <small>PRIME 2.1.4 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
+        <small>PRIME 3.0 prévia · Termos {termsVersion} · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
         <b>Uso do PRIME</b>
         <p>
           Registre seus treinos e compartilhe só o que quiser. O app não substitui acompanhamento
@@ -38,6 +39,9 @@ export function Terms({expanded=false} = {}) {
           pelo serviço.
         </p>
         <p>
+          O diário de mídia local fica neste navegador, separado por perfil. As fotos e vídeos locais permanecem no aparelho após sair. Use o diário somente em aparelho pessoal. A cópia na nuvem, quando habilitada, exige envio explícito.
+        </p>
+        <p>
           Os registros ficam vinculados à conta até remoção. A exclusão apaga também vínculos e
           grupos privados que você criou. Backups e registros operacionais seguem os prazos dos
           provedores. O painel Perfil permite editar, exportar, excluir e pedir ajuda.
@@ -58,7 +62,7 @@ export function PublicLinks() {
   </nav>
 }
 export function PublicInfo({page,onBack}) {
-  const support=import.meta.env.VITE_SUPPORT_EMAIL
+  const support=import.meta.env.VITE_SUPPORT_EMAIL || 'beniciocrispim8@gmail.com'
   const valid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support||'')
   return <main className="public-info stack">
     <button className="auth-back" onClick={onBack}>← Voltar</button>

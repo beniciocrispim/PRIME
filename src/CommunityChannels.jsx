@@ -1,3 +1,4 @@
+import {MediaRail} from './QuickCreate.jsx'
 import React,{useEffect,useRef,useState} from 'react'
 import { Bolt, Check, ChevronRight, Dumbbell, EyeOff, Heart, Leaf, MessageCircle, Plus, RefreshCw, Sparkles, Star, Trash2, UsersRound } from 'lucide-react'
 import { Choice } from './Choice.jsx'
@@ -37,7 +38,7 @@ function StoryCard({card}){
  const selected=stickers.find(s=>s[0]===card.sticker)||stickers[0],Glyph=selected[2]
  return <div className={'primeStoryCard storyTheme-'+card.theme}><div className="storyBrand">PRIME</div><Glyph className="storySticker"/><h2>{milestones[card.phrase]}</h2><div className="storyFoot">{card.mine?'Seu story':'Membro PRIME'}</div></div>
 }
-export function CommunityStories({variant='rail'}){
+export function CommunityStories(){
  const {notify,confirm,go}=useApp()
  const api=useCards('story','')
  const [compose,setCompose]=useState(false),[phrase,setPhrase]=useState('workout'),[theme,setTheme]=useState('lime'),[sticker,setSticker]=useState('bolt'),[view,setView]=useState(null)
@@ -46,22 +47,15 @@ export function CommunityStories({variant='rail'}){
  const dismiss=card=>confirm(card.mine?'Excluir story?':'Ocultar story?',card.mine?'Ele deixará de aparecer para todos.':'Ele não aparecerá mais nos seus stories.',()=>api.write('card_dismiss',{card_id:card.id},()=>setView(null)),card.mine?'Excluir':'Ocultar')
  const own=cards.find(c=>c.mine)
  const launch=()=>own?setView(own):setCompose(true)
- return <div className={'stack communityStories '+(variant==='reels'?'primeReels':'primeStoryRail')}>
-  {variant==='reels'?<>
-    <div className="row spread"><h2>Curtos</h2><button className="soft" disabled={demo||!api.data||api.data.published||api.busy} onClick={()=>setCompose(true)}><Plus/> Criar</button></div>
-    <small>Cartões de conquistas animados da comunidade. Deslize para ver mais.</small>
-    {api.error?<div className="card" role="alert">{api.error}<button className="link" onClick={()=>api.load()}>Tentar novamente</button></div>:api.loading&&!api.data?<div className="card">Carregando…</div>:!cards.length?<div className="communityEmpty card"><Sparkles/><h3>Ainda não há curtos</h3><p>Crie um story para aparecer aqui.</p></div>:<div className="reelViewport" aria-label="Curtos da comunidade">{cards.map(card=><article key={card.id} className="primeReel"><StoryCard card={card}/><div className="reelOverlay"><button className="soft" onClick={()=>setView(card)}>Ver story</button></div></article>)}</div>}
-  </>:<>
-    <div className="row spread storyRailHead"><h2>Stories</h2><button className="link" onClick={()=>api.load()} disabled={api.loading||api.busy}><RefreshCw size={15}/></button></div>
+ return <div className="communityStories primeStoryRail">
     <div className="primeStoryScroll" aria-label="Stories da comunidade">
-      <button className="primeStoryThumb ownStory" aria-label={own?'Ver seu story':'Criar story'} disabled={demo||!api.data||api.busy||(!own&&api.data.published)} onClick={launch}>
-        <span className={own?'storyMini storyTheme-'+own.theme:'createStoryMini'}>{own?<Check/>:<Plus/>}</span><small>Seu story</small>
+      <MediaRail/><button className="primeStoryThumb ownStory" aria-label={own?'Ver conquista':'Publicar conquista'} disabled={demo||!api.data||api.busy||(!own&&api.data.published)} onClick={launch}>
+        <span className={own?'storyMini storyTheme-'+own.theme:'createStoryMini'}>{own?<Check/>:<Plus/>}</span><small>Conquista</small>
       </button>
       {cards.filter(card=>!card.mine).map(card=>{const selected=stickers.find(s=>s[0]===card.sticker)||stickers[0],Glyph=selected[2];return <button key={card.id} className="primeStoryThumb" onClick={()=>setView(card)} aria-label={'Abrir story: '+milestones[card.phrase]}><span className={'storyMini storyTheme-'+card.theme}><Glyph/></span><small>{milestones[card.phrase]}</small></button>})}
       {!cards.length&&!api.loading&&!api.error&&<div className="storyRailEmpty">Seja o primeiro a publicar.</div>}
     </div>
     {api.error&&<button className="link" role="alert" onClick={()=>api.load()}>Não foi possível carregar stories. Tentar de novo.</button>}
-  </>}
   {compose&&<Modal title="Criar story" lock={api.busy} onClose={()=>setCompose(false)}>
     <StoryCard card={{phrase,theme,sticker,mine:true}}/>
     <div className="storyPresetRail" aria-label="Conquista">{Object.entries(milestones).map(([k,v])=><button type="button" key={k} aria-pressed={phrase===k} onClick={()=>setPhrase(k)}>{v}</button>)}</div>

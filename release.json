@@ -1,5 +1,5 @@
 {
-  "version": "2.1.4",
+  "version": "3.0.0-preview.1",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -11,16 +11,6 @@
     "privacyAgeAndSupport": "",
     "socialAndAlerts": "",
     "contentReview": ""
-  },
-  "observations": {
-    "date": "2026-12-24",
-    "scope": "Melhorias de treino, agenda, importação e navegação social; feed direto, stories no início e curtos animados.",
-    "database": "Sem migração. Mantidas as 12 migrações existentes e dados dos usuários.",
-    "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
-    "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
-    "social": "Feed e stories diretamente acessíveis; curtos verticais são cartões animados, não vídeos pessoais. Rede identificável e mensagens livres continuam com autorização separada.",
-    "local": "Testes de carga, importador, Google Agenda e interface.",
-    "pending": "Rede identificável, envio livre e moderação continuam sujeitos à proteção e verificação."
   },
   "historicalObservations": {
     "version": "2.0.0",
@@ -34,5 +24,24 @@
       "local": "24 testes aprovados; build conectado e revisão local gerados.",
       "pending": "As evidências de liberação completa continuam vazias até concluir todos os ensaios de cada requisito."
     }
+  },
+  "baseline": {
+    "commit": "40a14b46a20f76276229e0167da6b2d1dfb9010e",
+    "observations": {
+      "date": "2026-12-24",
+      "scope": "Melhorias de treino, agenda, importação e navegação social; feed direto, stories no início e curtos animados.",
+      "database": "Sem migração. Mantidas as 12 migrações existentes e dados dos usuários.",
+      "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
+      "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
+      "social": "Feed e stories diretamente acessíveis; curtos verticais são cartões animados, não vídeos pessoais. Rede identificável e mensagens livres continuam com autorização separada.",
+      "local": "Testes de carga, importador, Google Agenda e interface.",
+      "pending": "Rede identificável, envio livre e moderação continuam sujeitos à proteção e verificação."
+    }
+  },
+  "observations": {
+    "date": "2026-12-24",
+    "scope": "Preview de navegação, mídia privada local e treino. Sem promoção.",
+    "tests": "test/review3.test.mjs e test/journal.test.mjs. Banco simulado com PGlite.",
+    "pending": "Backup verificado, validação do serviço em nuvem, moderação, mídia social, e-mails e testes de aparelhos físicos."
   }
 }

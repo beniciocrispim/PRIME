@@ -1,6 +1,6 @@
 import { readFileSync as read, writeFileSync as write } from 'node:fs'
 import { build } from 'vite'
-await build({ mode: 'review', build: { outDir: '.review' }, logLevel: 'error' })
+await build({ mode: 'review', build: { outDir: '.review', cssCodeSplit:false, rolldownOptions:{output:{codeSplitting:false}} }, logLevel: 'error' })
 const source = read('.review/index.html', 'utf8')
 const asset = (re) => read('.review' + source.match(re)[1], 'utf8')
 const css = asset(/href="(\/assets\/.*?\.css)"/).replace(

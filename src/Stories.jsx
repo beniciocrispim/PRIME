@@ -1,5 +1,6 @@
 import { Studio, TrackAudio, compressPhoto } from './Studio.jsx'
 import { Choice } from './Choice.jsx'
+import {MediaRail} from './QuickCreate.jsx'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   Plus,
@@ -431,12 +432,12 @@ export function StoryRail() {
   )
   if (!demo && !app.hub.permissions?.social_ok) return null
   return (
-    <div className="storyRail">
+    <div className="storyRail"><MediaRail/>
       <button className="storyUser" onClick={() => show('createStory')}>
         <span className="newStory">
           <Plus />
         </span>
-        <small>Criar story</small>
+        <small>Amigos</small>
       </button>
       {list.map((k) => {
         const u = hub.person(k),

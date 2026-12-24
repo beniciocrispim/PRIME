@@ -1,3 +1,4 @@
+import {TrainingLinks} from './Appearance.jsx'
 import { TimePicker } from './TimePicker.jsx'
 import { Choice } from './Choice.jsx'
 import { demo } from './store.js'
@@ -31,7 +32,7 @@ import {
   dayIndex,
   num,
   dateLabel,
-  worksets,
+  worksets,effectiveSets,workVolume,
   weight,
   total,
   complete,
@@ -123,7 +124,7 @@ export function Home() {
   const plan = plans.find((t) => t.id === data.week[day])
   const week = days.map((v, i) => dateAt(i - today))
   const records = week.map((d) => data.history.filter((h) => keyDay(h.end) === keyDay(d)))
-  const volume = records.flat().reduce((a, h) => a + weight(h), 0)
+  const volume = records.flat().reduce((a, h) => a + workVolume(h), 0)
   const count = records.flat().length
   const h = records[day].find((h) => h.planId === plan?.id)
   const a = data.active
@@ -142,7 +143,8 @@ export function Home() {
       />
       <div className="homeGrid">
         <main className="stack homeMain">
-          {demo || hub.permissions?.social_ok ? <StoryRail /> : <CommunityStories/>}
+          <TrainingLinks/>
+          {!data.appearance?.hideStories && !a && (demo||hub.loaded) && (demo || hub.permissions?.social_ok ? <StoryRail /> : <CommunityStories/>)}
           <div className="week">
             {week.map((d, i) => (
               <button
@@ -264,7 +266,7 @@ export function Home() {
             {[
               [Plus, 'Criar treino', () => go('editor', {})],
               [BookOpen, 'Biblioteca de exercícios', () => go('library')],
-              [Dumbbell, 'Treinos prontos', () => go('plans', { tab: 'presets' })],
+              [Dumbbell, 'Minhas fichas e importação', () => go('plans')],
             ].map(([Glyph, label, action]) => (
               <button className="shortcut row" key={label} onClick={action}>
                 <Glyph className="lime" />
@@ -316,12 +318,12 @@ function WeekCard({ count, records, volume, compact }) {
         <>
           <div className="row spread">
             <div>
-              <small>Volume</small>
+              <small>Kg de trabalho</small>
               <h3>{num(volume)} kg</h3>
             </div>
             <div>
-              <small>Séries</small>
-              <h3>{records.flat().reduce((n, h) => n + worksets(h).length, 0)}</h3>
+              <small>Séries efetivas</small>
+              <h3>{records.flat().reduce((n, h) => n + effectiveSets(h).length, 0)}</h3>
             </div>
             <div>
               <small>Tempo</small>

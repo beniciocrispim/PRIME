@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import {NewExercise} from './Plans.jsx'
 import { PromptBuilder } from './PromptBuilder.jsx'
 import { Plus, ClipboardList } from 'lucide-react'
 import {
@@ -125,7 +126,8 @@ export function Import() {
     [text, write] = useState(''),
     [partial, setPartial] = useState(false),
     [mode,setMode]=useState('choose')
-  const { items, errors, plans, rows } = parseWorkout(text, data.custom)
+  const [custom,setCustom]=useState(null)
+  const { items, errors, plans, rows, recovery } = parseWorkout(text, data.custom)
   const recognized = plans.filter(p=>p.items.length)
   const ready=items.length>0 && (!errors.length||partial)
   function replaceName(row, name) {
@@ -152,7 +154,8 @@ export function Import() {
   }
   return <>
       <button className="secondary" onClick={() => {setMode(text.trim()?'paste':'choose');set(true)}}><ClipboardList/> Importar texto</button>
-      {open && <Modal big title="Importar treino" onClose={() => set(false)}>
+      {custom&&<Modal title="Novo exercício" onClose={()=>setCustom(null)}><NewExercise initialName={custom.unknown} back={()=>setCustom(null)} onSave={x=>{replaceName(custom,x.name);setCustom(null)}}/></Modal>}
+      {open && !custom && <Modal big title="Importar treino" onClose={() => set(false)}>
           {mode==='choose'?<div className="stack importChoices">
             <button className="importOption" onClick={()=>setMode('prompt')}><Plus/><span><b>Criar treino com o ChatGPT</b><small>Informe seu objetivo e sua rotina. Copie um prompt compatível com o PRIME.</small></span></button>
             <button className="importOption" onClick={()=>setMode('paste')}><ClipboardList/><span><b>Já tenho um treino</b><small>Cole e revise a ficha antes de salvar.</small></span></button>
@@ -164,6 +167,8 @@ export function Import() {
             value={text} onChange={e=>{write(e.target.value);setPartial(false)}}/></label>
           {text.trim() && <>
             <div className="row spread"><b>{items.length} exercícios reconhecidos</b><small>{errors.length} para conferir</small></div>
+            {recovery.map((day,i)=><p key={i}><b>{day.name}</b> {day.notes.join(' ')} <small>Fica fora das fichas.</small></p>)}
+            {rows.some(r=>r.item?.sets.some(s=>/falha/i.test(s.note)))&&<p>“Até a falha” foi mantido como anotação da ficha. Confirme o esforço com quem orienta seu treino.</p>}
             {rows.some(r=>r.defaultRest)&&<small>Descanso não informado: 90 s (padrão PRIME), marcado na prévia para você revisar.</small>}
             {plans.map((p,i)=><section className="import-preview" key={i}>
               <h3>{p.name}</h3>
@@ -171,6 +176,7 @@ export function Import() {
                 <div><b>{r.item.name}</b><small>{setLabel(r.item)} · {duration(r.item.rest)} de descanso{r.defaultRest?' (padrão)':''}{r.alias?' · nome normalizado':''}</small>
                   {r.item.sets.map((s,i)=>s.note&&<small key={i}>Série {i+1}: {s.note}</small>)}</div>
               </div>:<div key={r.index} className="import-row import-error"><b>Linha {r.index+1}: {r.raw}</b><small className="danger">{r.error}</small>
+                  {r.unknown&&<button className="link" onClick={()=>setCustom(r)}>Cadastrar na minha biblioteca</button>}
                   {!!r.suggestions?.length&&<div className="wrap">{r.suggestions.map(name=><button type="button" key={name} className="soft" onClick={()=>replaceName(r,name)}>{name}</button>)}</div>}
                 </div>)}
             </section>)}
