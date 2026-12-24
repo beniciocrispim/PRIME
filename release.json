@@ -1,5 +1,5 @@
 {
-  "version": "4.3.0",
+  "version": "4.4.0",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Fluxo opcional de análise automatizada de foto para adultos verificados, consentimento e estado real.",
+    "scope": "Base de audiência reservada 16–17, vínculo por convite e revogação.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
-    "social": "Sem provedor e sem verificação independente de privacidade ativa, não há publicação automática. Nenhuma conta adulta verificada em produção.",
-    "database": "022 registros de moderação automática, sem concessão de novas permissões.",
+    "social": "Círculo depende de aferição etária real e revisão; nenhum acesso concedido. Moderação automática ainda não ativa.",
+    "database": "023 círculo de confiança, migração incremental sem liberar contas.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {

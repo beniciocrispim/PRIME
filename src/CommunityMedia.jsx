@@ -7,8 +7,9 @@ import {inspectMedia,mediaError} from './MediaFile.js'
 import {saveDraft,removeDraft} from './MediaCache.js'
 import {PrivateMediaCarousel} from './MediaPlayback.jsx'
 import {safeCommunityStatus,validCommunityAsset,reviewCommunityAccess,communityDecisionAllowed,canRequestAutomaticReview} from './communityMedia.js'
+import {useTeenCircle,TeenCircleSettings} from './TeenCircle.jsx'
 import './community-media.css'
-const cols='id,owner,asset_id,item_id,media_kind,status,created_at,decided_at,decision_reason'
+const cols='id,owner,asset_id,item_id,media_kind,status,created_at,decided_at,decision_reason,audience'
 function useData(fetcher,dependencies,enabled=true,keepPrevious=false){
  const [result,set]=useState({data:null,loading:enabled,error:''}),[rev,bump]=useState(0)
  useEffect(()=>{let live=true;set(old=>({data:keepPrevious?old.data:null,loading:enabled,error:''}));if(enabled)fetcher().then(data=>live&&set({data,loading:false,error:''})).catch(e=>live&&set({data:null,loading:false,error:reason(e)}));return()=>{live=false}},[...dependencies,enabled,rev])
@@ -24,10 +25,10 @@ function Consent({checked,onChange}){
  return <label className="row video-review-consent"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>Autorizo o uso de uma cópia preparada para revisão. Não há rostos, pessoas identificáveis, voz, documentos, contatos, localização, nome de usuário, contatos de terceiros ou mensagens pessoais. O arquivo original e a legenda permanecem privados.</span></label>
 }
 function AutomaticConsent({checked,onChange,disabled}){return <div className="community-media-autoreview"><label className="row video-review-consent"><input type="checkbox" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/><span>Autorizo a análise automatizada desta foto pelo provedor de moderação OpenAI, quando configurado. Somente a cópia preparada (sem legenda, perfil ou metadados originais) será encaminhada. Posso optar pela revisão humana sem marcar esta opção.</span></label><small>Essa análise não garante publicação. Consulte a <a href="https://openai.com/privacy/" target="_blank" rel="noopener noreferrer">política de privacidade do provedor</a>.</small></div>}
-function SubmissionAction({item,asset,row,reload,onDone,refreshing=false}){
+function SubmissionAction({item,asset,row,reload,onDone,refreshing=false,audience="community"}){
  const {id,confirm,notify,hub}=useApp()
  const [consent,setConsent]=useState(false),[autoConsent,setAutoConsent]=useState(false),[working,setWorking]=useState(false),[error,fail]=useState(''),[feedback,setFeedback]=useState('')
- const automatic=canRequestAutomaticReview(hub,asset)
+ const automatic=audience==='community'&&(!row?.audience||row.audience==='community')&&canRequestAutomaticReview(hub,asset)
  const lock=useRef(false)
  async function run(operation){
   if(lock.current||refreshing)return
@@ -41,7 +42,7 @@ function SubmissionAction({item,asset,row,reload,onDone,refreshing=false}){
  async function submit(){
   if(!consent||!validCommunityAsset(item,asset)||item.owner!==id)return
   await run(async()=>{
-    const submission_id=await ask(sb.rpc('prime_community_media_request',{asset_id:asset.id}))
+    const submission_id=await ask(sb.rpc(audience==='teen_circle'?'prime_teen_media_request':'prime_community_media_request',{asset_id:asset.id}))
     setConsent(false);notify('Solicitação registrada. A publicação ainda não foi aprovada.')
     if(asset.mime==='image/jpeg')try{await prepare(submission_id);if(automatic&&autoConsent)await runAutomatic(submission_id)}catch{fail('Solicitação registrada, mas a preparação da foto não foi concluída. Tente novamente mais tarde.')}
     onDone?.()
@@ -52,6 +53,7 @@ function SubmissionAction({item,asset,row,reload,onDone,refreshing=false}){
  }
  return <div className="stack">
   {refreshing?<small role="status">Consultando estado atualizado…</small>:<Status row={row} eligible={automatic}/>}
+  {active(row)&&row.audience&&row.audience!==audience&&<small>Esta mídia já foi enviada para outra audiência. Retire o envio antes de escolher uma audiência diferente.</small>}
   {automatic&&<small className="community-access-status"><ShieldCheck size={15}/> Maioridade já verificada na conta. Não é necessário repetir a verificação.</small>}
   {row?.status==='preparing'&&row?.media_kind!=='video'&&<button className="secondary" disabled={working||refreshing} onClick={()=>run(async()=>{await prepare(row.id);if(automatic&&autoConsent)await runAutomatic(row.id)})}>Tentar preparar foto novamente</button>}
   {automatic&&['preparing','pending'].includes(row?.status)&&<><AutomaticConsent checked={autoConsent} onChange={setAutoConsent} disabled={working||refreshing}/>{row?.status==='pending'&&<button className="primary" disabled={!autoConsent||working||refreshing} onClick={()=>run(()=>runAutomatic(row.id))}>{working?'Consultando…':'Solicitar análise automática'}</button>}</>}
@@ -60,14 +62,14 @@ function SubmissionAction({item,asset,row,reload,onDone,refreshing=false}){
   {feedback&&<p role="status">{feedback}</p>}{error&&<p role="alert" className="danger">{error}</p>}
  </div>
 }
-export function CommunityMediaStatus({item,asset=item?.assets?.[0]}){
+export function CommunityMediaStatus({item,asset=item?.assets?.[0],audience="community"}){
  const {id}=useApp()
  const enabled=!demo&&!!sb&&item?.owner===id&&validCommunityAsset(item,asset)
  const state=useData(()=>ask(sb.from('prime_community_media_submissions').select(cols).eq('owner',id).eq('asset_id',asset.id).order('created_at',{ascending:false}).limit(1)),[id,asset?.id],enabled,true)
  if(!enabled)return null
- return <section className="community-media-panel"><h3>Publicar na comunidade</h3><p>Uma cópia preparada sem sua legenda, identidade ou contatos. Somente uma revisão aprovada permite exibição.</p>{state.loading&&!state.data?<small role="status">Consultando…</small>:state.error?<p role="alert">{state.error} <button className="link" onClick={state.reload}>Atualizar</button></p>:<SubmissionAction item={item} asset={asset} row={state.data?.[0]} reload={state.reload} refreshing={state.loading}/>}</section>
+ return <section className="community-media-panel"><h3>{audience==='teen_circle'?'Publicar no círculo de confiança':'Publicar na comunidade'}</h3><p>Uma cópia preparada sem sua legenda, identidade ou contatos. Somente uma revisão aprovada permite exibição.</p>{state.loading&&!state.data?<small role="status">Consultando…</small>:state.error?<p role="alert">{state.error} <button className="link" onClick={state.reload}>Atualizar</button></p>:<SubmissionAction item={item} asset={asset} row={state.data?.[0]} reload={state.reload} refreshing={state.loading} audience={audience}/>}</section>
 }
-export function CommunityComposer({close,onDone,kind='post',inline=false}){
+export function CommunityComposer({close,onDone,kind='post',inline=false,audience='community'}){
  const {id,go,notify}=useApp()
  const [selected,set]=useState(null),[busy,setBusy]=useState(false),[progress,setProgress]=useState(0),[error,fail]=useState('')
  const input=useRef(null),camera=useRef(null),videoCamera=useRef(null),lock=useRef(false),alive=useRef(true),request=useRef(null)
@@ -91,7 +93,8 @@ export function CommunityComposer({close,onDone,kind='post',inline=false}){
   finally{lock.current=false;if(alive.current)setBusy(false)}
  }
  const selectedFile=e=>{const file=e.target.files?.[0];e.target.value='';choose(file)}
- const content=<><h3>{kind==='story'?'Story da comunidade':'Publicar na comunidade'}</h3>
+ const content=<><h3>{audience==='teen_circle'?'Compartilhar no círculo de confiança':kind==='story'?'Story da comunidade':'Publicar na comunidade'}</h3>
+ {audience==='teen_circle'&&<p>Somente conexões confirmadas na hora do envio poderão ver a cópia aprovada. Nenhum perfil ou contato é publicado.</p>}
  <p>Escolha uma única foto ou vídeo do aparelho ou da sua coleção. Primeiro salvamos uma mídia privada. Somente após sua confirmação será solicitada revisão. Nome, perfil, legenda e áudio não serão publicados.</p>
  <input type="file" ref={input} hidden accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={selectedFile}/>
  <input type="file" ref={camera} hidden accept="image/*" capture="environment" onChange={selectedFile}/>
@@ -101,9 +104,9 @@ export function CommunityComposer({close,onDone,kind='post',inline=false}){
  {busy&&<div className="stack"><small role="status">{progress?'Salvando na coleção privada · '+progress+'%':'Preparando o arquivo…'}</small><progress max={100} value={progress} aria-label="Progresso do envio privado"/></div>}
  {error&&<p role="alert" className="danger">{error}</p>}
  {demo?<p>Entre numa conta para enviar mídias.</p>:query.loading?<small role="status">Consultando sua coleção…</small>:query.error?<p role="alert">{query.error}<button className="link" onClick={query.reload}>Tentar novamente</button></p>:!items.length?<p>Nenhuma mídia compatível na sua coleção.</p>:<><h3>Ou selecione da sua coleção</h3><div className="community-media-pick" role="group" aria-label="Escolher mídia privada">{items.map(item=><button disabled={busy} className="secondary" key={item.id} aria-pressed={selected?.id===item.id} onClick={()=>set(item)}>{item.assets[0].mime.startsWith('video/')?<Film size={18}/>:<Image size={18}/>}<span>{item.caption||'Mídia sem legenda'}<small>{new Date(item.created_at).toLocaleDateString('pt-BR')}</small></span></button>)}</div></>}
- {selected&&!busy&&<><h3>Prévia do original privado</h3><PrivateMediaCarousel key={selected.id} item={{...selected,layout:{}}} muted/><small>É apenas a prévia do arquivo original. A publicação usa uma cópia preparada e aprovada, sem legenda ou efeitos privados.</small><CommunityMediaStatus key={selected.id} item={selected}/></>}
+ {selected&&!busy&&<><h3>Prévia do original privado</h3><PrivateMediaCarousel key={selected.id} item={{...selected,layout:{}}} muted/><small>É apenas a prévia do arquivo original. A publicação usa uma cópia preparada e aprovada, sem legenda ou efeitos privados.</small><CommunityMediaStatus key={selected.id} item={selected} audience={audience}/></>}
  </>
- return inline?<section className="stack prime-community-story-compose">{content}<button className="secondary" disabled={busy} onClick={close}>Voltar</button></section>:<Modal title="Publicar na comunidade" onClose={close} big lock={busy}>{content}</Modal>
+ return inline?<section className="stack prime-community-story-compose">{content}<button className="secondary" disabled={busy} onClick={close}>Voltar</button></section>:<Modal title={audience==='teen_circle'?'Círculo de confiança':'Publicar na comunidade'} onClose={close} big lock={busy}>{content}</Modal>
 }
 async function fetchDerivative(submission_id,signal,viewer){
  const {data:{session}}=await sb.auth.getSession()
@@ -131,12 +134,13 @@ export function CommunityMediaFeed({initialCompose=false,kind='post'}={}){
  const feed=useData(()=>ask(sb.rpc(kind==='story'?'prime_community_story_feed':'prime_community_media_feed')),[id,kind],!demo&&!!sb)
  const mine=useData(()=>ask(sb.from('prime_community_media_submissions').select(cols).eq('owner',id).order('created_at',{ascending:false}).limit(50)),[id],!demo&&!!sb&&own)
  const rows=Array.isArray(feed.data)?feed.data:[]
+ const circle=useTeenCircle(),[circleOpen,setCircleOpen]=useState(false),[circleCompose,setCircleCompose]=useState(false)
  async function sendReport(e){e.preventDefault();if(busy||!report)return;setBusy(true);fail('');try{await ask(sb.rpc('prime_community_media_report',{submission_id:report.id,reason:explanation.trim()}));notify('Denúncia registrada.');setReport(null);feed.reload()}catch(e){fail(reason(e))}finally{setBusy(false)}}
  return <section className="stack community-media-feed">
  <div className="row spread"><h2>{kind==='story'?'Stories da comunidade':'Fotos e vídeos da comunidade'}</h2><Icon icon={RefreshCw} label="Atualizar mídias" onClick={feed.reload}/></div>
- <p>Somente cópias preparadas e revisadas. Sem perfil, legenda ou contatos; conteúdo identificável não é permitido.</p>
+ <p>Somente cópias preparadas e revisadas. Sem perfil, legenda ou contatos; conteúdo identificável não é permitido.</p><button className="secondary" onClick={()=>setCircleOpen(true)}><ShieldCheck size={17}/> Círculo de confiança</button>{circle.eligible&&circle.connections>0&&<button className="secondary" onClick={()=>setCircleCompose(true)}>Publicar no círculo</button>}{circleOpen&&<TeenCircleSettings close={()=>{setCircleOpen(false);feed.reload()}} onChange={circle.reload}/>}{circleCompose&&<CommunityComposer audience="teen_circle" kind={kind} close={()=>{setCircleCompose(false);mine.reload();feed.reload()}}/>}
  <div className="row"><button className="secondary grow" disabled={demo} onClick={()=>setCompose(true)}><Plus size={17}/> Publicar na comunidade</button><button className="secondary" disabled={demo} onClick={()=>setOwn(v=>!v)}>{own?'Fechar':'Meus envios'}</button></div>
- {own&&<div className="card stack">{mine.loading?<p role="status">Consultando envios…</p>:mine.error?<p role="alert">{mine.error}</p>:!mine.data?.length?<p>Nenhum envio registrado.</p>:mine.data.map(row=><div key={row.id} className="community-media-panel"><b>{row.media_kind==='video'?'Vídeo':'Foto'}</b><Status row={row}/>{active(row)&&<button className="secondary" onClick={()=>confirm('Retirar mídia?','A cópia deixará de aparecer; o original continuará privado.',async()=>{try{await ask(sb.rpc('prime_community_media_revoke',{submission_id:row.id}));mine.reload();feed.reload();notify('Retirada registrada.')}catch(e){notify(reason(e))}},'Retirar')}>Retirar</button>}</div>)}</div>}
+ {own&&<div className="card stack">{mine.loading?<p role="status">Consultando envios…</p>:mine.error?<p role="alert">{mine.error}</p>:!mine.data?.length?<p>Nenhum envio registrado.</p>:mine.data.map(row=><div key={row.id} className="community-media-panel"><b>{row.media_kind==='video'?'Vídeo':'Foto'} · {row.audience==='teen_circle'?'Círculo de confiança':'Comunidade'}</b><Status row={row}/>{active(row)&&<button className="secondary" onClick={()=>confirm('Retirar mídia?','A cópia deixará de aparecer; o original continuará privado.',async()=>{try{await ask(sb.rpc('prime_community_media_revoke',{submission_id:row.id}));mine.reload();feed.reload();notify('Retirada registrada.')}catch(e){notify(reason(e))}},'Retirar')}>Retirar</button>}</div>)}</div>}
  {demo?<p>Entre em uma conta para consultar mídias reais.</p>:feed.loading?<p role="status">Consultando mídias aprovadas…</p>:feed.error?<p role="alert">{feed.error} A disponibilidade não foi confirmada.</p>:rows.length===0?<Empty icon={Image}>Ainda não há mídias disponíveis nesta consulta.</Empty>:rows.map(row=><article className="card stack" key={row.id}><div className="row spread"><b>{row.mine?'Sua mídia':'Mídia da comunidade'}</b>{!row.mine&&<Icon icon={Flag} label="Denunciar mídia" onClick={()=>{setReport(row);write('');fail('')}}/>}</div><Derivative row={row} auto/></article>)}
  {compose&&<CommunityComposer kind={kind} close={()=>{setCompose(false);mine.reload();feed.reload()}}/>}
  {report&&<Modal title="Denunciar mídia" lock={busy} onClose={()=>setReport(null)}><form className="stack" onSubmit={sendReport}><label>Motivo<textarea required minLength={4} maxLength={220} value={explanation} onChange={e=>write(e.target.value)}/></label>{error&&<p role="alert">{error}</p>}<button className="primary" disabled={busy}>Enviar denúncia</button></form></Modal>}
