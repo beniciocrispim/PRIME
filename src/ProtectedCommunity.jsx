@@ -54,25 +54,19 @@ export function ProtectedCommunity() {
   const publish=()=>act('publish',{milestone},()=>{setCompose(false);notify('Conquista compartilhada!')})
   const posts=Array.isArray(feed?.posts)?feed.posts:[]
   return <main className="slim stack communitySafe">
-    <Head title="Comunidade" back={page==='protected'} action={<Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/>}/>
-    <Segments value={tab} onChange={t=>t==='chat'?go('communitychat'):setTab(t)} options={[['feed','Feed'],['stories','Stories'],['chat','Chat']]}/>
-    {tab==='stories'?<CommunityStories/>:<><section className="communityHero">
-      <div className="communityHeroArt"><UsersRound aria-hidden="true"/></div>
-      <div className="communityHeroCopy">
-        <h2>Juntos no progresso.</h2>
-        <p>Compartilhe uma conquista e incentive quem também está se movimentando.</p>
-        <button className="primary" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}>
-          {feed?.published?<Check/>:<Plus/>}{feed?.published?'Conquista compartilhada hoje':'Compartilhar conquista'}
-        </button>
-        {demo&&<small>Na demonstração, publicações ficam desativadas.</small>}
-      </div>
-    </section>
-    <div className="communityPrivacy"><ShieldCheck/><div><b>Seu perfil fica privado</b><small>Sem nome, fotos, localização ou dados do treino. Apenas conquistas e apoio.</small></div></div>
-    <div className="row communityHeading"><h2>Últimas conquistas</h2><span>14 dias</span></div>
+    <Head title="Comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>
+    <div className="communityNav" role="group" aria-label="Navegação da comunidade">
+      <button aria-pressed={tab==='feed'} onClick={()=>setTab('feed')}>Feed</button>
+      <button aria-pressed={tab==='reels'} onClick={()=>setTab('reels')}>Curtos</button>
+      <button onClick={()=>go('communitychat')}>Chat</button>
+    </div>
+    {tab==='reels'?<CommunityStories variant="reels"/>:<>
+    <CommunityStories/>
+    <div className="row communityHeading"><h2>Publicações</h2><button className="soft" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}>{feed?.published?<Check/>:<Plus/>}{feed?.published?'Publicado hoje':'Publicar'}</button></div>
     {actionError&&!compose&&<div className="card" role="alert">{actionError}<button className="link" onClick={()=>setActionError('')}>Fechar</button></div>}
     {error?<section className="card stack" role="alert"><b>Não foi possível carregar o feed</b><p>{error}</p><button className="secondary" onClick={refresh}>Tentar novamente</button></section>:
       !feed&&loading?<section className="card stack" role="status">Carregando conquistas…</section>:
-      !posts.length?<section className="communityEmpty card"><div className="communityEmptyIcon"><HeartHandshake/></div><h3>O feed começa com você.</h3><p>Ainda não há conquistas para mostrar. Compartilhe a sua quando quiser.</p></section>:
+      !posts.length?<section className="communityEmpty card"><div className="communityEmptyIcon"><HeartHandshake/></div><h3>Nenhuma publicação</h3><p>Compartilhe uma conquista quando quiser.</p></section>:
       <div className="stack" aria-busy={loading||busy}>{posts.map(post=>{
         const item=choices.find(c=>c.id===post.kind)
         if(!item)return null
@@ -86,11 +80,7 @@ export function ProtectedCommunity() {
         </article>
       })}</div>}
     </>}
-    <section className="card stack communityOther">
-      <div className="row"><div className="grow"><b>Salas de conversa</b><small>Treino, hábitos e recuperação.</small></div><UsersRound/></div>
-      <button className="secondary" onClick={()=>go('communitychat')}>Abrir chat da comunidade<ChevronRight/></button>
-      {(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Abrir rede de amigos<ChevronRight/></button>}
-    </section>
+    {(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Rede de amigos<ChevronRight/></button>}
     {compose&&<Modal title="Compartilhar conquista" onClose={()=>!busy&&setCompose(false)} lock={busy}>
       <p>Escolha o que você quer compartilhar. Apenas uma conquista por dia.</p>
       <div className="communityChoices" role="group" aria-label="Tipo de conquista">{choices.map(item=><button className={'communityChoice '+(milestone===item.id?'chosen':'')} key={item.id} aria-pressed={milestone===item.id} disabled={busy} onClick={()=>setMilestone(item.id)}><item.icon/><span>{item.label}</span>{milestone===item.id&&<Check/>}</button>)}</div>

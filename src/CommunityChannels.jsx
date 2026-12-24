@@ -37,25 +37,37 @@ function StoryCard({card}){
  const selected=stickers.find(s=>s[0]===card.sticker)||stickers[0],Glyph=selected[2]
  return <div className={'primeStoryCard storyTheme-'+card.theme}><div className="storyBrand">PRIME</div><Glyph className="storySticker"/><h2>{milestones[card.phrase]}</h2><div className="storyFoot">{card.mine?'Seu story':'Membro PRIME'}</div></div>
 }
-export function CommunityStories(){
+export function CommunityStories({variant='rail'}){
  const {notify,confirm,go}=useApp()
  const api=useCards('story','')
  const [compose,setCompose]=useState(false),[phrase,setPhrase]=useState('workout'),[theme,setTheme]=useState('lime'),[sticker,setSticker]=useState('bolt'),[view,setView]=useState(null)
  const cards=api.data?.cards||[]
  const publish=()=>api.write('card_publish',{card_kind:'story',room:'',preset:phrase,card_theme:theme,card_sticker:sticker},()=>{setCompose(false);notify('Story publicado!')})
  const dismiss=card=>confirm(card.mine?'Excluir story?':'Ocultar story?',card.mine?'Ele deixará de aparecer para todos.':'Ele não aparecerá mais nos seus stories.',()=>api.write('card_dismiss',{card_id:card.id},()=>setView(null)),card.mine?'Excluir':'Ocultar')
- return <div className="stack communityStories">
-  <div className="row spread"><div><h2>Stories</h2><small>Conquistas visíveis por 24 horas</small></div><Icon icon={RefreshCw} label="Atualizar stories" onClick={()=>api.load()} disabled={api.loading||api.busy}/></div>
-  <button className="primary" disabled={demo||!api.data||api.data.published||api.busy||api.loading} onClick={()=>setCompose(true)}>{api.data?.published?<Check/>:<Plus/>}{api.data?.published?'Story publicado hoje':'Criar story'}</button>
-  {api.error&&<div role="alert" className="card stack">{api.error}<button className="secondary" onClick={()=>api.load()}>Tentar novamente</button></div>}
-  {api.loading&&!api.data?<div className="card">Carregando stories…</div>:!cards.length?<div className="communityEmpty card"><Sparkles/><h3>Nenhum story publicado</h3><p>Crie um cartão de conquista e compartilhe na comunidade.</p></div>:
-    <div className="storyTiles">{cards.map(card=><button key={card.id} className="storyTile" onClick={()=>setView(card)} aria-label={'Abrir story: '+milestones[card.phrase]}><StoryCard card={card}/></button>)}</div>}
+ const own=cards.find(c=>c.mine)
+ const launch=()=>own?setView(own):setCompose(true)
+ return <div className={'stack communityStories '+(variant==='reels'?'primeReels':'primeStoryRail')}>
+  {variant==='reels'?<>
+    <div className="row spread"><h2>Curtos</h2><button className="soft" disabled={demo||!api.data||api.data.published||api.busy} onClick={()=>setCompose(true)}><Plus/> Criar</button></div>
+    <small>Cartões de conquistas animados da comunidade. Deslize para ver mais.</small>
+    {api.error?<div className="card" role="alert">{api.error}<button className="link" onClick={()=>api.load()}>Tentar novamente</button></div>:api.loading&&!api.data?<div className="card">Carregando…</div>:!cards.length?<div className="communityEmpty card"><Sparkles/><h3>Ainda não há curtos</h3><p>Crie um story para aparecer aqui.</p></div>:<div className="reelViewport" aria-label="Curtos da comunidade">{cards.map(card=><article key={card.id} className="primeReel"><StoryCard card={card}/><div className="reelOverlay"><button className="soft" onClick={()=>setView(card)}>Ver story</button></div></article>)}</div>}
+  </>:<>
+    <div className="row spread storyRailHead"><h2>Stories</h2><button className="link" onClick={()=>api.load()} disabled={api.loading||api.busy}><RefreshCw size={15}/></button></div>
+    <div className="primeStoryScroll" aria-label="Stories da comunidade">
+      <button className="primeStoryThumb ownStory" aria-label={own?'Ver seu story':'Criar story'} disabled={demo||!api.data||api.busy||(!own&&api.data.published)} onClick={launch}>
+        <span className={own?'storyMini storyTheme-'+own.theme:'createStoryMini'}>{own?<Check/>:<Plus/>}</span><small>Seu story</small>
+      </button>
+      {cards.filter(card=>!card.mine).map(card=>{const selected=stickers.find(s=>s[0]===card.sticker)||stickers[0],Glyph=selected[2];return <button key={card.id} className="primeStoryThumb" onClick={()=>setView(card)} aria-label={'Abrir story: '+milestones[card.phrase]}><span className={'storyMini storyTheme-'+card.theme}><Glyph/></span><small>{milestones[card.phrase]}</small></button>})}
+      {!cards.length&&!api.loading&&!api.error&&<div className="storyRailEmpty">Seja o primeiro a publicar.</div>}
+    </div>
+    {api.error&&<button className="link" role="alert" onClick={()=>api.load()}>Não foi possível carregar stories. Tentar de novo.</button>}
+  </>}
   {compose&&<Modal title="Criar story" lock={api.busy} onClose={()=>setCompose(false)}>
     <StoryCard card={{phrase,theme,sticker,mine:true}}/>
-    <label>Conquista<Choice value={phrase} onChange={e=>setPhrase(e.target.value)}>{Object.entries(milestones).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Choice></label>
-    <div><b>Tema</b><div className="storyThemes">{themes.map(([id,label])=><button key={id} aria-label={label} aria-pressed={theme===id} className={'storyTheme-'+id} onClick={()=>setTheme(id)}>{theme===id&&<Check/>}</button>)}</div></div>
+    <div className="storyPresetRail" aria-label="Conquista">{Object.entries(milestones).map(([k,v])=><button type="button" key={k} aria-pressed={phrase===k} onClick={()=>setPhrase(k)}>{v}</button>)}</div>
+    <details className="storyCustomize"><summary>Personalizar tema e figurinha</summary><div><b>Tema</b><div className="storyThemes">{themes.map(([id,label])=><button key={id} aria-label={label} aria-pressed={theme===id} className={'storyTheme-'+id} onClick={()=>setTheme(id)}>{theme===id&&<Check/>}</button>)}</div></div>
     <div><b>Figurinha</b><div className="storyStickers">{stickers.map(([id,label,Glyph])=><button key={id} className={sticker===id?'chosen':''} aria-label={label} aria-pressed={sticker===id} onClick={()=>setSticker(id)}><Glyph/></button>)}</div></div>
-    <small>O story não mostra seu perfil, foto ou localização.</small>
+    </details><small>Seu story fica visível por 24 horas, sem dados do perfil.</small>
     {api.error&&<p role="alert">{api.error}</p>}
     <button className="primary" disabled={api.busy} onClick={publish}>{api.busy?'Publicando…':'Publicar story'}</button>
   </Modal>}

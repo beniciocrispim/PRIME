@@ -53,7 +53,7 @@ import {
 } from './core.js'
 export function Plans({ tab: initial }) {
   const { data, go, plans } = useApp()
-  const [tab, set] = useState(initial || (reviewed ? 'presets' : 'mine')),
+  const [tab, set] = useState(reviewed&&initial==='presets'?'presets':'mine'),
     [q, filter] = useState(''),
     [tag, category] = useState('')
   const list = (
@@ -66,11 +66,10 @@ export function Plans({ tab: initial }) {
     ),
   )
   return (
-    <div className="stack">
+    <div className="stack workoutList">
       <Head
         title="Treinos"
-        kicker="Minhas fichas"
-        action={
+                action={
           <button className="primary" onClick={() => go('editor')}>
             <Plus />
             Criar treino
@@ -78,14 +77,7 @@ export function Plans({ tab: initial }) {
         }
       />
       <div className="wrap controls">
-        <Segments
-          options={[
-            ['presets', reviewed ? 'Prontos' : 'Prontos em revisão'],
-            ['mine', 'Meus treinos'],
-          ]}
-          value={tab}
-          onChange={set}
-        />
+        {reviewed&&<Segments options={[['mine','Meus treinos'],['presets','Prontos']]} value={tab} onChange={set}/>}
         <Import />
         <button className="secondary" onClick={() => go('library')}>
           <BookOpen />
@@ -320,19 +312,20 @@ function NewExercise({ onSave, back }) {
     [gear, setGear] = useState(''),
     [u, setUnit] = useState('rep'),
     [error, err] = useState('')
+  const existing=[...data.custom,...catalog].find(x=>norm(x.name.trim())===norm(name.trim()))
   return (
     <form
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
         if (!name.trim()) return err('Dê um nome ao exercício.')
-        if ([...data.custom, ...catalog].some((x) => norm(x.name) === norm(name)))
-          return err('Esse nome já existe na biblioteca.')
+        if(existing){return onSave(existing)}
         const x = { name: name.trim(), group, gear: gear.trim() || 'Livre', unit: u }
         patch({ custom: [x, ...data.custom] })
         onSave(x)
       }}
     >
+      <small>Exercícios novos ficam na sua biblioteca pessoal.</small>
       <label>
         Nome do exercício
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
@@ -362,10 +355,11 @@ function NewExercise({ onSave, back }) {
           <option value="min">Minutos</option>
         </Choice>
       </label>
+      {existing&&<p className="attention">Esse exercício já existe na biblioteca. Use o que está cadastrado para evitar duplicatas.</p>}
       {error && <p className="danger">{error}</p>}
       <button className="primary">
         <Save />
-        Salvar exercício
+        {existing?'Usar exercício existente':'Salvar exercício'}
       </button>
       <button type="button" className="secondary" onClick={back}>
         Cancelar
@@ -406,6 +400,7 @@ export function Library({ onPick, initialGroup = '' }) {
             groupBy('')
             gearBy('')
             fav(false)
+            setGoal('')
             pick(x)
           }}
         />

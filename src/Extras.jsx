@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react'
+import { PromptBuilder } from './PromptBuilder.jsx'
+import { Plus, ClipboardList } from 'lucide-react'
 import {
   useApp,
   Head,
@@ -121,7 +123,8 @@ export function Import() {
   const { data, go, patch, notify, confirm } = useApp(),
     [open, set] = useState(false),
     [text, write] = useState(''),
-    [partial, setPartial] = useState(false)
+    [partial, setPartial] = useState(false),
+    [mode,setMode]=useState('choose')
   const { items, errors, plans, rows } = parseWorkout(text, data.custom)
   const recognized = plans.filter(p=>p.items.length)
   const ready=items.length>0 && (!errors.length||partial)
@@ -148,9 +151,14 @@ export function Import() {
     })
   }
   return <>
-      <button className="secondary" onClick={() => set(true)}>Importar texto</button>
+      <button className="secondary" onClick={() => {setMode(text.trim()?'paste':'choose');set(true)}}><ClipboardList/> Importar texto</button>
       {open && <Modal big title="Importar treino" onClose={() => set(false)}>
-          <p>Cole uma ficha ou vários dias, inclusive tabelas do ChatGPT. Confira os exercícios, as metas e os intervalos antes de salvar.</p>
+          {mode==='choose'?<div className="stack importChoices">
+            <button className="importOption" onClick={()=>setMode('prompt')}><Plus/><span><b>Criar treino com o ChatGPT</b><small>Informe seu objetivo e sua rotina. Copie um prompt compatível com o PRIME.</small></span></button>
+            <button className="importOption" onClick={()=>setMode('paste')}><ClipboardList/><span><b>Já tenho um treino</b><small>Cole e revise a ficha antes de salvar.</small></span></button>
+          </div>:mode==='prompt'?<PromptBuilder onBack={()=>setMode('paste')}/>:<>
+          <div className="row spread"><b>Colar ficha</b><button className="link" onClick={()=>setMode('prompt')}>Criar prompt</button></div>
+          <p>Cole uma ficha ou vários dias. Confira os exercícios e as metas antes de salvar.</p>
           <label>Texto do treino<textarea maxLength={18000} rows={7}
             placeholder={'Segunda: Peito\n- Supino reto 3×12 (90 s)\nTerça: Pernas\n| Exercício | Séries | Reps | Descanso |\n| Leg press horizontal | 3 | 8–12 | 2 min |'}
             value={text} onChange={e=>{write(e.target.value);setPartial(false)}}/></label>
@@ -170,6 +178,7 @@ export function Import() {
           </>}
           {recognized.length===1?<button className="primary" disabled={!ready} onClick={()=>{set(false);go('editor',{plan:{name:recognized[0].name,items:recognized[0].items}})}}>Revisar ficha</button>
            : <button className="primary" disabled={!ready} onClick={saveAll}>Salvar {recognized.length||''} fichas</button>}
+          </>}
         </Modal>}
     </>
 }

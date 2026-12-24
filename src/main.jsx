@@ -62,7 +62,7 @@ const pages = {
 const tabs = [
   ['home', 'Início', House],
   ['plans', 'Treinos', Dumbbell],
-  ['social', 'Comunidade', UsersRound],
+  ['social', 'Feed', UsersRound],
   ['agenda', 'Agenda', CalendarDays],
   ['chat', 'Chat', MessagesSquare],
   ['stats', 'Evolução', ChartNoAxesCombined],

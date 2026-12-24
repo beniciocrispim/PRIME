@@ -55,6 +55,7 @@ import {
   identity,
   findLast,
   markSet,
+  seedSet,
   afterRest,
   nextOpen,
   variants,
@@ -188,6 +189,7 @@ export function Workout() {
     all = worksets(a),
     done = !nextOpen(a)
   const current = useRef(null)
+  useEffect(()=>{if(!a.rest){const z=seedSet(a);if(z!==a)patch({active:z})}},[a.id])
   useEffect(() => {
     const el = current.current
     if (el) {
@@ -204,7 +206,7 @@ export function Workout() {
   const log = (v) => edit({ sets: x.sets.map((y, k) => (j === k ? { ...s, ...v } : y)) })
   const go = (k, l) => {
     const idx = items[k].sets.findIndex((t) => !t.done)
-    change({ i: k, j: l ?? Math.max(0, idx) })
+    const position={i:k,j:l??Math.max(0,idx)};set(seedSet({...a,...position},position.i,position.j))
     open('')
     window.scrollTo(0, 0)
   }
@@ -381,7 +383,7 @@ export function Workout() {
               ].map(
                 ([v, l]) =>
                   v && (
-                    <button key={l} onClick={() => log({ weight: v.weight })} disabled={s.done}>
+                    <button key={l} onClick={() => log({ weight: v.weight, reps: v.reps })} disabled={s.done}>
                       <small>{l}</small>
                       <b>
                         {num(v.weight)} kg × {v.reps}

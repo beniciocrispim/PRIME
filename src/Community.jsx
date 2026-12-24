@@ -12,7 +12,7 @@ export function Terms({expanded=false} = {}) {
     <details className="card" open={expanded||undefined}>
       <summary>Termos, dados e privacidade</summary>
       <div className="stack">
-        <small>PRIME 2.1.3 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
+        <small>PRIME 2.1.4 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
         <b>Uso do PRIME</b>
         <p>
           Registre seus treinos e compartilhe só o que quiser. O app não substitui acompanhamento

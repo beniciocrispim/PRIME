@@ -1,3 +1,4 @@
+import { TimePicker } from './TimePicker.jsx'
 import { Choice } from './Choice.jsx'
 import { Consent } from './Community.jsx'
 import { demo } from './store.js'
@@ -36,6 +37,7 @@ import {
   endOf,
   collision,
   calendarFile,
+  googleCalendarUrl,
   packed,
   future,
   routine,
@@ -154,7 +156,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
           </label>
           <label>
             Horário
-            <input type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
+            <TimePicker value={time} onChange={setTime} />
           </label>
         </div>
         <label>
@@ -252,6 +254,8 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
           {guest ? <UserPlus /> : <CalendarCheck />}
           {guest ? 'Enviar convite' : 'Salvar horário'}
         </button>
+        {!guest && draft.starts_at && stamp>Date.now() && +minutes>=5 && +minutes<=360 && googleCalendarUrl(draft) && <a className="secondary googleCalendarButton" href={googleCalendarUrl(draft)} target="_blank" rel="noopener noreferrer"><CalendarDays/>Abrir no Google Agenda</a>}
+        {!guest&&<small>O Google Agenda abre preenchido em outra aba. Confirme o evento lá; mudanças no PRIME não são sincronizadas automaticamente.</small>}
       </form>
     </Modal>
   )
@@ -374,6 +378,7 @@ function Meeting({ e, edit, close }) {
               Iniciar treino
             </button>
           )}
+          <a className="secondary googleCalendarButton" href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer"><CalendarDays/>Adicionar ao Google Agenda</a>
           <button
             className="secondary"
             onClick={() =>

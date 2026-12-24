@@ -175,3 +175,49 @@ body .welcome.auth-shell .auth-intro h1 {font-size:clamp(42px,5vw,72px);line-hei
   .auth-shell .auth-cover-photo,body .welcome.auth-shell>section:after,body .welcome.auth-shell .auth-intro {display:none;}
   body .welcome.auth-shell .brand {font-size:30px;}
 }
+
+/* A single border on search fields; focus belongs to the whole control. */
+body .finder,body .choice-search {padding:0 12px;gap:10px;min-height:46px;background:var(--field);border:1px solid var(--edge);border-radius:10px;align-items:center}
+body .finder svg,body .choice-search svg{flex-shrink:0;width:19px;height:19px;color:var(--muted)}
+body .finder input:not([type=checkbox]),body .choice-search input:not([type=checkbox]) {flex:1;width:100%;min-width:0;padding:12px 0;background:transparent;outline:0;border:0;box-shadow:none;border-radius:0;min-height:44px}
+body .finder:focus-within,body .choice-search:focus-within {outline:2px solid var(--lime);outline-offset:1px;border-color:transparent}
+body .finder input:focus,body .choice-search input:focus{outline:none;box-shadow:none}
+body .workoutList .controls{justify-content:flex-start;gap:8px}
+body .workoutList .controls .secondary{min-height:44px}
+body .workoutList>.head{margin-bottom:0}
+body .workoutList .empty{border-style:solid;padding:28px 16px}
+body .head h1{letter-spacing:-1px}
+body .card{border-radius:12px}
+body .panel{border-radius:16px;gap:14px;background:var(--card);scrollbar-width:thin;scrollbar-color:#444c47 transparent}
+body .panel>div:first-child.row{position:sticky;top:-22px;padding:10px 0;background:var(--card);z-index:3}
+body .timeTrigger{width:100%;min-width:0;min-height:48px;padding:10px 12px;background:var(--field);border:1px solid #343b3d;color:white;display:flex;gap:6px;align-items:center;justify-content:space-between;border-radius:10px;font-variant-numeric:tabular-nums}
+body .timeTrigger svg{color:var(--muted);flex:none}
+body .timeTrigger:focus-visible{outline:2px solid var(--lime)}
+body .weekSetting .timeTrigger{padding:8px;min-height:44px;font-size:14px}
+body .timeSheet{width:min(420px,calc(100% - 24px));margin:auto;background:var(--card);border:1px solid var(--edge);border-radius:17px;overflow:auto;max-height:92dvh;box-shadow:0 12px 50px #0009}
+.timeSheetBody{display:grid;gap:15px;padding:18px}
+.timeSheetBody h2{margin:0;font-size:20px}
+.timeDigits{display:flex;align-items:center;justify-content:center;gap:12px}
+.timeDigits label{width:100px;text-align:center;color:var(--muted);font-size:12px;gap:5px}
+body .timeDigits input{text-align:center;font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;min-height:60px;padding:4px 8px}
+.timeDigits>b{font-size:26px;margin-top:18px}
+.timeCaption{display:block;margin-bottom:7px;color:var(--muted);font-size:13px;font-weight:600}
+.timeGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+.timeGrid button{min-height:43px;border-radius:8px;background:#23282a;border:1px solid transparent;font-variant-numeric:tabular-nums}
+.timeGrid button.chosen{color:#10160a;background:var(--lime);font-weight:700}
+.timeSheetBody>small{font-size:12px}
+.googleCalendarButton{display:flex;justify-content:center;align-items:center;gap:8px;min-height:46px;text-decoration:none;color:inherit}
+.googleCalendarButton svg{width:20px;height:20px;color:var(--lime)}
+@media(max-width:640px){body .timeSheet{margin:auto auto 0;width:100%;border-radius:18px 18px 0 0;border-bottom:0;max-height:92dvh}.timeSheetBody{padding-bottom:calc(18px + env(safe-area-inset-bottom))}.timeGrid button{min-height:44px}body .panel>div:first-child.row{top:-16px}}
+.importChoices .importOption{display:flex;align-items:center;gap:13px;padding:16px;text-align:left;border:1px solid var(--edge);background:#202426;border-radius:10px;min-height:84px}
+.importOption>svg{flex:none;width:23px;height:23px;color:var(--lime)}
+.importOption b{display:block;font-size:16px}
+.importOption small{display:block;color:var(--muted);font-size:13px;line-height:1.4;margin-top:4px}
+.promptBuilder>p,.promptResult p{color:var(--muted);font-size:14px}
+.promptBuilder h3{margin:0;font-size:20px}
+.promptDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.promptDays button{min-height:44px;font-size:12px;background:#24292b;border-radius:8px}
+.promptDays button[aria-pressed=true]{color:#10160a;background:var(--lime);font-weight:bold}
+.promptResult{border-top:1px solid var(--edge);padding-top:15px}
+.promptResult textarea{font-size:13px}
+@media(max-width:400px){.promptGrid{grid-template-columns:1fr}}

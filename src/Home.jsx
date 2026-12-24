@@ -1,7 +1,9 @@
+import { TimePicker } from './TimePicker.jsx'
 import { Choice } from './Choice.jsx'
 import { demo } from './store.js'
 import { elapsed } from './core.js'
 import { StoryRail } from './Stories.jsx'
+import { CommunityStories } from './CommunityChannels.jsx'
 import { NextMeeting } from './Agenda.jsx'
 import { HealthLine } from './Health.jsx'
 import React, { useState } from 'react'
@@ -80,13 +82,8 @@ export function Schedule({ day, onClose, initial }) {
               </option>
             ))}
           </Choice>
-          <input
-            aria-label={'Horário de ' + d}
-            type="time"
-            disabled={!week[i]}
-            value={week[i] ? times[i] : ''}
-            onChange={(e) => slots(times.map((v, k) => (k === i ? e.target.value : v)))}
-          />
+          <TimePicker label={'Horário de '+d} disabled={!week[i]} allowClear value={week[i]?times[i]:''}
+            onChange={value=>slots(times.map((v,k)=>k===i?value:v))}/>
         </div>
       ))}
       <button
@@ -145,7 +142,7 @@ export function Home() {
       />
       <div className="homeGrid">
         <main className="stack homeMain">
-          <StoryRail />
+          {demo || hub.permissions?.social_ok ? <StoryRail /> : <CommunityStories/>}
           <div className="week">
             {week.map((d, i) => (
               <button

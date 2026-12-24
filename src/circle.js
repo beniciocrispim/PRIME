@@ -62,6 +62,13 @@ function fold(line) {
   }
   return out
 }
+export function googleCalendarUrl(e,timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  const start=startOf(e),end=endOf(e)
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return ''
+  const params=new URLSearchParams({action:'TEMPLATE',text:'PRIME | '+String(e.title||'Treino'),dates:icsTime(start)+'/'+icsTime(end),details:'Treino planejado no PRIME.',location:String(e.place||'')})
+  if(timeZone){params.set('stz',timeZone);params.set('etz',timeZone)}
+  return 'https://calendar.google.com/calendar/r/eventedit?'+params.toString()
+}
 export function calendarFile(e) {
   const lines = [
     'BEGIN:VCALENDAR',

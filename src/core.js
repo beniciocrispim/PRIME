@@ -273,6 +273,16 @@ export function nextOpen(a, i = a.i, j = a.j) {
   const r = [...all.slice(k + 1), ...all.slice(0, k + 1)].find((t) => !t.s.done && !t.skip)
   return r ? { i: r.i, j: r.j } : null
 }
+export function seedSet(a, i=a.i, j=a.j) {
+  const x=a.items[i],s=x?.sets[j]
+  if(!s||s.done||x.skipped)return a
+  const previous=x.sets.slice(0,j).filter(t=>t.done).at(-1)
+  if(!previous)return a
+  const weight=s.weight===''||s.weight==null?previous.weight:s.weight
+  const reps=s.reps===''||s.reps==null?previous.reps:s.reps
+  if(weight===s.weight&&reps===s.reps)return a
+  return {...a,items:a.items.map((t,idx)=>idx===i?{...t,sets:t.sets.map((v,k)=>k===j?{...v,weight,reps}:v)}:t)}
+}
 export function markSet(a, weight, reps, now = Date.now()) {
   const x = a.items[a.i],
     s = x.sets[a.j]
@@ -280,17 +290,20 @@ export function markSet(a, weight, reps, now = Date.now()) {
     throw Error('Informe a carga em kg. Use 0 para o peso do corpo.')
   if (!/^\d{1,4}$/.test(String(reps)) || +reps < 1)
     throw Error('Informe um valor inteiro de 1 a 9999.')
-  const z = structuredClone(a)
+  let z = structuredClone(a)
   Object.assign(z.items[a.i].sets[a.j], { weight: kg(weight), reps: +reps, done: true })
   z.items[a.i].skipped = false
   const seconds = s.restOverride ?? x.rest
+  const next = !s.done && nextOpen(z)
+  // Only the current exercise can inherit a prior set; no completed values or manual edits are changed.
+  if(next && next.i===a.i && next.j>a.j) z=seedSet(z,next.i,next.j)
   if (!s.done && seconds > 0) z.rest = { end: now + seconds * 1000, total: seconds }
-  else if (!s.done) Object.assign(z, nextOpen(z))
+  else if (!s.done && next) Object.assign(z,next)
   return z
 }
 export function afterRest(a) {
   if (!a.rest) return a
-  return { ...a, rest: null, ...nextOpen(a) }
+  const next=nextOpen(a);const z={...a,rest:null,...next};return next&&next.i===a.i?seedSet(z,next.i,next.j):z
 }
 export const textOk = (t, m) => typeof t === 'string' && t.trim() && t.length <= m
 export const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max

@@ -1,5 +1,5 @@
 {
-  "version": "2.1.3",
+  "version": "2.1.4",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,12 +14,12 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Treino privado, feed de conquistas, stories visuais, salas temáticas e avisos de apoios sem aprovação manual. Rede identificável e mensagens livres continuam com autorização separada.",
-    "database": "Migração 012 incremental: cartões e salas privados, notificação de apoios. RLS e direitos anteriores preservados.",
+    "scope": "Melhorias de treino, agenda, importação e navegação social; feed direto, stories no início e curtos animados.",
+    "database": "Sem migração. Mantidas as 12 migrações existentes e dados dos usuários.",
     "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
     "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
-    "social": "Feed, stories e salas com opções predefinidas sem identificação. Sem mensagens privadas ou fotos pessoais para contas não verificadas.",
-    "local": "Testes adicionais do importador e build de produção; evidências completas continuam pendentes.",
+    "social": "Feed e stories diretamente acessíveis; curtos verticais são cartões animados, não vídeos pessoais. Rede identificável e mensagens livres continuam com autorização separada.",
+    "local": "Testes de carga, importador, Google Agenda e interface.",
     "pending": "Rede identificável, envio livre e moderação continuam sujeitos à proteção e verificação."
   },
   "historicalObservations": {

@@ -1,4 +1,4 @@
--- PRIME 2.1.3 | Somente para projeto novo.
+-- PRIME 2.1.4 | Somente para projeto novo.
 begin;
 -- PRIME 1.0 | Instalação única via SQL Editor em projeto Supabase dedicado.
 -- Transação atômica. Não apaga objetos se já houver uma instalação.

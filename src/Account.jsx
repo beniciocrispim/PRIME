@@ -449,7 +449,7 @@ export function Profile() {
         <button className="secondary" onClick={() => go('support')}>
           {hub.permissions?.moderator ? 'Moderação e indicadores' : 'Suporte e privacidade'}
         </button>
-        <small>PRIME 2.1.3 · Treino essencial gratuito</small>
+        <small>PRIME 2.1.4 · Treino essencial gratuito</small>
         <div className="profileNav">
           {[
             ['alerts', 'Notificações'],
