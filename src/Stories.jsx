@@ -328,7 +328,7 @@ function StoryArt({ story, compact = false }) {
   )
 }
 export function StoryEditor({ plan, text = '', close }) {
-  const { id, p, notify, plans, hub } = useApp()
+  const { id, p, notify, plans, hub, go } = useApp()
   const [viewer, audience] = useState('')
   const [theme, color] = useState(0),
     [body, write] = useState(text.slice(0, 320)),
@@ -358,6 +358,7 @@ export function StoryEditor({ plan, text = '', close }) {
       wait(false)
     }
   }
+  if(!demo&&!hub.permissions?.social_ok)return <Modal title="Criar story" onClose={close}><p>O compartilhamento da rede exige acesso verificado. Você pode criar sua foto ou vídeo e salvar privadamente.</p><button className="primary" onClick={()=>{close();go('gallery',{create:true,kind:'story'})}}>Criar story privado</button></Modal>
   return (
     <Modal title="Criar story" onClose={close}>
       <StoryArt story={story} compact />
@@ -471,7 +472,7 @@ export function StoryRail({ hideCreate = false } = {}) {
 export function Viewer({ author, first, close }) {
   const { hub, p, id, patch, data, go, notify } = useApp(),
     u = hub.person(author)
-  const [items] = useState(() => hub.stories.filter((s) => s.author === author).reverse())
+  const [items] = useState(() => {const list=[...new Set(hub.stories.map(s=>s.author))];const at=list.indexOf(author);const order=at>=0?[...list.slice(at),...list.slice(0,at)]:list;return order.flatMap(u=>hub.stories.filter(s=>s.author===u).reverse())})
   const [i, set] = useState(
       Math.max(
         0,
@@ -485,6 +486,8 @@ export function Viewer({ author, first, close }) {
     [text, write] = useState(''),
     [busy, wait] = useState(false)
   const item = items[i],
+    currentAuthor=item?.author||author,
+    currentUser=hub.person(currentAuthor)||u,
     touch = useRef(0),
     plan = cleanPlan(row?.shared)
   function nav(d) {
@@ -550,13 +553,13 @@ export function Viewer({ author, first, close }) {
         notify('Story excluído')
       } else if (mode === 'report') {
         await mutate(id, 'reports', 'add', {
-          target: author,
+          target: currentAuthor,
           reason: 'Story ' + row.id + ' · ' + text.trim(),
         })
         notify('Denúncia registrada')
       } else {
         await mutate(id, 'messages', 'add', {
-          recipient: author,
+          recipient: currentAuthor,
           body: 'Sobre seu story · ' + text.trim(),
         })
         notify('Resposta enviada no chat')
@@ -569,9 +572,9 @@ export function Viewer({ author, first, close }) {
     }
   }
   return (
-    <Modal title={u?.name || 'Story'} onClose={close}>
+    <Modal title={currentUser?.name || 'Story'} onClose={close}>
       {row ? (
-        <>
+        <div className="story-view-live">
           <div className="storyBars">
             {items.map((x, k) => (
               <span key={x.id}>
@@ -581,6 +584,12 @@ export function Viewer({ author, first, close }) {
           </div>
           <div
             className="storyDisplay"
+            tabIndex={0}
+            aria-label="Visualização do story"
+            onKeyDown={e=>{if(e.key==='ArrowLeft'){e.preventDefault();nav(-1)}else if(e.key==='ArrowRight'){e.preventDefault();nav(1)}else if(e.key===' '){e.preventDefault();stop(v=>!v)}}}
+            onPointerDown={e=>{if(!e.target.closest('button'))stop(true)}}
+            onPointerUp={e=>{if(!e.target.closest('button'))stop(false)}}
+            onPointerCancel={()=>stop(false)}
             onTouchStart={(e) => (touch.current = e.touches[0].clientX)}
             onTouchEnd={(e) => {
               const d = e.changedTouches[0].clientX - touch.current
@@ -589,9 +598,7 @@ export function Viewer({ author, first, close }) {
           >
             <StoryArt story={row} />
             <div className="storyOverlay row spread">
-              <b>
-                {dateLabel(row.created_at)} · {localTime(row.created_at)}
-              </b>
+              <button className="story-view-author" onClick={()=>{close();go(currentAuthor===id?'profile':'socialprofile',{profileID:currentAuthor})}}><Avatar p={currentUser} size={30}/><span><b>{currentUser?.name||'Story'}</b><small>{dateLabel(row.created_at)} · {localTime(row.created_at)}</small></span></button>
               <Icon
                 icon={pause ? Play : Pause}
                 label={pause ? 'Continuar story' : 'Pausar story'}
@@ -646,7 +653,7 @@ export function Viewer({ author, first, close }) {
           ) : (
             <>
               <div className="row">
-                {author === id ? (
+                {currentAuthor === id ? (
                   <button className="secondary grow" onClick={() => panel('delete')}>
                     <Trash2 />
                     Excluir story
@@ -660,7 +667,7 @@ export function Viewer({ author, first, close }) {
                     <Icon
                       icon={CalendarPlus}
                       label="Convidar para treinar"
-                      onClick={() => go('agenda', { partner: author, create: true })}
+                      onClick={() => go('agenda', { partner: currentAuthor, create: true })}
                     />
                     <Icon icon={Flag} label="Denunciar story" onClick={() => panel('report')} />
                   </>
@@ -674,7 +681,7 @@ export function Viewer({ author, first, close }) {
               )}
             </>
           )}
-        </>
+        </div>
       ) : (
         <small>Carregando story…</small>
       )}

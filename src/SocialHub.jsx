@@ -60,12 +60,16 @@ function Requests({rows,onChange}){
  </RowPerson>)}</section>
 }
 function ConnectionsPage(){
- const {hub,id,go}=useApp()
+ const {hub,id,go,notify,confirm,data}=useApp()
  const auth=eligible(hub)
  const {rows,error,change}=useFollows(auth)
- const [q,setQ]=useState(''),[list,setList]=useState([]),[offset,off]=useState(0),[loading,wait]=useState(false),[failure,fail]=useState(''),[more,setMore]=useState(false)
+ const [blocked,setBlocked]=useState([]),[q,setQ]=useState(''),[list,setList]=useState([]),[offset,off]=useState(0),[loading,wait]=useState(false),[failure,fail]=useState(''),[more,setMore]=useState(false)
  const seq=useRef(0)
  const term=q.trim()
+ const [oldRequests,setOld]=useState([])
+ const pendingLinks=hub.links?.filter(x=>x.recipient===id&&!x.accepted)||[]
+ useEffect(()=>{let live=true;if(auth){visibleProfiles(pendingLinks.map(x=>x.sender)).then(r=>live&&setOld(r)).catch(()=>{});if(!demo)ask(table('blocks').select('target')).then(v=>live&&setBlocked(v)).catch(()=>{})}return()=>{live=false}},[auth,id,pendingLinks.map(x=>x.id).join(',')])
+ async function changeLink(user,accept){const row=pendingLinks.find(x=>x.sender===user);if(!row)return;try{await mutate(id,'links',accept?'update':'del',accept?{accepted:true}:null,{id:row.id});hub.refresh()}catch(e){notify(reason(e))}}
  const find=async(start=0)=>{
   if(!auth||term.length<2)return
   const n=++seq.current;wait(true);fail('')
@@ -77,6 +81,8 @@ function ConnectionsPage(){
  <Finder value={q} onChange={setQ} placeholder="Pesquisar nome ou @usuário"/>
  {!auth?<Access/>:<>
  <Requests rows={rows} onChange={change}/>
+ {!!oldRequests.length&&<div className="net-list"><h2>Solicitações para conversar</h2>{oldRequests.map(u=><RowPerson key={u.id} user={u} onClick={()=>go('socialprofile',{profileID:u.id})}><button className="net-follow" onClick={()=>changeLink(u.id,true)}>Aceitar</button><button className="soft" onClick={()=>changeLink(u.id,false)}>Recusar</button></RowPerson>)}</div>}
+ {!!blocked.length&&<details className="net-list"><summary>Perfis bloqueados</summary>{blocked.map((b,i)=><div className="row spread" key={b.target}><small>{data.blockedNames?.[b.target]||'Perfil bloqueado '+(i+1)}</small><button className="secondary" onClick={()=>confirm('Desbloquear perfil?','O vínculo antigo não será restaurado automaticamente.',async()=>{try{await mutate(id,'blocks','del',null,{target:b.target});setBlocked(v=>v.filter(x=>x.target!==b.target));hub.refresh()}catch(e){notify(reason(e))}})}>Desbloquear</button></div>)}</details>}
  {error&&<p role="alert" className="danger">{error}</p>}
  {failure&&<p role="alert">{failure}<button className="link" onClick={()=>find(offset)}> Tentar novamente</button></p>}
  {loading&&!list.length&&<small role="status">Pesquisando…</small>}
@@ -337,6 +343,6 @@ export function Social(props){
  return <main className="net-shell">
  <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label="Pesquisar pessoas" onClick={()=>go('people')}/><Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/><Icon icon={Plus} label="Nova publicação" onClick={()=>auth?go('social',{create:true}):go('gallery',{create:true,kind:'post'})}/></div>}/>
  {!props.postID&&<><SocialStoryRail/><div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button><button onClick={()=>go('protected')}>Conquistas e salas</button><button onClick={()=>go('clubs')}>Grupos</button></div></>}
- {!auth?<><Access/><button className="primary" onClick={()=>go('gallery',{create:true,kind:'post'})}><Plus/> Criar com minhas fotos e vídeos</button><button className="secondary" onClick={()=>go('gallery')}>Minha mídia privada</button>{props.postID&&<Empty>Publicação indisponível para esta conta.</Empty>}</>:<Feed {...props}/>}
+ {!auth?<><Access/><button className="primary" onClick={()=>go('gallery',{create:true,kind:'post'})}><Plus/> Criar com minhas fotos e vídeos</button><button className="secondary" onClick={()=>go('gallery')}>Minha mídia privada</button>{props.postID?<Empty>Publicação indisponível para esta conta.</Empty>:<section className="net-profile-content"><h2>Minhas publicações privadas</h2><PrivateMediaGrid kind="post"/></section>}</>:<Feed {...props}/>}
  </main>
 }

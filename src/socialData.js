@@ -98,7 +98,8 @@ export async function sendMessageOnce(id,{recipient,body,shared,reply_to,client_
  const fields={recipient,body,shared,reply_to:reply_to||null,client_request_id}
  if(demo){const previous=sample().messages.find(m=>m.sender===id&&m.client_request_id===client_request_id);if(previous){if(previous.recipient!==recipient||previous.body!==body)throw Error('message_request_collision');return};await mutate(id,'messages','add',fields,null);return}
  const existing=()=>ask(table('messages').select('id,recipient,body,reply_to,shared').eq('sender',id).eq('client_request_id',client_request_id).maybeSingle())
- function matching(row){return row&&row.recipient===recipient&&row.body===body&&row.reply_to===(reply_to||null)&&JSON.stringify(row.shared||null)===JSON.stringify(shared||null)}
+ const canonical=v=>v&&typeof v==='object'?(Array.isArray(v)?v.map(canonical):Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])]))):v
+ function matching(row){return row&&row.recipient===recipient&&row.body===body&&row.reply_to===(reply_to||null)&&JSON.stringify(canonical(row.shared||null))===JSON.stringify(canonical(shared||null))}
  const old=await existing()
  if(old){if(!matching(old))throw Error('message_request_collision');return}
  try{await ask(table('messages').insert(fields).select('id').single())}
