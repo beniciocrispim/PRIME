@@ -12,3 +12,7 @@
 .community-media-feed .row>button{min-width:0}
 .community-media-derivative:has(>button){min-height:44px}
 .community-media-panel img,.community-media-panel video{max-width:100%}
+.community-media-autoreview{display:grid;gap:7px;border:1px solid var(--edge);border-radius:10px;padding:10px;background:var(--card)}
+.community-media-autoreview a{color:var(--lime);text-decoration:underline}
+.community-access-status{display:flex;align-items:center;gap:7px;color:var(--lime)}
+.community-access-status svg{flex:none}

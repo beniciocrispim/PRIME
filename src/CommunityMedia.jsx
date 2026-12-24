@@ -6,38 +6,44 @@ import {loadMedia,saveMedia} from './MediaStore.js'
 import {inspectMedia,mediaError} from './MediaFile.js'
 import {saveDraft,removeDraft} from './MediaCache.js'
 import {PrivateMediaCarousel} from './MediaPlayback.jsx'
-import {safeCommunityStatus,validCommunityAsset,reviewCommunityAccess,communityDecisionAllowed} from './communityMedia.js'
+import {safeCommunityStatus,validCommunityAsset,reviewCommunityAccess,communityDecisionAllowed,canRequestAutomaticReview} from './communityMedia.js'
 import './community-media.css'
 const cols='id,owner,asset_id,item_id,media_kind,status,created_at,decided_at,decision_reason'
-function useData(fetcher,dependencies,enabled=true){
+function useData(fetcher,dependencies,enabled=true,keepPrevious=false){
  const [result,set]=useState({data:null,loading:enabled,error:''}),[rev,bump]=useState(0)
- useEffect(()=>{let live=true;set({data:null,loading:enabled,error:''});if(enabled)fetcher().then(data=>live&&set({data,loading:false,error:''})).catch(e=>live&&set({data:null,loading:false,error:reason(e)}));return()=>{live=false}},[...dependencies,enabled,rev])
+ useEffect(()=>{let live=true;set(old=>({data:keepPrevious?old.data:null,loading:enabled,error:''}));if(enabled)fetcher().then(data=>live&&set({data,loading:false,error:''})).catch(e=>live&&set({data:null,loading:false,error:reason(e)}));return()=>{live=false}},[...dependencies,enabled,rev])
  return {...result,reload:()=>bump(x=>x+1)}
 }
 const active=row=>['preparing','pending','approved'].includes(row?.status)
-function Status({row}){
+function Status({row,eligible=false}){
  const [label,desc]=safeCommunityStatus(row?.status)
- return <div className="community-media-state"><b>{label}</b><small>{desc}</small>{row?.decision_reason&&<small>{row.decision_reason}</small>}</div>
+ return <div className="community-media-state"><b>{label}</b><small>{desc}</small>{row?.decision_reason&&<small>{row.decision_reason}</small>}{row?.status==='pending'&&eligible&&<small>Você pode solicitar análise automática desta foto. Se a análise não estiver disponível ou não for conclusiva, ela continuará em revisão.</small>}</div>
 }
 async function prepare(submission_id){const result=await ask(sb.functions.invoke('prime-community-media-prepare',{body:{submission_id}}));if(result?.prepared!==true)throw Error('community_media_preparation_incomplete');return result}
 function Consent({checked,onChange}){
  return <label className="row video-review-consent"><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>Autorizo o uso de uma cópia preparada para revisão. Não há rostos, pessoas identificáveis, voz, documentos, contatos, localização, nome de usuário, contatos de terceiros ou mensagens pessoais. O arquivo original e a legenda permanecem privados.</span></label>
 }
-function SubmissionAction({item,asset,row,reload,onDone}){
- const {id,confirm,notify}=useApp()
- const [consent,setConsent]=useState(false),[working,setWorking]=useState(false),[error,fail]=useState('')
+function AutomaticConsent({checked,onChange,disabled}){return <div className="community-media-autoreview"><label className="row video-review-consent"><input type="checkbox" checked={checked} disabled={disabled} onChange={e=>onChange(e.target.checked)}/><span>Autorizo a análise automatizada desta foto pelo provedor de moderação OpenAI, quando configurado. Somente a cópia preparada (sem legenda, perfil ou metadados originais) será encaminhada. Posso optar pela revisão humana sem marcar esta opção.</span></label><small>Essa análise não garante publicação. Consulte a <a href="https://openai.com/privacy/" target="_blank" rel="noopener noreferrer">política de privacidade do provedor</a>.</small></div>}
+function SubmissionAction({item,asset,row,reload,onDone,refreshing=false}){
+ const {id,confirm,notify,hub}=useApp()
+ const [consent,setConsent]=useState(false),[autoConsent,setAutoConsent]=useState(false),[working,setWorking]=useState(false),[error,fail]=useState(''),[feedback,setFeedback]=useState('')
+ const automatic=canRequestAutomaticReview(hub,asset)
  const lock=useRef(false)
  async function run(operation){
-  if(lock.current)return
-  lock.current=true;setWorking(true);fail('')
+  if(lock.current||refreshing)return
+  lock.current=true;setWorking(true);fail('');setFeedback('')
   try{await operation();reload?.()}catch(e){fail(reason(e));reload?.()}finally{lock.current=false;setWorking(false)}
+ }
+ async function runAutomatic(submission_id){
+  if(!automatic||!autoConsent)return
+  try{const response=await ask(sb.functions.invoke('prime-community-media-auto-review',{body:{submission_id,consent:true}}));setFeedback(response?.reviewed===true&&response?.safetyPassed===true?'A verificação geral de segurança foi concluída. A análise de privacidade ainda é necessária se não houver aprovação confirmada.':response?.reviewed===true?'A análise não foi conclusiva para publicar automaticamente. O conteúdo permanece em revisão até uma decisão confirmada.':'Ainda não foi possível confirmar a análise. Consulte o estado no servidor.')}catch{setFeedback('A análise automática não pôde ser confirmada. A foto continua fora da comunidade enquanto não houver aprovação.')}finally{setAutoConsent(false)}
  }
  async function submit(){
   if(!consent||!validCommunityAsset(item,asset)||item.owner!==id)return
   await run(async()=>{
     const submission_id=await ask(sb.rpc('prime_community_media_request',{asset_id:asset.id}))
     setConsent(false);notify('Solicitação registrada. A publicação ainda não foi aprovada.')
-    if(asset.mime==='image/jpeg')try{await prepare(submission_id)}catch{fail('Solicitação registrada, mas a preparação da foto não foi concluída. Tente novamente mais tarde.')}
+    if(asset.mime==='image/jpeg')try{await prepare(submission_id);if(automatic&&autoConsent)await runAutomatic(submission_id)}catch{fail('Solicitação registrada, mas a preparação da foto não foi concluída. Tente novamente mais tarde.')}
     onDone?.()
   })
  }
@@ -45,19 +51,21 @@ function SubmissionAction({item,asset,row,reload,onDone}){
   confirm('Retirar mídia da comunidade?','A publicação e sua revisão serão revogadas, sem excluir o arquivo original privado.',()=>run(async()=>{await ask(sb.rpc('prime_community_media_revoke',{submission_id:row.id}));notify('Retirada solicitada ao servidor.')}),'Retirar')
  }
  return <div className="stack">
-  <Status row={row}/>
-  {row?.status==='preparing'&&row?.media_kind!=='video'&&<button className="secondary" disabled={working} onClick={()=>run(()=>prepare(row.id))}>Tentar preparar foto novamente</button>}
+  {refreshing?<small role="status">Consultando estado atualizado…</small>:<Status row={row} eligible={automatic}/>}
+  {automatic&&<small className="community-access-status"><ShieldCheck size={15}/> Maioridade já verificada na conta. Não é necessário repetir a verificação.</small>}
+  {row?.status==='preparing'&&row?.media_kind!=='video'&&<button className="secondary" disabled={working||refreshing} onClick={()=>run(async()=>{await prepare(row.id);if(automatic&&autoConsent)await runAutomatic(row.id)})}>Tentar preparar foto novamente</button>}
+  {automatic&&['preparing','pending'].includes(row?.status)&&<><AutomaticConsent checked={autoConsent} onChange={setAutoConsent} disabled={working||refreshing}/>{row?.status==='pending'&&<button className="primary" disabled={!autoConsent||working||refreshing} onClick={()=>run(()=>runAutomatic(row.id))}>{working?'Consultando…':'Solicitar análise automática'}</button>}</>}
   {row?.status==='preparing'&&row?.media_kind==='video'&&<small>O preparo seguro de vídeo ainda não está disponível. Não há previsão de publicação; a solicitação pode ser retirada.</small>}
-  {active(row)?<button className="secondary" disabled={working} onClick={revoke}>Retirar da comunidade</button>:validCommunityAsset(item,asset)&&<><Consent checked={consent} onChange={setConsent}/>{asset.mime.startsWith('video/')&&<small>Vídeos serão mantidos aguardando preparação segura. Não serão publicados enquanto ela não existir.</small>}<button className="primary" disabled={!consent||working} onClick={submit}>{working?'Registrando…':'Enviar para preparação e revisão'}</button></>}
-  {error&&<p role="alert" className="danger">{error}</p>}
+  {active(row)?<button className="secondary" disabled={working||refreshing} onClick={revoke}>Retirar da comunidade</button>:validCommunityAsset(item,asset)&&<><Consent checked={consent} onChange={setConsent}/>{automatic&&<AutomaticConsent checked={autoConsent} onChange={setAutoConsent} disabled={working||refreshing}/>} {asset.mime.startsWith('video/')&&<small>Vídeos serão mantidos aguardando preparação segura. Não serão publicados enquanto ela não existir.</small>}<button className="primary" disabled={!consent||working||refreshing} onClick={submit}>{working?'Registrando…':automatic&&autoConsent?'Enviar para análise automática':'Enviar para preparação e revisão'}</button></>}
+  {feedback&&<p role="status">{feedback}</p>}{error&&<p role="alert" className="danger">{error}</p>}
  </div>
 }
 export function CommunityMediaStatus({item,asset=item?.assets?.[0]}){
  const {id}=useApp()
  const enabled=!demo&&!!sb&&item?.owner===id&&validCommunityAsset(item,asset)
- const state=useData(()=>ask(sb.from('prime_community_media_submissions').select(cols).eq('owner',id).eq('asset_id',asset.id).order('created_at',{ascending:false}).limit(1)),[id,asset?.id],enabled)
+ const state=useData(()=>ask(sb.from('prime_community_media_submissions').select(cols).eq('owner',id).eq('asset_id',asset.id).order('created_at',{ascending:false}).limit(1)),[id,asset?.id],enabled,true)
  if(!enabled)return null
- return <section className="community-media-panel"><h3>Publicar na comunidade</h3><p>Uma cópia preparada sem sua legenda, identidade ou contatos. Somente uma revisão aprovada permite exibição.</p>{state.loading?<small role="status">Consultando…</small>:state.error?<p role="alert">{state.error} <button className="link" onClick={state.reload}>Atualizar</button></p>:<SubmissionAction item={item} asset={asset} row={state.data?.[0]} reload={state.reload}/>}</section>
+ return <section className="community-media-panel"><h3>Publicar na comunidade</h3><p>Uma cópia preparada sem sua legenda, identidade ou contatos. Somente uma revisão aprovada permite exibição.</p>{state.loading&&!state.data?<small role="status">Consultando…</small>:state.error?<p role="alert">{state.error} <button className="link" onClick={state.reload}>Atualizar</button></p>:<SubmissionAction item={item} asset={asset} row={state.data?.[0]} reload={state.reload} refreshing={state.loading}/>}</section>
 }
 export function CommunityComposer({close,onDone,kind='post',inline=false}){
  const {id,go,notify}=useApp()

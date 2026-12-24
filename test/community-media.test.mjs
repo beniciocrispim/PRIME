@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {safeCommunityStatus,validCommunityAsset,reviewCommunityAccess,communityDecisionAllowed} from '../src/communityMedia.js'
+import {safeCommunityStatus,validCommunityAsset,reviewCommunityAccess,communityDecisionAllowed,canRequestAutomaticReview} from '../src/communityMedia.js'
 const photo={mime:'image/jpeg'},video={mime:'video/mp4'},base={status:'ready',kind:'post',assets:[photo]}
 test('only one ready photo/video in compatible collection can request community preparation',()=>{
  assert.equal(validCommunityAsset(base,photo),true)
@@ -24,4 +24,13 @@ test('independent verified moderator approval requires derivative inspection and
  assert.equal(communityDecisionAllowed({...data,row:{owner:'staff',status:'pending'}}),false)
  assert.equal(communityDecisionAllowed({...data,row:{owner:'member',status:'preparing'}}),false)
  assert.equal(reviewCommunityAccess({loaded:true,permissions:{moderator:true}},'staff','member'),false)
+})
+
+test('automated provider consent option shown only on loaded, verified adult photo accounts',()=>{
+ const verified={loaded:true,permissions:{social_ok:true}}
+ assert.equal(canRequestAutomaticReview(verified,photo),true)
+ assert.equal(canRequestAutomaticReview(verified,video),false)
+ assert.equal(canRequestAutomaticReview({loaded:false,permissions:{social_ok:true}},photo),false)
+ assert.equal(canRequestAutomaticReview({loaded:true,permissions:{}},photo),false)
+ assert.equal(canRequestAutomaticReview({loaded:true,permissions:{moderator:true}},photo),false)
 })
