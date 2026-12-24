@@ -12,7 +12,7 @@ export function Terms({expanded=false} = {}) {
     <details className="card" open={expanded||undefined}>
       <summary>Termos, dados e privacidade</summary>
       <div className="stack">
-        <small>PRIME 2.1.1 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
+        <small>PRIME 2.1.2 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
         <b>Uso do PRIME</b>
         <p>
           Registre seus treinos e compartilhe só o que quiser. O app não substitui acompanhamento
@@ -33,7 +33,7 @@ export function Terms({expanded=false} = {}) {
           conteúdo compartilhado, mesmo que o story deixe de aparecer após 24 horas.
         </p>
         <p>
-          O modo protegido impede a descoberta e o contato social até verificação. Não envie
+          O feed de conquistas permite compartilhar opções predefinidas sem revelar seu nome, perfil, localização ou horário. As conquistas aparecem por até 14 dias e podem ser excluídas por você. O modo protegido impede a descoberta de perfis e o contato direto até verificação. Não envie
           documentos no chat. O cadastro de menores e a verificação exigem orientação do responsável
           pelo serviço.
         </p>
@@ -65,7 +65,7 @@ export function PublicInfo({page,onBack}) {
     <Brand/>
     <h1>{page==='ajuda'?'Central de ajuda':'Termos e privacidade'}</h1>
     {page==='ajuda'?<>
-      <section className="card stack"><h2>Não consigo entrar</h2><p>Confira seu e-mail e sua senha. Na tela de acesso, toque em Esqueci minha senha para solicitar outro link.</p><h2>Não recebi o e-mail</h2><p>Verifique a pasta Spam, confirme o endereço e aguarde antes de reenviar.</p><h2>A comunidade está indisponível</h2><p>Os treinos individuais continuam disponíveis. O acesso social depende da autorização e das regras de proteção do PRIME.</p></section>
+      <section className="card stack"><h2>Não consigo entrar</h2><p>Confira seu e-mail e sua senha. Na tela de acesso, toque em Esqueci minha senha para solicitar outro link.</p><h2>Não recebi o e-mail</h2><p>Verifique a pasta Spam, confirme o endereço e aguarde antes de reenviar.</p><h2>A comunidade está indisponível</h2><p>O feed de conquistas e os treinos individuais estão disponíveis para contas conectadas. A rede de amigos e as mensagens privadas dependem da autorização e das regras de proteção do PRIME.</p></section>
       <section className="card stack"><h2>Contato e dados</h2>{valid?<a href={'mailto:'+support}>{support}</a>:<p>O contato externo ainda está em implantação. Se conseguir entrar, abra Perfil e depois Suporte e privacidade. Não envie documentos, senhas ou códigos de acesso.</p>}</section>
       <a href="#termos">Consultar termos e privacidade</a>
     </>:<Terms expanded/>}

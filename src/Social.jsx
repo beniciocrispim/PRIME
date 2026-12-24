@@ -496,6 +496,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
           }
         />
       )}
+      {tab === 'feed' && !postID && <button className="secondary" onClick={()=>go('protected')}>Conquistas da comunidade <ChevronRight/></button>}
       {tab !== 'chat' && !postID && (
         <Segments
           options={[

@@ -1,5 +1,5 @@
 {
-  "version": "2.1.1",
+  "version": "2.1.2",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -13,14 +13,14 @@
     "contentReview": ""
   },
   "observations": {
-    "date": "2026-12-23",
-    "scope": "Registro privado de treino. Acesso social e conteúdo editorial mantêm as restrições de produção.",
-    "database": "Sem migração neste lote. A auditoria de 2.1 informou 10 migrações e 28 tabelas com RLS.",
+    "date": "2026-12-24",
+    "scope": "Registro privado de treino e feed coletivo com conquistas predefinidas. Rede de amigos continua restrita.",
+    "database": "Migração incremental 011: três tabelas privadas, RLS, RPCs exclusivas para autenticados.",
     "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
     "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
-    "social": "Acesso social continua condicionado à autorização no servidor. Push continua dependente de configuração do provedor.",
+    "social": "Feed coletivo sem identificação de outros membros; publicações, apoio, ocultar e excluir. Mensagens, mídia e descoberta mantêm as proteções existentes.",
     "local": "Testes adicionais do importador e build de produção; evidências completas continuam pendentes.",
-    "pending": "Não liberar publicamente a comunidade ou conteúdo editorial sem verificar todos os requisitos."
+    "pending": "Verificação de adultos, moderação, testes sociais completos e conteúdo editorial continuam pendentes."
   },
   "historicalObservations": {
     "version": "2.0.0",

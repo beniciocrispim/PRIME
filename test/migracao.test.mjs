@@ -10,11 +10,11 @@ test('v1 para v2 com dados, treino ativo, RLS e exclusão isolada', async () => 
     const x = (sql) => db.exec(sql)
     const ids = [1, 2, 3].map((n) => '00000000-1111-2222-3333-00000000000' + n)
     const [a, b, c] = ids
-    await x(`create role anon;create role service_role bypassrls; create role authenticated; create schema auth; create table auth.users(id uuid primary key);
+    await x(`create role anon;create role service_role bypassrls; create role authenticated; create schema auth; create table auth.users(id uuid primary key,is_anonymous boolean default false,banned_until timestamptz,deleted_at timestamptz);
 create function auth.uid() returns uuid stable language sql as $$select current_setting('app.testid',true)::uuid$$;
 create function auth.jwt() returns jsonb stable language sql as $$select jsonb_build_object('is_anonymous',current_setting('app.anon',true))$$;
 grant usage on schema auth to authenticated;
-insert into auth.users values ('${a}'),('${b}'),('${c}');create publication supabase_realtime;
+insert into auth.users(id) values ('${a}'),('${b}'),('${c}');create publication supabase_realtime;
 create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
 create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,created_at timestamptz default now());
 grant usage on schema storage to authenticated;

@@ -1,0 +1,38 @@
+.communitySafe{max-width:650px;margin-inline:auto;gap:18px}
+.communityHero{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;border:1px solid #394625;background:#182013;padding:24px}
+.communityHeroArt{position:absolute;right:-25px;top:-25px;z-index:-1;color:#bffa4920;transform:rotate(-14deg)}
+.communityHeroArt svg{width:170px;height:170px;stroke-width:1}
+.communityHeroCopy h2{font-size:clamp(24px,6vw,34px);line-height:1.12;margin:0 0 10px;letter-spacing:-.05em}
+.communityHeroCopy p{color:#d4ddc9;max-width:330px;margin:0 0 20px}
+.communityHeroCopy button{width:100%;min-height:52px}
+.communityHeroCopy small{margin-top:8px}
+.communityPrivacy{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:13px;background:#171b17;border:1px solid #2e352a}
+.communityPrivacy>svg{flex:none;width:22px;height:22px;color:var(--lime)}
+.communityPrivacy small,.communityOther small,.communityPostTop small{display:block;line-height:1.45;color:var(--muted)}
+.communityPrivacy b{font-size:14px}
+.communityHeading{justify-content:space-between;align-items:center}
+.communityHeading h2{font-size:18px;margin:0}
+.communityHeading span{font-size:12px;color:var(--muted)}
+.communityEmpty{text-align:center;display:grid;justify-items:center;gap:10px;padding:36px 20px}
+.communityEmpty h3,.communityEmpty p{margin:0}.communityEmpty p{color:var(--muted);max-width:320px}
+.communityEmptyIcon,.communityGlyph,.communityMember{display:grid;place-items:center;background:var(--tint);color:var(--lime);border-radius:14px;flex:none}
+.communityEmptyIcon{width:64px;height:64px}.communityEmptyIcon svg{width:32px;height:32px}
+.communityPost{padding:16px;display:grid;gap:15px}
+.communityMember{width:42px;height:42px;border-radius:50%;background:#23262b;color:#c6cad1}
+.communityMember svg{width:21px;height:21px}
+.communityMilestone{display:flex;gap:14px;align-items:center;padding:16px;border-radius:13px;background:#1c2218}
+.communityGlyph{width:48px;height:48px}.communityGlyph svg{width:25px;height:25px}
+.communityMilestone h3{font-size:18px;margin:0 0 3px}.communityMilestone p{font-size:14px;color:#cad3c2;margin:0}
+.communityReact{border-top:1px solid var(--edge);padding-top:10px}
+.communityReact>span,.communityLike{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.communityLike{min-height:44px;background:transparent;padding:8px 12px}
+.communityLike svg,.communityReact>span svg{width:19px;height:19px}
+.communityLike.isSupported{color:var(--lime)}.communityLike.isSupported svg{fill:var(--lime)}
+.communityLike span{padding-left:6px}
+.communityOther>.row>svg{color:var(--muted);width:21px}
+.communityOther button{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.communityChoices{display:grid;gap:8px}
+.communityChoice{display:flex;align-items:center;gap:12px;min-height:52px;padding:12px;background:var(--card);border:1px solid var(--edge);text-align:left}
+.communityChoice span{flex:1}.communityChoice svg{width:20px;height:20px;flex:none;color:var(--muted)}
+.communityChoice.chosen{border-color:var(--lime);background:var(--tint)}
+.communityChoice.chosen svg{color:var(--lime)}
