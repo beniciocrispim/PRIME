@@ -5,6 +5,7 @@ import { LegacySocial } from './Social.jsx'
 import { StoryRail } from './Stories.jsx'
 import { Studio } from './Studio.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
+import {TeenCircleSettings,useTeenCircle,TeenPeopleSearch} from './TeenCircle.jsx'
 import { Choice } from './Choice.jsx'
 import { PrivateShortPlayer } from './MediaPlayback.jsx'
 import { NetworkVideos } from './NetworkVideos.jsx'
@@ -99,18 +100,19 @@ function savedTopicPrefs(id){
 function Explore({initialTopic=''}) {
  const {hub,id,go}=useApp(),auth=eligible(hub)
  const [mode,setMode]=useState(initialTopic?'tags':'people'),[term,setTerm]=useState(initialTopic?'#'+initialTopic:''),[topic,setTopic]=useState(topicNormalize(initialTopic))
- const prefs=savedTopicPrefs(id),searchRef=useRef(null),[invite,setInvite]=useState(false)
+ const prefs=savedTopicPrefs(id),searchRef=useRef(null),[invite,setInvite]=useState(false),[circleOpen,setCircleOpen]=useState(false)
+ const circle=useTeenCircle()
  const validTerm=/^#?[\p{L}\p{N}_]{1,48}$/u.test(term.trim().normalize('NFC'));useEffect(()=>{const timer=setTimeout(()=>setTopic(validTerm?topicNormalize(term):''),250);return()=>clearTimeout(timer)},[term,validTerm])
  useEffect(()=>{if(mode==='tags')searchRef.current?.querySelector('input')?.focus()},[mode])
- if(!auth)return <main className="net-shell"><Head title="Explorar"/><InviteApp/><ProtectedCommunity embedded initialTopic={topic}/><button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button></main>
  return <section className="net-shell">
- <Head title="Explorar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/><button className="secondary" onClick={()=>setInvite(true)}><LinkIcon size={18}/> Conectar por convite</button>{invite&&<ContactInvite close={()=>setInvite(false)}/>}
+ <Head title="Pesquisar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>
+ {auth?<><button className="secondary" onClick={()=>setInvite(true)}><LinkIcon size={18}/> Conectar por convite</button>{invite&&<ContactInvite close={()=>setInvite(false)}/>}</>:<><button className="secondary" onClick={()=>setCircleOpen(true)}><LinkIcon size={18}/> Conectar por convite</button>{circleOpen&&<TeenCircleSettings close={()=>setCircleOpen(false)} onChange={circle.reload}/>}</>}
  <div className="net-feed-tabs" role="group" aria-label="Pesquisar"><button aria-pressed={mode==='people'} className={mode==='people'?'active':''} onClick={()=>setMode('people')}>Pessoas</button><button aria-pressed={mode==='tags'} className={mode==='tags'?'active':''} onClick={()=>setMode('tags')}>Hashtags</button></div>
- {mode==='people'?<ConnectionsPage embedded onTagSearch={v=>{setTerm(v);setTopic(topicNormalize(v));setMode('tags')}}/>:<>
+ {mode==='people'?(auth?<ConnectionsPage embedded onTagSearch={v=>{setTerm(v);setTopic(topicNormalize(v));setMode('tags')}}/>:<TeenPeopleSearch circle={circle} onConnect={()=>setCircleOpen(true)}/>):<>
  <div ref={searchRef}><Finder value={term} onChange={setTerm} placeholder="Pesquisar #peito, #treino…" /></div>
- <small>Pesquise por uma hashtag exata, inclusive em publicações mais antigas que você pode ver. {term.trim()&&!validTerm&&'Use apenas letras, números e _.'}</small>
+ <small>{auth?'Pesquise por uma hashtag exata nas publicações que você pode ver.':'Explore os assuntos disponíveis da comunidade.'} {term.trim()&&!validTerm&&'Use apenas letras, números e _.'}</small>
  <div className="net-topics">{topicList.map(t=><button className="soft" key={t} aria-pressed={topicNormalize(t)===topic} onClick={()=>{setTerm('#'+t);setTopic(topicNormalize(t))}}>#{t}</button>)}</div>
- {topic?<><div className="net-explore-result"><h2>#{topic}</h2><small>Mais recentes primeiro</small></div><Feed key={topic} filter="explore" topic={topic} preferences={prefs}/></>:<Empty icon={Search}>Escolha uma hashtag ou digite um assunto.</Empty>}
+ {!auth?<ProtectedCommunity key={topic||'all'} embedded initialTopic={topic}/>:topic?<><div className="net-explore-result"><h2>#{topic}</h2><small>Mais recentes primeiro</small></div><Feed key={topic} filter="explore" topic={topic} preferences={prefs}/></>:<Empty icon={Search}>Escolha uma hashtag ou digite um assunto.</Empty>}
  </>}
  <button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button>
  </section>
@@ -432,7 +434,7 @@ export function Social(props){
  if(page==='chat'||tab==='chat')return auth?<LegacySocial {...props}/>:<InboxGate/>
  if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><SavedPosts/></main>
  return <main className="net-shell">
- <Head title={props.postID?'Publicação':'Comunidade'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label={auth?'Pesquisar pessoas':'Explorar comunidade'} onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
+ <Head title={props.postID?'Publicação':'Comunidade'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label="Pesquisar" onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
  {!props.postID&&<><SocialStoryRail/>{<div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>}
  <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{[['community','Para você'],...(auth?[['following','Seguindo']]:[]),['private','Meus registros']].map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
  </>}

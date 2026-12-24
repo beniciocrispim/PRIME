@@ -7,3 +7,6 @@ A rede adulta e o diário privado não foram alterados. A nova audiência de fot
 Testes Postgres usam somente perfis sintéticos e simulam recibos confiáveis; não constituem aferição de idade real nem conferem direitos a usuários de produção.
 
 Referências: https://about.fb.com/br/news/2025/02/introduzindo-conta-de-adolescente-no-brasil/ ; https://www.gov.br/anpd/pt-br/assuntos/noticias/anpd-publica-guia-sobre-mecanismos-de-afericao-de-idade-e-estende-prazo-para-plataformas-se-adaptarem-a-implantacao-dessas-solucoes
+
+## Pesquisa (4.4.1)
+A aba Pessoas é visível para todas as contas; o próprio @ pode ser encontrado localmente. A busca de outros @ no círculo retorna somente o identificador de conexões existentes, verificadas e com opt-in mútuo; nunca UUID, foto, nome, localização, data de nascimento ou contatos. Não há busca de desconhecidos. Desativar a visibilidade, expirar a idade verificada ou desfazer a conexão remove o resultado.

@@ -1,7 +1,7 @@
 import React,{useEffect,useState,useRef} from 'react'
 import {ShieldCheck,UsersRound,Copy,RefreshCw} from 'lucide-react'
 import {ask,sb,demo,reason} from './store.js'
-import {useApp,Modal} from './ui.jsx'
+import {useApp,Modal,Finder,Empty} from './ui.jsx'
 
 export function useTeenCircle(){
  const {id}=useApp(),[state,setState]=useState({eligible:false,connections:0,loading:true,error:''}),[rev,reload]=useState(0)
@@ -29,3 +29,20 @@ export function TeenCircleSettings({close,onChange}){
  </Modal>
 }
 export function TeenCircleEntry(){const [open,setOpen]=useState(false);return <><button className="secondary" onClick={()=>setOpen(true)}><UsersRound size={18}/> Círculo de confiança</button>{open&&<TeenCircleSettings close={()=>setOpen(false)}/>}</>}
+
+export function TeenPeopleSearch({circle,onConnect}){
+ const {id,p,go,notify}=useApp(),[query,setQuery]=useState(''),[visible,setVisible]=useState(false),[results,setResults]=useState([]),[busy,setBusy]=useState(false),[error,fail]=useState(''),[checking,setChecking]=useState(true)
+ const term=query.trim().toLowerCase().replace(/^@+/,'')
+ useEffect(()=>{let live=true;setChecking(true);setVisible(false);if(!circle.eligible){setChecking(false);return}ask(sb.rpc('prime_teen_search_status')).then(v=>live&&setVisible(v===true)).catch(e=>live&&fail(reason(e))).finally(()=>live&&setChecking(false));return()=>{live=false}},[id,circle.eligible])
+ useEffect(()=>{let live=true;setResults([]);if(!circle.eligible||!visible||term.length<2||!(/^[a-z0-9_]{2,25}$/.test(term)))return;const t=setTimeout(()=>{setBusy(true);fail('');ask(sb.rpc('prime_teen_people_search',{term})).then(v=>live&&setResults(Array.isArray(v)?v:[])).catch(e=>live&&fail(reason(e))).finally(()=>live&&setBusy(false))},250);return()=>{live=false;clearTimeout(t);setBusy(false)}},[id,circle.eligible,visible,term,circle.connections])
+ async function toggle(){if(busy||checking)return;setBusy(true);fail('');try{setVisible((await ask(sb.rpc('prime_teen_search_visibility',{enabled:!visible})))===true);notify(visible?'Seu @ não aparece mais no círculo.':'Seu @ pode ser encontrado por conexões confirmadas.')}catch(e){fail(reason(e))}finally{setBusy(false)}}
+ const own=term.length>=2&&p?.handle?.toLowerCase().includes(term)
+ return <section className="stack"><Finder value={query} onChange={setQuery} placeholder="Pesquisar @usuário"/>
+ {own&&<button className="secondary" onClick={()=>go('profile')}>@{p.handle} · Seu perfil</button>}
+ {circle.loading||checking?<small role="status">Consultando acesso…</small>:circle.error?<p role="alert">{circle.error}<button className="link" onClick={circle.reload}>Tentar novamente</button></p>:!circle.eligible?<div className="card stack"><b>Pesquisa de outras pessoas ainda indisponível</b><p>Para encontrar perfis no círculo, é preciso ativar o acesso etário. Nenhum perfil desconhecido é exibido.</p><button className="secondary" onClick={onConnect}>Ver acesso e convites</button></div>:<>
+ <label className="row"><input type="checkbox" checked={visible} disabled={busy} onChange={toggle}/> Permitir encontrar meu @ somente por conexões confirmadas que também ativarem a pesquisa.</label>
+ <button className="secondary" onClick={onConnect}>Gerenciar conexões ({circle.connections})</button>
+ {visible&&<>{busy?<small role="status">Pesquisando…</small>:term.length>=2&&results.length===0&&!own?<Empty>Nenhuma conexão encontrada.</Empty>:results.map(r=><div className="card row" key={r.handle}><UsersRound size={20}/><b>@{r.handle}</b><small>Conexão confirmada</small></div>)}</>}
+ </>}{error&&<p role="alert">{error}</p>}
+ </section>
+}

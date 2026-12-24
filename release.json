@@ -1,5 +1,5 @@
 {
-  "version": "4.4.0",
+  "version": "4.4.1",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Base de audiência reservada 16–17, vínculo por convite e revogação.",
+    "scope": "Pesquisa com abas Pessoas e Hashtags para todas as contas; busca de contatos confirmados com opt-in mútuo.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
-    "social": "Círculo depende de aferição etária real e revisão; nenhum acesso concedido. Moderação automática ainda não ativa.",
-    "database": "023 círculo de confiança, migração incremental sem liberar contas.",
+    "social": "Rede adolescente limitada a círculo confirmado com opt-in de @. Aferição etária e moderação ainda pendentes.",
+    "database": "024 pesquisa restrita de conexões sem alterar os direitos existentes.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {
