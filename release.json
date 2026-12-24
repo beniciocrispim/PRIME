@@ -1,5 +1,5 @@
 {
-  "version": "4.0.1",
+  "version": "4.0.2",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Página pública, entrada /app, carrossel privado, vídeo vertical, Explorar por hashtags no banco, notificações de seguidores, perfil, mensagens e comunidade anônima com temas.",
+    "scope": "Comunidade por assuntos, navegação enxuta, audiência de story explícita, contatos elegíveis por convite de uso único.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
     "social": "Comunidade protegida disponível sem aprovação individual, mídia privada; rede identificável e mensagens limitadas às permissões existentes.",
-    "database": "015 busca, 016 atividade de seguidores e 017 tópicos anônimos incrementais aplicadas ao PRIME existente.",
+    "database": "015 a 018 incrementais aplicadas ao PRIME existente, sem alteração de concessões.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {

@@ -37,15 +37,37 @@ function StoryCard({card}){
  const selected=stickers.find(s=>s[0]===card.sticker)||stickers[0],Glyph=selected[2]
  return <div className={'primeStoryCard storyTheme-'+card.theme}><div className="storyBrand">PRIME</div><Glyph className="storySticker"/><h2>{milestones[card.phrase]}</h2><div className="storyFoot">{card.mine?'Seu story':'Membro PRIME'}</div></div>
 }
+function CommunityStoryFields({api,phrase,setPhrase,theme,setTheme,sticker,setSticker,publish}){
+ return <div className="stack community-story-fields">
+    <StoryCard card={{phrase,theme,sticker,mine:true}}/>
+    <div className="storyPresetRail" aria-label="Conquista">{Object.entries(milestones).map(([k,v])=><button type="button" key={k} aria-pressed={phrase===k} onClick={()=>setPhrase(k)}>{v}</button>)}</div>
+    <details className="storyCustomize"><summary>Personalizar tema e figurinha</summary><div><b>Tema</b><div className="storyThemes">{themes.map(([id,label])=><button key={id} aria-label={label} aria-pressed={theme===id} className={'storyTheme-'+id} onClick={()=>setTheme(id)}>{theme===id&&<Check/>}</button>)}</div></div>
+    <div><b>Figurinha</b><div className="storyStickers">{stickers.map(([id,label,Glyph])=><button key={id} className={sticker===id?'chosen':''} aria-label={label} aria-pressed={sticker===id} onClick={()=>setSticker(id)}><Glyph/></button>)}</div></div>
+    </details><small>Cartão visível por 24 horas para membros da comunidade, sem dados do seu perfil.</small>
+    {api.error&&<p role="alert">{api.error}</p>}
+    <button className="primary" disabled={demo||api.busy||api.loading||!api.data||api.data.published} onClick={publish}>{api.busy?'Publicando…':'Publicar story'}</button>
+ </div>
+}
+export function CommunityStoryComposer({onDone,onBack}){
+ const {notify}=useApp()
+ const api=useCards('story','')
+ const [phrase,setPhrase]=useState('workout'),[theme,setTheme]=useState('lime'),[sticker,setSticker]=useState('bolt')
+ const publish=()=>api.write('card_publish',{card_kind:'story',room:'',preset:phrase,card_theme:theme,card_sticker:sticker},()=>{notify('Cartão publicado na comunidade por 24 horas.');onDone?.()})
+ return <section className="stack slim prime-story-community"><Head title="Story da comunidade" kicker="Cartão anônimo" back={api.busy?false:onBack}/><p>Escolha uma conquista e personalize o cartão. Seu nome, foto e perfil não serão exibidos.</p>
+ {api.loading&&!api.data&&<small role="status">Verificando disponibilidade…</small>}
+ {api.data?.published&&<div className="card"><b>Você já publicou um cartão hoje.</b><p>Confira seu story na comunidade.</p></div>}
+ {api.error&&<button type="button" className="link" onClick={()=>api.load()} disabled={api.busy}>Atualizar disponibilidade</button>}
+ <CommunityStoryFields {...{api,phrase,setPhrase,theme,setTheme,sticker,setSticker,publish}}/>
+ </section>
+}
 export function CommunityStories({variant='rail'}){
  const {notify,confirm,go}=useApp()
  const api=useCards('story','')
- const [compose,setCompose]=useState(false),[phrase,setPhrase]=useState('workout'),[theme,setTheme]=useState('lime'),[sticker,setSticker]=useState('bolt'),[view,setView]=useState(null)
+ const [view,setView]=useState(null)
  const cards=api.data?.cards||[]
- const publish=()=>api.write('card_publish',{card_kind:'story',room:'',preset:phrase,card_theme:theme,card_sticker:sticker},()=>{setCompose(false);notify('Story publicado!')})
  const dismiss=card=>confirm(card.mine?'Excluir story?':'Ocultar story?',card.mine?'Ele deixará de aparecer para todos.':'Ele não aparecerá mais nos seus stories.',()=>api.write('card_dismiss',{card_id:card.id},()=>setView(null)),card.mine?'Excluir':'Ocultar')
  const own=cards.find(c=>c.mine)
- const launch=()=>own?setView(own):setCompose(true)
+ const launch=()=>own?setView(own):go('gallery',{create:true,kind:'story'})
  return <div className='stack communityStories primeStoryRail'>
   {variant==='reels'?<>
     <div className="row spread"><h2>Vídeos</h2><button className="soft" onClick={()=>go('shorts')}><Plus/> Ver curtos reais</button></div>
@@ -61,15 +83,6 @@ export function CommunityStories({variant='rail'}){
     </div>
     {api.error&&<button className="link" role="alert" onClick={()=>api.load()}>Não foi possível carregar stories. Tentar de novo.</button>}
   </>}
-  {compose&&<Modal title="Criar story" lock={api.busy} onClose={()=>setCompose(false)}>
-    <StoryCard card={{phrase,theme,sticker,mine:true}}/>
-    <div className="storyPresetRail" aria-label="Conquista">{Object.entries(milestones).map(([k,v])=><button type="button" key={k} aria-pressed={phrase===k} onClick={()=>setPhrase(k)}>{v}</button>)}</div>
-    <details className="storyCustomize"><summary>Personalizar tema e figurinha</summary><div><b>Tema</b><div className="storyThemes">{themes.map(([id,label])=><button key={id} aria-label={label} aria-pressed={theme===id} className={'storyTheme-'+id} onClick={()=>setTheme(id)}>{theme===id&&<Check/>}</button>)}</div></div>
-    <div><b>Figurinha</b><div className="storyStickers">{stickers.map(([id,label,Glyph])=><button key={id} className={sticker===id?'chosen':''} aria-label={label} aria-pressed={sticker===id} onClick={()=>setSticker(id)}><Glyph/></button>)}</div></div>
-    </details><small>Seu story fica visível por 24 horas, sem dados do perfil.</small>
-    {api.error&&<p role="alert">{api.error}</p>}
-    <button className="primary" disabled={api.busy} onClick={publish}>{api.busy?'Publicando…':'Publicar story'}</button>
-  </Modal>}
   {view&&<Modal title="Story" lock={api.busy} onClose={()=>setView(null)}>
     <StoryCard card={view}/><button className="secondary" disabled={api.busy} onClick={()=>{setView(null);dismiss(view)}}>{view.mine?<Trash2/>:<EyeOff/>}{view.mine?'Excluir story':'Ocultar story'}</button>
   </Modal>}

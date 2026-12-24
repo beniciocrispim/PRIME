@@ -58,7 +58,6 @@ export function ProtectedCommunity({embedded=false,initialCompose=false,initialT
     <p className="net-community-explainer">Descubra conquistas e incentive outras pessoas sem expor sua identidade. Participe sem aprovação adicional: as publicações mostram apenas o dia, a conquista, o assunto e os apoios.</p>
     <div className="communityNav" role="group" aria-label="Navegação da comunidade">
       <button aria-pressed={true} onClick={()=>setFilter('')}>Conquistas</button>
-      <button onClick={()=>go('communitychat')}>Salas</button>
       <button onClick={()=>go('shorts')}>Meus vídeos</button>
     </div>
     <CommunityStories/>

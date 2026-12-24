@@ -327,7 +327,7 @@ function StoryArt({ story, compact = false }) {
     </div>
   )
 }
-export function StoryEditor({ plan, text = '', close }) {
+export function StoryEditor({ plan, text = '', close, inline = false, onPublished }) {
   const { id, p, notify, plans, hub, go } = useApp()
   const [viewer, audience] = useState('')
   const [theme, color] = useState(0),
@@ -350,7 +350,7 @@ export function StoryEditor({ plan, text = '', close }) {
     wait(true)
     try {
       await mutate(id, 'stories', 'add', { ...story, shared: packed(shared) })
-      close()
+      ;(onPublished||close)()
       notify('Story publicado para amigos por 24 horas')
     } catch (e) {
       notify(reason(e))
@@ -358,10 +358,14 @@ export function StoryEditor({ plan, text = '', close }) {
       wait(false)
     }
   }
+  if(!demo&&!hub.permissions?.social_ok&&inline)return <><Head title="Story para amigos" back={close}/><p>O compartilhamento da rede exige acesso verificado.</p><button className="primary" onClick={close}>Escolher outra audiência</button></>
   if(!demo&&!hub.permissions?.social_ok)return <Modal title="Criar story" onClose={close}><p>O compartilhamento da rede exige acesso verificado. Você pode criar sua foto ou vídeo e salvar privadamente.</p><button className="primary" onClick={()=>{close();go('gallery',{create:true,kind:'story'})}}>Criar story privado</button></Modal>
   if(studio)return <Studio story initialTab={studio} initialImage={image} initialMusic={music} onClose={()=>setStudio('')} onSave={v=>{photo(v.image);setMusic(v.music)}}/>
+  const Frame=inline?React.Fragment:Modal
+  const frameProps=inline?{}:{title:"Criar story para amigos",onClose:close}
   return (
-    <Modal title="Criar story" onClose={close}>
+    <Frame {...frameProps}>
+      {inline&&<Head title="Story para amigos" kicker="Rede de amigos" back={busy?false:close}/>}
       <StoryArt story={story} compact />
       <div className="row spread">
         <div className="row colors">
@@ -422,7 +426,7 @@ export function StoryEditor({ plan, text = '', close }) {
         Publicar story
       </button>
 
-    </Modal>
+    </Frame>
   )
 }
 export function StoryRail({ hideCreate = false } = {}) {

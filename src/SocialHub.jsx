@@ -11,7 +11,7 @@ import { MediaCreator } from './MediaCreator.jsx'
 import { PrivateMediaGrid, useMediaItems, MediaDisplay } from './MediaLibrary.jsx'
 import { hashtags,topicNormalize,topicList,topicFeed } from './topics.js'
 import { cleanPlan,dateLabel,total } from './core.js'
-import { ask, table, demo, reason, mutate, photoURL, peer } from './store.js'
+import { ask, table, demo, reason, mutate, photoURL, peer, sb } from './store.js'
 import { searchPeople,followsFor,changeFollow,socialCounts,visibleProfiles,savedFor,toggleSaved,profileData,feedPage,postDetails,hashtagPage } from './socialData.js'
 import './social3.css'
 
@@ -33,12 +33,40 @@ function useFollows(active=true){
 }
 function Access({compact=false}){
  const {hub,go}=useApp()
- if(isStale(hub))return <small role="status">Verificando os recursos da sua conta…</small>
+ if(isStale(hub))return <small role="status">Carregando sua conta…</small>
  if(eligible(hub))return null
- return <div className={'social-access '+(compact?'compact':'')}>
-  <Lock size={20}/><div><b>Seu espaço privado está disponível.</b><small>Fotos, vídeos e conquistas anônimas não precisam de verificação social. Perfis de outras pessoas e conversas identificáveis só ficam disponíveis quando a conta é elegível; não é preciso repetir uma verificação já aprovada.</small></div>
-  <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Ajuda e acesso</button>
- </div>
+ return <p className={'social-access '+(compact?'compact':'')}><Lock size={18}/><span>Conversas com identificação requerem acesso social. Você já pode participar da comunidade sem essa etapa. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>
+}
+function InviteApp(){
+ const {notify}=useApp()
+ async function share(){
+  const url=location.origin+'/conheca'
+  try{if(navigator.share)await navigator.share({title:'PRIME',text:'Conheça o PRIME',url});else{await navigator.clipboard.writeText(url);notify('Link público copiado')}}
+  catch(e){if(e?.name!=='AbortError')notify('Não foi possível compartilhar. Copie o endereço da página.')}
+ }
+ return <button className="secondary" onClick={share}><Share2 size={18}/> Convidar para o PRIME</button>
+}
+function ContactInvite({close}){
+ const {hub,notify,go}=useApp(),[code,setCode]=useState(''),[input,setInput]=useState(''),[busy,setBusy]=useState(false),[error,fail]=useState(''),[confirmAccept,accept]=useState(false)
+ const lock=useRef(false)
+ async function api(op,fields={},done=()=>{}){
+  if(lock.current)return;lock.current=true;setBusy(true);fail('')
+  try{const result=await ask(sb.rpc('prime_contact_invite_'+op,fields));done(result)}
+  catch(e){fail(reason(e))}finally{lock.current=false;setBusy(false)}
+ }
+ if(!eligible(hub)||demo)return <Modal title="Convidar para o PRIME" onClose={close}><p>Compartilhe apenas o endereço público do aplicativo.</p><InviteApp/></Modal>
+ return <Modal title="Conectar por convite" onClose={()=>!busy&&close()} lock={busy}>
+ <p>Conecte-se com alguém que você já conhece. O código é de uso único, expira em 24 horas e só funciona entre duas contas com acesso social.</p>
+ <small>Não publique seu código. Envie-o apenas à pessoa escolhida, por um canal de confiança. Ao resgatar, vocês verão os perfis um do outro e poderão conversar.</small>
+ <h2>Meu convite</h2>
+ {code?<><textarea readOnly rows={2} aria-label="Código do convite" value={code}/><div className="row"><button className="secondary" disabled={busy} onClick={async()=>{try{await navigator.clipboard.writeText(code);notify('Código copiado')}catch{fail('Selecione e copie o código manualmente.')}}}>Copiar código</button><button className="link" disabled={busy} onClick={()=>api('revoke',{},()=>{setCode('');notify('Convite cancelado')})}>Cancelar convite</button></div></>:<div className="row"><button className="secondary" disabled={busy||!hub.loaded} onClick={()=>api('create',{},setCode)}>Gerar código</button><button className="link" disabled={busy} onClick={()=>api('revoke',{},()=>notify('Convites pendentes cancelados'))}>Cancelar anteriores</button></div>}
+ <hr/><h2>Recebi um convite</h2>
+ <label>Código<input autoComplete="off" spellCheck={false} value={input} maxLength={80} onChange={e=>{setInput(e.target.value);accept(false)}} placeholder="Cole o código recebido"/></label>
+ <label className="row"><input type="checkbox" checked={confirmAccept} onChange={e=>accept(e.target.checked)}/> Reconheço quem me enviou este código e quero conectar os perfis.</label>
+ <button className="primary" disabled={busy||!confirmAccept||!(/^[0-9a-f]{64}$/.test(input.trim().toLowerCase()))} onClick={()=>api('redeem',{token:input.trim().toLowerCase()},ok=>{if(!ok){fail('Convite indisponível. Confirme o código com quem enviou ou peça um novo.');return}setInput('');accept(false);hub.refresh();notify('Conexão confirmada');close();go('chat')})}>Conectar</button>
+ {error&&<p role="alert" className="danger">{error}</p>}
+ <InviteApp/>
+ </Modal>
 }
 function RowPerson({user,children,onClick}){
  return <div className="net-person"><button className="net-person-link" onClick={onClick}><Avatar p={user} size={48}/><span><b>{user.name}</b><small>@{user.handle}</small></span></button>{children}</div>
@@ -69,12 +97,12 @@ function savedTopicPrefs(id){
 function Explore({initialTopic=''}) {
  const {hub,id,go}=useApp(),auth=eligible(hub)
  const [mode,setMode]=useState(initialTopic?'tags':'people'),[term,setTerm]=useState(initialTopic?'#'+initialTopic:''),[topic,setTopic]=useState(topicNormalize(initialTopic))
- const prefs=savedTopicPrefs(id),searchRef=useRef(null)
+ const prefs=savedTopicPrefs(id),searchRef=useRef(null),[invite,setInvite]=useState(false)
  const validTerm=/^#?[\p{L}\p{N}_]{1,48}$/u.test(term.trim().normalize('NFC'));useEffect(()=>{const timer=setTimeout(()=>setTopic(validTerm?topicNormalize(term):''),250);return()=>clearTimeout(timer)},[term,validTerm])
  useEffect(()=>{if(mode==='tags')searchRef.current?.querySelector('input')?.focus()},[mode])
- if(!auth)return <main className="net-shell"><Head title="Explorar"/><ProtectedCommunity embedded initialTopic={topic}/><button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button></main>
+ if(!auth)return <main className="net-shell"><Head title="Explorar"/><InviteApp/><ProtectedCommunity embedded initialTopic={topic}/><button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button></main>
  return <section className="net-shell">
- <Head title="Explorar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>
+ <Head title="Explorar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/><button className="secondary" onClick={()=>setInvite(true)}><LinkIcon size={18}/> Conectar por convite</button>{invite&&<ContactInvite close={()=>setInvite(false)}/>}
  <div className="net-feed-tabs" role="group" aria-label="Pesquisar"><button aria-pressed={mode==='people'} className={mode==='people'?'active':''} onClick={()=>setMode('people')}>Pessoas</button><button aria-pressed={mode==='tags'} className={mode==='tags'?'active':''} onClick={()=>setMode('tags')}>Hashtags</button></div>
  {mode==='people'?<ConnectionsPage embedded onTagSearch={v=>{setTerm(v);setTopic(topicNormalize(v));setMode('tags')}}/>:<>
  <div ref={searchRef}><Finder value={term} onChange={setTerm} placeholder="Pesquisar #peito, #treino…" /></div>
@@ -297,7 +325,7 @@ export function SocialStoryRail(){
  return <><div className="net-story-rail">
  <button className="net-story-own" onClick={()=>go('gallery',{create:true,kind:'story'})}><span><Avatar p={p} size={58}/><i><Plus size={15}/></i></span><small>Seu story</small></button>
  {!!items.length&&<button className="net-story-own" onClick={()=>setView(items[0])}><span><Avatar p={p} size={56}/><i><Lock size={14}/></i></span><small>Privado</small></button>}
- {eligible(hub)&&<><StoryRail hideCreate/><button type='button' className='net-story-own' onClick={()=>show('createStory')}><span><Plus size={26}/></span><small>Para amigos</small></button></>}
+ {eligible(hub)&&<StoryRail hideCreate/>}
  </div>
  {view&&<Modal title="Seu story privado" big onClose={()=>setView(null)}><MediaDisplay item={view}/><small>Somente você pode ver.</small></Modal>}</>
 }
@@ -354,9 +382,7 @@ function Shorts(){
 function InboxGate(){
  const {go}=useApp()
  return <main className="net-shell"><Head title="Mensagens"/>
- <Access/>
- <Empty icon={MessageCircle}>Mensagens identificáveis não estão disponíveis nesta conta. As salas da comunidade são sempre uma alternativa sem nome ou dados de contato.</Empty>
- <button className="primary" onClick={()=>go('communitychat')}>Entrar nas salas da comunidade</button>
+ <section className="card stack"><h2>Mensagens privadas</h2><p>As conversas com perfis identificáveis ainda não estão disponíveis para sua conta.</p><InviteApp/><button className="link" onClick={()=>go('social',{distribution:'community'})}>Explorar comunidade</button><button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Entender o acesso</button></section>
  </main>
 }
 function PrivatePost({item}){
@@ -404,7 +430,7 @@ export function Social(props){
  if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><SavedPosts/></main>
  return <main className="net-shell">
  <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label={auth?'Pesquisar pessoas':'Explorar comunidade'} onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
- {!props.postID&&<><SocialStoryRail/><div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button><button onClick={()=>go('communitychat')}>Salas da comunidade</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>
+ {!props.postID&&<><SocialStoryRail/>{current!=='community'&&<div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>}
  <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{(auth?[['all','Rede'],['following','Seguindo'],['recommend','Para você']]:[]).concat([['community','Comunidade'],['private','Privado']]).map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
  </>}
  {props.postID?(auth?<Feed {...props}/>:<Empty>Publicação indisponível para esta conta.</Empty>):current==='community'?<ProtectedCommunity embedded initialCompose={props.milestone} initialTopic={props.topic}/>:current==='private'?<PersonalTimeline/>:auth?<>{current==='recommend'&&<><div className="row spread"><small>Primeiro os assuntos que você escolheu; depois, os mais recentes. Sem usar curtidas nem tempo de tela.</small><button className="secondary" onClick={()=>setTopicsOpen(true)}>Meus interesses</button></div><button className="secondary" onClick={()=>go('people',{topic:topic||'treino'})}><Search size={18}/> Explorar hashtags</button><small>Pesquisa por hashtag nas publicações às quais você tem acesso.</small></>}<small>{current==='following'?'Publicações dos perfis que você segue, mais recentes primeiro.':current==='recommend'?'A seleção não altera quem pode ver suas publicações.':'Publicações às quais você tem acesso, inclusive as suas privadas, em ordem de data.'}</small><Feed key={current} {...props} filter={current} includePrivate={current==='all'} topic={topic} preferences={prefs}/></>:<PersonalTimeline/>}
