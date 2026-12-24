@@ -1,4 +1,5 @@
 import { Choice } from './Choice.jsx'
+import {CommunityMediaModeration} from './CommunityMedia.jsx'
 import { VideoModerationQueue } from './VideoReview.jsx'
 import React, { useState, useEffect } from 'react'
 import { Head, Empty, useApp, Modal, Finder, Avatar, Brand, download } from './ui.jsx'
@@ -148,6 +149,7 @@ export function Support({ category = 'Suporte', body = '' }) {
       <Head back title={mod ? 'Moderação' : 'Suporte e privacidade'} />
       <Terms />
       <VideoModerationQueue/>
+      <CommunityMediaModeration/>
       {!mod&&<section className="card stack" aria-label="Estado do acesso social">
         <h2>Seu acesso à comunidade</h2>
         {accountAccess?<><b>Acesso identificado ativo</b><small>Você não precisa pedir verificação novamente. A audiência de cada conteúdo depende de suas escolhas e dos vínculos.</small></>:!hub.loaded?<small>Consultando sua conta…</small>:<><b>Perfil e conteúdo pessoal reservados</b><p>O diário, a criação de mídia e o treino não exigem liberação social. A verificação, quando aplicável, é feita uma vez e o status fica na conta; não envie documentos pelo atendimento.</p>{accessRequest?<small role="status">Já existe uma solicitação registrada. Não é necessário reenviar.</small>:!demo&&result?<button className="secondary" disabled={busy} onClick={()=>run(()=>ask(table('support').insert({category:'Privacidade',body:ACCESS_REQUEST})),'Solicitação registrada. Acompanhe nesta tela.')}>Solicitar orientação de acesso</button>:null}</>}

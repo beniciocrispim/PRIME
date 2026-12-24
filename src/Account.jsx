@@ -362,7 +362,7 @@ export function Profile({ edit=false }) {
         {(data.gym||data.city||data.unitName)&&<div className="profile-location"><MapPin size={17}/><div>{[data.unitName,data.gym,data.city].filter(Boolean).join(' · ')}<small>{data.shareGym&&allowed?'Visível no perfil, quando permitido':'Somente você'}</small></div></div>}
         <div className="profile-actions"><button className="secondary" onClick={()=>open('edit')}><PenLine size={16}/> Editar perfil</button><button className="secondary" onClick={()=>go('social',{create:true})}><Plus size={16}/> Criar conteúdo</button>{p.listed&&allowed&&!demo&&<Icon icon={Share2} label="Compartilhar perfil" onClick={shareProfile}/>}</div>
       </section>
-      {!allowed&&<p className="profile-access-note"><LockKeyhole size={18}/><span>Seu perfil e conteúdo pessoal estão disponíveis. A descoberta, seguidores e conversas identificáveis dependem de verificação e permissões. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>}
+      {!allowed&&<p className="profile-access-note"><LockKeyhole size={18}/><span>Seu perfil e seus registros estão disponíveis. Algumas interações dependem das permissões da conta. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>}
       <div className="profile-content-tabs" role="group" aria-label="Conteúdo do perfil">
         {[['posts','Publicações',Grid3X3],['shorts','Curtos',Video],['stories','Stories',Images],['private','Coleções',LockKeyhole],['saved','Salvos',Bookmark]].map(([value,title,Glyph])=><button key={value} type="button" aria-pressed={profileTab===value} onClick={()=>setProfileTab(value)}><Glyph size={18}/><span>{title}</span></button>)}
       </div>

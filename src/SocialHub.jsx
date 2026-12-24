@@ -37,7 +37,7 @@ function Access({compact=false}){
  const {hub,go}=useApp()
  if(isStale(hub))return <small role="status">Carregando sua conta…</small>
  if(eligible(hub))return null
- return <p className={'social-access '+(compact?'compact':'')}><Lock size={18}/><span>Conversas com identificação requerem acesso social. Você já pode participar da comunidade sem essa etapa. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>
+ return <p className={'social-access '+(compact?'compact':'')}><Lock size={18}/><span>A disponibilidade de conversas depende das permissões da conta. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>
 }
 function InviteApp(){
  const {notify}=useApp()
@@ -385,7 +385,7 @@ function Shorts(){
 function InboxGate(){
  const {go}=useApp()
  return <main className="net-shell"><Head title="Mensagens"/>
- <section className="card stack"><h2>Mensagens privadas</h2><p>As conversas com perfis identificáveis ainda não estão disponíveis para sua conta.</p><InviteApp/><button className="link" onClick={()=>go('social',{distribution:'community'})}>Explorar comunidade</button><button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Entender o acesso</button></section>
+ <section className="card stack"><h2>Mensagens privadas</h2><p>Conversas privadas indisponíveis para esta conta.</p><InviteApp/><button className="link" onClick={()=>go('social',{distribution:'community'})}>Explorar comunidade</button><button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Entender o acesso</button></section>
  </main>
 }
 function PrivatePost({item}){
@@ -408,11 +408,11 @@ function PersonalTimeline(){
 }
 function PublicationChoice({close,shared}){
  const {hub,go}=useApp()
- return <Modal title="Onde publicar?" onClose={close}>
+ return <Modal title="Criar publicação" onClose={close}>
  <div className="net-audience">
- <button type="button" onClick={()=>{close();go('gallery',{create:true,kind:'post'})}}><Lock/><span><b>Meu espaço privado</b><small>Fotos, vídeos e álbuns. Só você acompanha.</small></span></button>
- <button type="button" onClick={()=>{close();go('social',{distribution:'community',milestone:true})}}><Heart/><span><b>Comunidade PRIME</b><small>Compartilhe uma conquista sem nome ou imagem pessoal.</small></span></button>
- {eligible(hub)&&<button type="button" onClick={()=>{close();shared()}}><UsersRound/><span><b>Minha rede</b><small>Compartilhe texto, foto ou ficha com conexões e seguidores autorizados.</small></span></button>}
+ <button type="button" onClick={()=>{close();go('gallery',{create:true,kind:'post'})}}><Lock/><span><b>Meu diário</b><small>Guarde fotos, vídeos e álbuns.</small></span></button>
+ <button type="button" onClick={()=>{close();go('social',{distribution:'community',milestone:true})}}><Heart/><span><b>Conquista</b><small>Compartilhe o que realizou no treino.</small></span></button>
+ <button type="button" onClick={()=>{close();go('social',{distribution:'community',mediaCompose:true})}}><Image/><span><b>Foto ou vídeo na comunidade</b><small>Envie mídia para publicação após revisão.</small></span></button>{eligible(hub)&&<button type="button" onClick={()=>{close();shared()}}><UsersRound/><span><b>Publicação para conexões</b><small>Texto, foto ou ficha.</small></span></button>}
  </div></Modal>
 }
 export function SavedPosts(){return <Feed onlySaved/>}
@@ -420,23 +420,23 @@ export function Social(props){
  const {hub,page,go,id}=useApp()
  const tab=props.tab||'feed'
  const auth=eligible(hub)
- const [distribution,setDistribution]=useState(props.distribution||null),[choice,choose]=useState(!auth&&!!props.create),[shareComposer,setShareComposer]=useState(false)
+ const [distribution,setDistribution]=useState(props.distribution||null),[choice,choose]=useState(!!props.create),[shareComposer,setShareComposer]=useState(false)
  const [topic,setTopic]=useState(props.topic||''),[topicsOpen,setTopicsOpen]=useState(false)
  const storageKey='prime-topic-preferences.'+id
  const [prefs,setPrefs]=useState(()=>savedTopicPrefs(id))
  function toggleTopic(group,value){const t=topicNormalize(value);if(!t)return;setPrefs(prev=>{const next={...prev,[group]:(prev[group]||[]).includes(t)?prev[group].filter(x=>x!==t):[...(prev[group]||[]),t].slice(-40)};try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}return next})}
- const current=auth?(distribution||'all'):(distribution==='private'?'private':'community')
+ const current=distribution==='private'?'private':auth&&distribution==='following'?distribution:'community'
  if(page==='people'||tab==='people')return <Explore initialTopic={props.topic||''}/>
  if(page==='socialprofile')return <SocialProfile {...props}/>
  if(page==='shorts'||tab==='shorts')return <Shorts/>
  if(page==='chat'||tab==='chat')return auth?<LegacySocial {...props}/>:<InboxGate/>
  if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><SavedPosts/></main>
  return <main className="net-shell">
- <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label={auth?'Pesquisar pessoas':'Explorar comunidade'} onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
- {!props.postID&&<><SocialStoryRail/>{current!=='community'&&<div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>}
- <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{(auth?[['all','Rede'],['following','Seguindo'],['recommend','Para você']]:[]).concat([['community','Comunidade'],['private','Privado']]).map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
+ <Head title={props.postID?'Publicação':'Comunidade'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label={auth?'Pesquisar pessoas':'Explorar comunidade'} onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
+ {!props.postID&&<><SocialStoryRail/>{<div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>}
+ <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{[['community','Para você'],...(auth?[['following','Seguindo']]:[]),['private','Meus registros']].map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
  </>}
- {props.postID?(auth?<Feed {...props}/>:<Empty>Publicação indisponível para esta conta.</Empty>):current==='community'?<ProtectedCommunity embedded initialCompose={props.milestone} initialTopic={props.topic}/>:current==='private'?<PersonalTimeline/>:auth?<>{current==='recommend'&&<><div className="row spread"><small>Primeiro os assuntos que você escolheu; depois, os mais recentes. Sem usar curtidas nem tempo de tela.</small><button className="secondary" onClick={()=>setTopicsOpen(true)}>Meus interesses</button></div><button className="secondary" onClick={()=>go('people',{topic:topic||'treino'})}><Search size={18}/> Explorar hashtags</button><small>Pesquisa por hashtag nas publicações às quais você tem acesso.</small></>}<small>{current==='following'?'Publicações dos perfis que você segue, mais recentes primeiro.':current==='recommend'?'A seleção não altera quem pode ver suas publicações.':'Publicações às quais você tem acesso, inclusive as suas privadas, em ordem de data.'}</small><Feed key={current} {...props} filter={current} includePrivate={current==='all'} topic={topic} preferences={prefs}/></>:<PersonalTimeline/>}
+ {props.postID?(auth?<Feed {...props}/>:<Empty>Publicação indisponível para esta conta.</Empty>):current==='community'?<><ProtectedCommunity embedded initialCompose={props.milestone} initialMediaCompose={props.mediaCompose} initialTopic={props.topic}/>{auth&&<><div className="row spread"><small>Publicações de conexões</small><button className="link" onClick={()=>setTopicsOpen(true)}>Meus interesses</button></div><Feed key="community-network" filter="recommend" topic={topic} preferences={prefs}/></>}</>:current==='private'?<PersonalTimeline/>:auth?<><small>Publicações dos perfis que você segue, mais recentes primeiro.</small><Feed key={current} {...props} filter="following" topic={topic} preferences={prefs}/></>:<PersonalTimeline/>}
  {topicsOpen&&<Modal title="Personalizar meu feed" onClose={()=>setTopicsOpen(false)}><p>As escolhas ficam neste aparelho. Ocultar tem precedência sobre interesse.</p><h2>Mostrar primeiro</h2><div className="net-topics">{[...new Set([...topicList,...(prefs.interests||[])])].map(t=><button key={t} className="soft" aria-pressed={prefs.interests?.includes(topicNormalize(t))} onClick={()=>toggleTopic('interests',t)}>#{t}</button>)}</div><h2>Ocultar assuntos</h2><div className="net-topics">{[...new Set([...topicList,'suplementação',...(prefs.muted||[])])].map(t=><button key={t} className="soft" aria-pressed={prefs.muted?.includes(topicNormalize(t))} onClick={()=>toggleTopic('muted',t)}>#{t}</button>)}</div><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;toggleTopic('muted',new FormData(form).get('topic'));form.reset()}}><label>Outro tema para ocultar<input name="topic" placeholder="Ex. #suplementação" maxLength={48}/></label><button className="secondary" type="submit">Ocultar tema</button></form><button className="primary" onClick={()=>setTopicsOpen(false)}>Concluir</button></Modal>}
  {choice&&<PublicationChoice close={()=>choose(false)} shared={()=>setShareComposer(true)}/>}
  {shareComposer&&auth&&<PostComposer close={()=>setShareComposer(false)} onDone={()=>{setDistribution('all');go('social')}}/>}

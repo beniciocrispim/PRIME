@@ -1,5 +1,5 @@
 {
-  "version": "4.1.0",
+  "version": "4.2.0",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Curtos privados e rede elegível separados. Validação técnica de arquivos reais, revisão independente, reprodução autorizada por bytes verificados, denúncia e revogação.",
+    "scope": "Comunidade unificada, publicação com seleção de foto/vídeo direta, preparação JPEG e revisão anônima; originais privados.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
-    "social": "Mídia submetida só para conexões adultas mútuas após revisão autorizada. Zero moderadores adultos ativos em produção; publicação externa ainda não verificada e permanece condicionada.",
-    "database": "019 revisões de vídeos incremental aplicada ao projeto PRIME existente, funções Edge implantadas; nenhuma conta recebeu privilégios sociais.",
+    "social": "Fotos podem ser submetidas sem social_ok, publicadas após revisão independente. Vídeos aguardam transcodificação em worker de produção; protótipo local testado.",
+    "database": "020 comunidade mídia aplicada; funções Edge de preparação JPEG e reprodução autorizada implantadas. Sem alteração das concessões de acesso.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {

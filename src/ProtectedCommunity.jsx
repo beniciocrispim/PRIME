@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { Check, ChevronRight, Dumbbell, EyeOff, Heart, HeartHandshake, Leaf, Plus, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Trash2, UsersRound } from 'lucide-react'
 import { Head, Icon, Modal, useApp } from './ui.jsx'
 import { ask, demo, reason, sb } from './store.js'
+import {CommunityMediaFeed} from './CommunityMedia.jsx'
 import { CommunityStories } from './CommunityChannels.jsx'
 import { communityTopics } from './topics.js'
 import './community.css'
@@ -22,9 +23,9 @@ function errorText(e) {
   if(e?.message==='community_unavailable') return 'Esta publicação não está mais disponível. Atualize o feed.'
   return reason(e)
 }
-export function ProtectedCommunity({embedded=false,initialCompose=false,initialTopic=''}={}) {
+export function ProtectedCommunity({embedded=false,initialCompose=false,initialTopic='',initialMediaCompose=false}={}) {
   const {go,hub,notify,confirm,page} = useApp()
-  const [filter,setFilter]=useState(communityTopics.some(x=>x.id===initialTopic)?initialTopic:''),[selectedTopic,selectTopic]=useState(communityTopics.some(x=>x.id===initialTopic)?initialTopic:'')
+  const [communityTab,setCommunityTab]=useState(initialMediaCompose?'media':'achievements'),[filter,setFilter]=useState(communityTopics.some(x=>x.id===initialTopic)?initialTopic:''),[selectedTopic,selectTopic]=useState(communityTopics.some(x=>x.id===initialTopic)?initialTopic:'')
   const [feed,setFeed] = useState(null), [loading,setLoading]=useState(true), [error,setError]=useState(''),
     [compose,setCompose]=useState(!!initialCompose),[milestone,setMilestone]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('')
   const alive=useRef(false), sequence=useRef(0), working=useRef(false)
@@ -55,11 +56,13 @@ export function ProtectedCommunity({embedded=false,initialCompose=false,initialT
   const posts=Array.isArray(feed?.posts)?feed.posts:[]
   return <section className={embedded?"stack communitySafe":"slim stack communitySafe"}>
     {!embedded&&<Head title="Conquistas da comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>}
-    <p className="net-community-explainer">Descubra conquistas e incentive outras pessoas sem expor sua identidade. Participe sem aprovação adicional: as publicações mostram apenas o dia, a conquista, o assunto e os apoios.</p>
+    <p className="net-community-explainer">Descubra conquistas e fotos e vídeos da comunidade sem expor sua identidade. Conquistas usam mensagens prontas; mídias compartilhadas precisam de preparação e revisão.</p>
     <div className="communityNav" role="group" aria-label="Navegação da comunidade">
-      <button aria-pressed={true} onClick={()=>setFilter('')}>Conquistas</button>
+      <button aria-pressed={communityTab==='achievements'} onClick={()=>setCommunityTab('achievements')}>Conquistas</button>
+      <button aria-pressed={communityTab==='media'} onClick={()=>setCommunityTab('media')}>Fotos e vídeos</button>
       <button onClick={()=>go('shorts')}>Meus vídeos</button>
     </div>
+    {communityTab==='media'?<CommunityMediaFeed initialCompose={initialMediaCompose}/>:<>
     <CommunityStories/>
     <div className="stack communityTopicExplore">
       <div className="row spread"><h2>Explorar assuntos</h2><Icon icon={RefreshCw} label="Atualizar comunidade" disabled={loading||busy} onClick={refresh}/></div>
@@ -88,6 +91,7 @@ export function ProtectedCommunity({embedded=false,initialCompose=false,initialT
         </article>
       })}</div>}
 
+    </>}
     {!embedded&&(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Rede de amigos<ChevronRight/></button>}
     {compose&&<Modal title="Compartilhar conquista" onClose={()=>!busy&&setCompose(false)} lock={busy}>
       <p>Escolha o que você quer compartilhar. Apenas uma conquista por dia.</p>

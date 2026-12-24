@@ -54,5 +54,5 @@ function StoryAudienceChooser({eligible,onChoose,onBack}){
  ]
  return <section className="stack slim prime-story-audience"><Head title="Criar story" kicker="Etapa 1 · Audiência" back={onBack}/><p>Quem deve ver seu story? Escolha primeiro a audiência; só depois prepare seu conteúdo.</p>
  <div className="prime-story-audience-options" role="group" aria-label="Escolher audiência">{options.map(option=><button type="button" className="prime-story-audience-option" key={option.id} disabled={option.disabled} onClick={()=>onChoose(option.id)}><span className="prime-story-audience-icon"><option.icon/></span><span><b>{option.title}</b><small>{option.detail}</small><em>{option.badge}</em></span>{!option.disabled?<ChevronRight aria-hidden="true"/>:<Lock aria-hidden="true"/>}</button>)}</div>
- <div className="prime-story-audience-note"><ShieldCheck size={18}/><small>Seu conteúdo privado nunca é compartilhado automaticamente. Vídeos e fotos próprios não podem ser publicados na comunidade anônima.</small></div></section>
+ <div className="prime-story-audience-note"><ShieldCheck size={18}/><small>Seu conteúdo privado nunca é compartilhado automaticamente. A comunidade aceita apenas conteúdo que preserve a privacidade dos membros.</small></div></section>
 }

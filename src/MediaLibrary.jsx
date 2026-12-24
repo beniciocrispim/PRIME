@@ -4,6 +4,7 @@ import {useApp, Modal, download} from './ui.jsx'
 import {sb, ask} from './store.js'
 import {MediaCreator} from './MediaCreator.jsx'
 import {VideoPublicationStatus} from './VideoReview.jsx'
+import {CommunityMediaStatus} from './CommunityMedia.jsx'
 import {PrivateMediaCarousel,useAssetSource} from './MediaPlayback.jsx'
 import {loadMedia,loadPendingMedia,downloadMedia,removeMedia} from './MediaStore.js'
 import {listDrafts,removeDraft} from './MediaCache.js'
@@ -68,6 +69,7 @@ export function PrivateMediaGrid({kind='all',refreshKey=0}){
       {edit?<label>Legenda<textarea maxLength={1000} value={caption} onChange={e=>setCaption(e.target.value)}/><button disabled={busy} onClick={editCaption} className="primary">Salvar legenda</button></label>:<>{view.caption&&<p className="prime-media-caption">{view.caption}</p>}<small>{new Date(view.created_at).toLocaleDateString('pt-BR')}</small></>}
       <div className="wrap">{sb&&<button type="button" className="soft" onClick={()=>setEdit(true)}><PenLine size={17}/> Editar legenda</button>}{view.assets?.map((asset,i)=><button key={asset.id} type="button" className="soft" onClick={async()=>{try{const blob=asset.blob||await downloadMedia(asset);download('PRIME-'+(i+1)+'.'+(asset.mime==='image/jpeg'?'jpg':asset.mime==='video/mp4'?'mp4':'webm'),blob,asset.mime)}catch(e){setError(mediaError(e))}}}><Download size={17}/> Arquivo {view.assets.length>1?i+1:''}</button>)}<button className="link danger" onClick={()=>erase(view)}><Trash2 size={17}/> Excluir</button></div>
       {view.assets?.length===1&&view.assets[0].mime?.startsWith('video/')&&<VideoPublicationStatus key={view.id} item={view} asset={view.assets[0]} refreshKey={refreshKey}/>}
+      {view.assets?.length===1&&<CommunityMediaStatus key={view.id+'-community'} item={view} asset={view.assets[0]}/>}
       {actionError&&<p role="alert" className="danger">{actionError}</p>}
     </Modal>}
   </section>
