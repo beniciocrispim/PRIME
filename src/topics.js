@@ -7,3 +7,9 @@ export function topicFeed(posts,{interests=[],muted=[],query='',rank=false}={}){
  const selected=new Set(interests.map(topicNormalize)),hidden=new Set(muted.map(topicNormalize)),term=topicNormalize(query)
  return posts.map(post=>({post,tags:hashtags(post.body)})).filter(({tags})=>!tags.some(t=>hidden.has(t))&&(!term||tags.includes(term))).sort((a,b)=>rank&&!term?(Number(b.tags.some(t=>selected.has(t)))-Number(a.tags.some(t=>selected.has(t)))||chronological(a.post,b.post)):chronological(a.post,b.post)).map(x=>x.post)
 }
+// Limited anonymous preset topic catalog; no user-provided tags or health claims.
+export const communityTopics=Object.freeze([
+ {id:'treino',label:'Treino'},{id:'peito',label:'Peito'},{id:'costas',label:'Costas'},
+ {id:'pernas',label:'Pernas'},{id:'ombros',label:'Ombros'},{id:'cardio',label:'Cardio'},
+ {id:'mobilidade',label:'Mobilidade'},{id:'recuperacao',label:'Recuperação'},{id:'habitos',label:'Hábitos'}
+])

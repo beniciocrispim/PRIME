@@ -1,10 +1,19 @@
-import React from 'react'
-import { ArrowRight, Check, ChevronRight, Activity, Dumbbell, Images, LockKeyhole, ChartNoAxesCombined, UsersRound, CalendarDays, Search, PlayCircle } from 'lucide-react'
+import React, { useState } from 'react'
+import { ArrowRight, Check, ChevronRight, Activity, Dumbbell, Images, LockKeyhole, ChartNoAxesCombined, UsersRound, CalendarDays, Share2 } from 'lucide-react'
 import { Brand } from './ui.jsx'
 import { Terms, PublicLinks } from './Community.jsx'
 import './welcome.css'
 
 export function StartScreen({ onSignIn, onSignUp, onDemo, signedIn=false }) {
+  const [sharing,setSharing]=useState('')
+  async function share(){
+    const url=location.origin+'/conheca'
+    try{
+      if(navigator.share)await navigator.share({title:'Conheça o PRIME',text:'Treine, registre e acompanhe sua evolução.',url})
+      else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setSharing('Link copiado!')}
+      else setSharing(url)
+    }catch(e){if(e?.name!=='AbortError')setSharing(url)}
+  }
   return <main className="prime-landing" aria-labelledby="prime-start-title">
     <header className="landing-header">
       <Brand/>
@@ -19,6 +28,8 @@ export function StartScreen({ onSignIn, onSignUp, onDemo, signedIn=false }) {
           <button className="primary" onClick={onSignUp}>{signedIn?'Abrir meu PRIME':'Criar conta grátis'} <ArrowRight size={19}/></button>
           <button className="secondary" onClick={onSignIn}>{signedIn?'Entrar no app':'Já tenho conta'}</button>
         </div>
+        <button type="button" className="link landing-preview-link" onClick={share}><Share2 size={17}/> Compartilhar PRIME</button>
+        {sharing&&<small role="status">{sharing}</small>}
         {onDemo && <button className="link landing-preview-link" onClick={onDemo}>Explorar demonstração <ChevronRight size={16}/></button>}
         <div className="landing-promise"><LockKeyhole size={16}/><span>Você controla seus registros e sua privacidade.</span></div>
       </section>

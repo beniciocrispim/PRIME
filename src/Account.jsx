@@ -347,6 +347,11 @@ export function Profile({ edit=false }) {
     try {if(navigator.share)await navigator.share({title:'Perfil PRIME',text:'Meu perfil no PRIME',url});else {await navigator.clipboard.writeText(url);notify('Link do perfil copiado')}}
     catch(e){if(e?.name!=='AbortError')notify('Não foi possível compartilhar.')}
   }
+  async function shareApp(){
+    const url=location.origin+'/conheca'
+    try {if(navigator.share)await navigator.share({title:'Conheça o PRIME',text:'Treine, registre e evolua com o PRIME.',url});else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);notify('Link de divulgação copiado')}else open('invite')}
+    catch(e){if(e?.name!=='AbortError')open('invite')}
+  }
   const settingsRow=(Glyph,label,desc,fn)=><button type="button" className="profile-setting-row" onClick={fn}><Glyph size={20}/><span><b>{label}</b>{desc&&<small>{desc}</small>}</span><ChevronRight size={18}/></button>
   return (
     <div className="stack slim prime-profile">
@@ -370,6 +375,7 @@ export function Profile({ edit=false }) {
       {profileTab==='shorts'&&<><h3>Meus curtos</h3><PrivateMediaGrid kind="short"/></>}
       {profileTab==='stories'&&<><h3>Minhas histórias</h3><PrivateMediaGrid kind="story"/></>}
       {profileTab==='saved'&&(allowed?<SavedPosts/>:<div className="dm-empty"><Bookmark size={32}/><h3>Suas publicações salvas</h3><p>Você poderá salvar as publicações que tiver permissão para ver na rede social. Seu conteúdo particular continua nas suas coleções.</p><button className="secondary" onClick={()=>setProfileTab('private')}>Minhas coleções</button></div>)}
+      {modal==='invite'&&<Modal title="Convidar pessoas" onClose={close}><label>Link público<input readOnly value={location.origin+'/conheca'} onFocus={e=>e.target.select()}/></label><small>O link não concede acesso à sua conta.</small><button className="primary" onClick={close}>Concluir</button></Modal>}
       {modal==='settings'&&<Modal title="Configurações" onClose={close}>
         <div className="profile-settings-list">
           {settingsRow(UserRound,'Conta e perfil','Nome, bio e visibilidade',()=>open('edit'))}
@@ -380,6 +386,7 @@ export function Profile({ edit=false }) {
           {settingsRow(Bell,'Notificações',null,()=>{close();go('alerts')})}
           {settingsRow(LockKeyhole,'Privacidade e dados','Backup e exclusão de conta',()=>open('data'))}
           {settingsRow(CircleHelp,hub.permissions?.moderator?'Moderação e suporte':'Ajuda e suporte',null,()=>{close();go('support')})}
+          {settingsRow(Share2,'Convidar pessoas','Compartilhar o link público do PRIME',shareApp)}
           {settingsRow(Users,'Academias e grupos',null,()=>{close();go('clubs')})}
           {settingsRow(HeartPulse,'Saúde',null,()=>{close();go('health')})}
         </div>

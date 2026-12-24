@@ -110,3 +110,9 @@ body .communityMilestone{background:#20281d;min-height:115px}
 @keyframes reelPulse{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
 @media(prefers-reduced-motion:reduce){.primeReel .storySticker{animation:none}}
 @media(max-width:820px){body .mobileNav button.nav-social,body .mobileNav button:nth-child(n){width:20%;max-width:none}}
+
+.communityTopicRail{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.communityTopicRail button{background:var(--card);color:var(--text);border:1px solid var(--edge);padding:8px 12px;min-height:42px;font-size:.85rem}
+.communityTopicRail button[aria-pressed=true]{border-color:var(--lime);color:var(--lime);background:var(--tint)}
+.communityTag{justify-self:start;background:transparent;color:var(--lime);font-weight:700;min-height:44px;padding:0 10px;border:1px solid var(--edge)}
+.communityTopicExplore small{color:var(--muted)}

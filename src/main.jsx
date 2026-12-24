@@ -100,7 +100,7 @@ function Main() {
     if (demo) save(demoKey, u || '')
     setUser(u || '')
     setEntry('welcome')
-    if(!u)history.replaceState(null,'',location.pathname+location.search)
+    if(!u)history.replaceState(null,'','/')
   }
   useEffect(()=>{const update=()=>setPublicPage(['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):'');window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[])
   useEffect(() => {
@@ -136,7 +136,7 @@ function Main() {
   const backPublic=()=>{history.replaceState(null,'',location.pathname+location.search);setPublicPage('')}
   if(recovery)return <Login key="recovery" recovery={true} initialMode={entry} onRecover={()=>{recover(false);history.replaceState(null,'',location.pathname+location.search)}} close={()=>setEntry('welcome')}/>
   if(entryPath==='/conheca') {
-    return <><div hidden={!!publicPage}><StartScreen onSignUp={()=>location.assign('/cadastro')} onSignIn={()=>location.assign('/entrar')} signedIn={!!id}/></div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
+    return <><div hidden={!!publicPage}><StartScreen onSignUp={()=>location.assign(id?'/app':'/cadastro')} onSignIn={()=>location.assign(id?'/app':'/entrar')} signedIn={!!id}/></div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
   }
   if(!id) {
     let content
