@@ -1,4 +1,4 @@
--- PRIME 2.1.0 | Somente para instalações da versão 1.
+-- PRIME 2.1.1 | Somente para instalações da versão 1.
 begin;
 -- PRIME 2.0. Somente se a versão 1 já estiver instalada.
 

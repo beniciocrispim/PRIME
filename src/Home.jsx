@@ -55,7 +55,7 @@ export function Hero({ p, label, children }) {
 }
 export function Schedule({ day, onClose, initial }) {
   const { data, patch, plans, notify } = useApp()
-  const [week, set] = useState(data.week.map((v, i) => (i === day && initial ? initial : v)))
+  const [week, set] = useState(data.week.map((v, i) => (i === day && initial ? initial : plans.some(p=>p.id===v)?v:'')))
   const [times, slots] = useState(data.times || Array(7).fill(''))
   return (
     <Modal title="Minha semana" onClose={onClose}>
@@ -159,7 +159,7 @@ export function Home() {
                 {records[i].length ? (
                   <Check size={15} strokeWidth={3} />
                 ) : (
-                  <i className={data.week[i] ? 'dot' : ''} />
+                  <i className={plans.some(p=>p.id===data.week[i]) ? 'dot' : ''} />
                 )}
               </button>
             ))}
@@ -215,8 +215,8 @@ export function Home() {
                   Criar treino
                 </button>
               )}
-              <button className="secondary" onClick={() => go('plans')}>
-                Escolher treino <ArrowRight />
+              <button className="secondary" onClick={() => go('plans',{tab:'mine'})}>
+                {plans.length?'Escolher treino':'Importar ou abrir biblioteca'} <ArrowRight />
               </button>
             </div>
           )}

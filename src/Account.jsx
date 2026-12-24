@@ -1,7 +1,8 @@
 import { PhotoPicker } from './PhotoPicker.jsx'
 import { Choice } from './Choice.jsx'
-import { Terms, Benefits } from './Community.jsx'
-import React, { useState } from 'react'
+import { Terms, Benefits, PublicLinks } from './Community.jsx'
+import hero from './art/welcome.webp'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   Check,
   LogOut,
@@ -10,6 +11,8 @@ import {
   MapPin,
   ArrowRight,
   ArrowLeft,
+  MailCheck,
+  ShieldCheck,
   Trash2,
   ArrowDownToLine,
   Users,
@@ -23,11 +26,11 @@ import { sb, demo, ask, reason, sample, resetSample, profileWrite, erase } from 
 
 export function Welcome({ children }) {
   return (
-    <div className="welcome">
+    <div className="welcome auth-shell">
       <section>
+        <img className="auth-cover-photo" src={hero} alt=""/>
         <Brand />
-        <div className="auth-brand-art" aria-hidden="true"><i/><i/><i/></div>
-        <div className="auth-intro"><h1>Treine.<br/><span className="lime">Evolua.</span></h1><p>Seu treino, seus amigos, sua evolução.</p></div>
+        <div className="auth-intro"><h1>Seu treino.<br/><span className="lime">Sua evolução.</span></h1><p>Continue sua rotina no PRIME.</p></div>
       </section>
       <div className="card stack">{children}</div>
     </div>
@@ -37,127 +40,94 @@ export function Login({ recovery, initialMode, onRecover, close }) {
   const [mode, set] = useState(recovery ? 'nova' : initialMode === 'criar' ? 'criar' : 'login'),
     [email, setEmail] = useState(''),
     [password, pass] = useState(''),
+    [repeat, setRepeat] = useState(''),
+    [accepted, accept] = useState(false),
     [show, see] = useState(false),
     [msg, say] = useState(''),
-    [busy, wait] = useState(false)
-  const title = {
-    login: 'Entrar',
-    nova: 'Salvar nova senha',
-    criar: 'Criar conta',
-    reset: 'Recuperar senha',
-  }
+    [busy, wait] = useState(false),
+    [eligibleAt, setEligibleAt] = useState(0),
+    [now, setNow] = useState(Date.now())
+  const busyRef=useRef(false)
+  const remaining=Math.max(0,Math.ceil((eligibleAt-now)/1000))
+  useEffect(()=>{
+    if(mode!=='confirmar' || !remaining)return
+    const t=setInterval(()=>setNow(Date.now()),1000)
+    return ()=>clearInterval(t)
+  },[mode,remaining>0])
+  const title={login:'Entrar',nova:'Salvar nova senha',criar:'Criar conta',reset:'Recuperar senha',confirmar:'Confira seu e-mail',recuperado:'Senha atualizada'}
+  const strength=mode==='criar'||mode==='nova'
   function change(m) {
-    set(m)
-    say('')
-    pass('')
+    set(m);say('');pass('');setRepeat('');see(false);accept(false)
   }
+  function cooldown(){const t=Date.now();setNow(t);setEligibleAt(t+60000)}
+  function lock(){if(busyRef.current)return false;busyRef.current=true;wait(true);return true}
+  function unlock(){busyRef.current=false;wait(false)}
   async function submit(e) {
     e.preventDefault()
-    wait(true)
+    if(demo||!lock())return
     say('')
     try {
-      const creds = { email: email.trim(), password }
-      const address = location.origin + '/'
-      if (mode === 'login') await ask(sb.auth.signInWithPassword(creds))
-      if (mode === 'criar') {
-        const res = await ask(
-          sb.auth.signUp({
-            ...creds,
-            options: { emailRedirectTo: address, data: { terms_version: '2.0.0' } },
-          }),
-        )
-        if (!res.session) {
-          change('login')
-          say('Confira seu e-mail para confirmar o cadastro.')
-        }
+      if(strength&&password!==repeat){say('As senhas precisam ser iguais.');return}
+      if(mode==='criar'&&!accepted){say('Leia e aceite os termos para criar sua conta.');return}
+      const creds={email:email.trim(),password},address=location.origin+'/'
+      if(mode==='login')await ask(sb.auth.signInWithPassword(creds))
+      if(mode==='criar'){
+        const res=await ask(sb.auth.signUp({...creds,options:{emailRedirectTo:address,data:{terms_version:'2.0.0'}}}))
+        if(!res.session){change('confirmar');cooldown()}
       }
-      if (mode === 'reset') {
-        await ask(sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: address }))
-        change('login')
-        say('Se houver uma conta, você receberá o link por e-mail.')
+      if(mode==='reset'){
+        await ask(sb.auth.resetPasswordForEmail(email.trim(),{redirectTo:address}))
+        change('login');say('Se houver uma conta, você receberá o link de recuperação por e-mail.')
       }
-      if (mode === 'nova') {
-        await ask(sb.auth.updateUser({ password }))
-        onRecover()
+      if(mode==='nova'){
+        await ask(sb.auth.updateUser({password}));change('recuperado')
       }
-    } catch (e) {
-      say(reason(e))
-    } finally {
-      wait(false)
-    }
+    }catch(e){
+      // Do not confirm that an address belongs to another user.
+      if(mode==='criar'&&(/already|registered/i.test(e?.message||'')||e?.code==='user_already_exists')){change('confirmar');cooldown()}
+      else say(reason(e))
+    }finally{unlock()}
   }
-  return (
-    <Welcome>
-      {!recovery && <button type="button" className="auth-back" onClick={close}><ArrowLeft size={19}/> Voltar</button>}
+  async function resend() {
+    if(demo||remaining||!lock())return
+    say('')
+    try{await ask(sb.auth.resend({type:'signup',email:email.trim(),options:{emailRedirectTo:location.origin+'/'}}));say('Se o cadastro estiver pendente, enviaremos um novo link.');cooldown()}
+    catch(e){say(reason(e));cooldown()}
+    finally{unlock()}
+  }
+  return <Welcome>
+      {!recovery&&<button type="button" className="auth-back" disabled={busy} onClick={close}><ArrowLeft size={19}/> Voltar</button>}
       <h2 className="login-title">{title[mode]}</h2>
-      {demo && (
-        <p>
-          Prévia da tela de acesso. As contas por e-mail serão ativadas com o Supabase. Use um
-          perfil de teste para explorar.
-        </p>
-      )}
-      <form onSubmit={submit} className="stack">
-        {mode === 'criar' && (
-          <label className="row">
-            <input style={{ width: 22 }} required type="checkbox" />
-            Li os termos e a política de privacidade
-          </label>
-        )}
-        {mode !== 'nova' && (
-          <label>
-            E-mail
-            <input
-              autoComplete="email"
-              disabled={demo}
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="seu@email.com"
-            />
-          </label>
-        )}
-        {mode !== 'reset' && (
-          <label>
-            {mode === 'nova' ? 'Nova senha' : 'Senha'}
-            <span className="row">
-              <input
-                type={show ? 'text' : 'password'}
-                disabled={demo}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => pass(e.target.value)}
-                placeholder="Pelo menos 8 caracteres"
-                minLength={8}
-                maxLength={128}
-                required
-              />
-              <Icon
-                label={show ? 'Ocultar senha' : 'Mostrar senha'}
-                icon={show ? EyeOff : Eye}
-                onClick={() => see(!show)}
-              />
-            </span>
-          </label>
-        )}
-        {mode === 'login' && (
-          <button type="button" className="link" onClick={() => change('reset')}>
-            Esqueci minha senha
-          </button>
-        )}
-        {msg && <p role="status">{msg}</p>}
-        <button className="primary" disabled={busy || demo}>
-          {busy ? 'Aguarde…' : title[mode]} <ArrowRight />
-        </button>
-      </form>
-      {mode !== 'nova' && (
-        <button className="secondary" onClick={() => change(mode === 'login' ? 'criar' : 'login')}>
-          {mode === 'login' ? 'Criar conta' : 'Voltar para entrar'}
-        </button>
-      )}
-      <Terms />
+      {demo&&<p>Prévia da tela de acesso. Use um perfil de teste para explorar.</p>}
+      {mode==='confirmar'?<div className="auth-state stack">
+        <span className="auth-state-icon"><MailCheck/></span>
+        <p>Se o cadastro estiver pendente, você receberá um link para confirmar este endereço:</p><b className="auth-email">{email.trim()}</b>
+        <small>Confira também as pastas Spam e Promoções. Não recebeu o e-mail? Aguarde um minuto para tentar novamente.</small>
+        {msg&&<p role="status">{msg}</p>}
+        <button type="button" className="primary" disabled={busy||remaining>0||demo} onClick={resend}>{remaining?'Reenviar em '+remaining+' s':'Reenviar confirmação'}</button>
+        <button type="button" className="secondary" disabled={busy} onClick={()=>change('criar')}>Corrigir e-mail</button>
+        <button type="button" className="link" disabled={busy} onClick={()=>change('login')}>Já confirmei, entrar</button>
+      </div>:mode==='recuperado'?<div className="auth-state stack">
+        <span className="auth-state-icon"><ShieldCheck/></span><p>Sua nova senha foi salva. Você já pode continuar usando o PRIME.</p>
+        <button type="button" className="primary" onClick={onRecover}>Continuar <ArrowRight/></button>
+      </div>:<>
+        <form onSubmit={submit} className="stack auth-form">
+          {mode!=='nova'&&<label>E-mail<input autoComplete="email" disabled={demo||busy} type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="seu@email.com"/></label>}
+          {mode!=='reset'&&<label>{mode==='nova'?'Nova senha':'Senha'}<span className="row">
+            <input type={show?'text':'password'} disabled={demo||busy} autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>pass(e.target.value)} placeholder={strength?'Pelo menos 8 caracteres':'Sua senha'} minLength={strength?8:undefined} maxLength={128} required/>
+            <Icon label={show?'Ocultar senha':'Mostrar senha'} icon={show?EyeOff:Eye} onClick={()=>see(!show)}/>
+          </span></label>}
+          {strength&&<label>Confirme a senha<input type={show?'text':'password'} disabled={demo||busy} autoComplete="new-password" minLength={8} maxLength={128} value={repeat} onChange={e=>setRepeat(e.target.value)} required placeholder="Repita a senha"/></label>}
+          {mode==='criar'&&<label className="prime-check"><input type="checkbox" required checked={accepted} disabled={busy} onChange={e=>accept(e.target.checked)}/><span>Li e aceito os termos e a política de privacidade abaixo.</span></label>}
+          {mode==='login'&&<button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Esqueci minha senha</button>}
+          {msg&&<p role="status" className="auth-message">{msg}</p>}
+          <button className="primary" disabled={busy||demo}>{busy?'Aguarde…':title[mode]} <ArrowRight/></button>
+        </form>
+        {mode!=='nova'&&<button className="secondary" disabled={busy} onClick={()=>change(mode==='login'?'criar':'login')}>{mode==='login'?'Criar conta':'Voltar para entrar'}</button>}
+      </>}
+      <Terms/>
+      <PublicLinks/>
     </Welcome>
-  )
 }
 async function shrink(file) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10000000) throw Error()
@@ -479,7 +449,7 @@ export function Profile() {
         <button className="secondary" onClick={() => go('support')}>
           {hub.permissions?.moderator ? 'Moderação e indicadores' : 'Suporte e privacidade'}
         </button>
-        <small>PRIME 2.1.0 · Treino essencial gratuito</small>
+        <small>PRIME 2.1.1 · Treino essencial gratuito</small>
         <div className="profileNav">
           {[
             ['alerts', 'Notificações'],

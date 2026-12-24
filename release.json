@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.1.1",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,12 +14,25 @@
   },
   "observations": {
     "date": "2026-12-23",
-    "database": "Oito migrações aplicadas. 28/28 tabelas com RLS; bucket privado; quatro tabelas Realtime. Banco vazio pós-QA.",
-    "auth": "Login, senha incorreta, identidade e renovação de sessão verificados via SDK para três contas sintéticas; entrega e recuperação de e-mail pendentes.",
-    "security": "Modo protegido, amizade, cofre, revisões e isolamento de A/B/C e Storage verificados; falta matriz exaustiva em aparelhos.",
-    "social": "Mensagem, Realtime, recibo, aviso, story direcionado, agenda e grupo testados; fluxo por interface e push ainda pendentes.",
-    "cleanup": "Exclusão de B preservou perfil e cofre de A; 28 tabelas, Auth e bucket vazios após QA.",
-    "local": "24 testes aprovados; build conectado e revisão local gerados.",
-    "pending": "As evidências de liberação completa continuam vazias até concluir todos os ensaios de cada requisito."
+    "scope": "Registro privado de treino. Acesso social e conteúdo editorial mantêm as restrições de produção.",
+    "database": "Sem migração neste lote. A auditoria de 2.1 informou 10 migrações e 28 tabelas com RLS.",
+    "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
+    "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
+    "social": "Acesso social continua condicionado à autorização no servidor. Push continua dependente de configuração do provedor.",
+    "local": "Testes adicionais do importador e build de produção; evidências completas continuam pendentes.",
+    "pending": "Não liberar publicamente a comunidade ou conteúdo editorial sem verificar todos os requisitos."
+  },
+  "historicalObservations": {
+    "version": "2.0.0",
+    "observations": {
+      "date": "2026-12-23",
+      "database": "Oito migrações aplicadas. 28/28 tabelas com RLS; bucket privado; quatro tabelas Realtime. Banco vazio pós-QA.",
+      "auth": "Login, senha incorreta, identidade e renovação de sessão verificados via SDK para três contas sintéticas; entrega e recuperação de e-mail pendentes.",
+      "security": "Modo protegido, amizade, cofre, revisões e isolamento de A/B/C e Storage verificados; falta matriz exaustiva em aparelhos.",
+      "social": "Mensagem, Realtime, recibo, aviso, story direcionado, agenda e grupo testados; fluxo por interface e push ainda pendentes.",
+      "cleanup": "Exclusão de B preservou perfil e cofre de A; 28 tabelas, Auth e bucket vazios após QA.",
+      "local": "24 testes aprovados; build conectado e revisão local gerados.",
+      "pending": "As evidências de liberação completa continuam vazias até concluir todos os ensaios de cada requisito."
+    }
   }
 }

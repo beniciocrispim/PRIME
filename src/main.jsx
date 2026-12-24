@@ -1,5 +1,5 @@
 import { Gallery } from './Gallery.jsx'
-import { ACCESS_REQUEST, Clubs, Room, Support } from './Community.jsx'
+import { ACCESS_REQUEST, Clubs, Room, Support, PublicInfo } from './Community.jsx'
 import { mergeRecords } from './sync.js'
 import { remoteCopy, table, ask } from './store.js'
 import { Search } from 'lucide-react'
@@ -70,12 +70,14 @@ function Main() {
   const [id, setUser] = useState(() => (demo ? read(demoKey, 'alex') : undefined)),
     [recovery, recover] = useState(initialRecovery),
     [entry, setEntry] = useState('welcome'),
+    [publicPage,setPublicPage]=useState(()=>['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):''),
     [error, fail] = useState('')
   function switchUser(u) {
     if (demo) save(demoKey, u || '')
     setUser(u || '')
     setEntry('welcome')
   }
+  useEffect(()=>{const update=()=>setPublicPage(['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):'');window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[])
   useEffect(() => {
     if (!sb) return
     const { data } = sb.auth.onAuthStateChange((event, s) => {
@@ -105,23 +107,17 @@ function Main() {
     )
   if (error) return <Oops what={error} />
   if (id === undefined) return <Loading />
-  if (!id && demo && !recovery && entry === 'demo')
-    return (
-      <Welcome>
-        <h2>Perfis de teste</h2>
-        <Accounts
-          onSelect={switchUser}
-          onCreate={() => switchUser(uid())}
-          login={() => setEntry('login')}
-        />
-        <button className="link" onClick={() => setEntry('welcome')}>Voltar à tela inicial</button>
-      </Welcome>
-    )
-  if (recovery || (!id && ['login', 'criar'].includes(entry)))
-    return <Login key={recovery ? 'recovery' : entry} recovery={recovery} initialMode={entry} onRecover={() => recover(false)} close={() => setEntry('welcome')} />
-  if (!id)
-    return <StartScreen onSignUp={() => setEntry('criar')} onSignIn={() => setEntry('login')} onDemo={demo ? () => setEntry('demo') : undefined} />
-  return <Loader key={id} id={id} switchUser={switchUser} />
+  const backPublic=()=>{history.replaceState(null,'',location.pathname+location.search);setPublicPage('')}
+  if(recovery)return <Login key="recovery" recovery={true} initialMode={entry} onRecover={()=>recover(false)} close={()=>setEntry('welcome')}/>
+  if(!id) {
+    let content
+    if(demo&&entry==='demo')content=<Welcome><h2>Perfis de teste</h2><Accounts onSelect={switchUser} onCreate={()=>switchUser(uid())} login={()=>setEntry('login')}/><button className="link" onClick={()=>setEntry('welcome')}>Voltar à tela inicial</button></Welcome>
+    else if(['login','criar'].includes(entry))content=<Login key={entry} initialMode={entry} onRecover={()=>recover(false)} close={()=>setEntry('welcome')}/>
+    else content=<StartScreen onSignUp={()=>setEntry('criar')} onSignIn={()=>setEntry('login')} onDemo={demo?()=>setEntry('demo'):undefined}/>
+    return <><div hidden={!!publicPage}>{content}</div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
+  }
+  return <><div hidden={!!publicPage}><Loader key={id} id={id} switchUser={switchUser}/></div>{publicPage&&<PublicInfo page={publicPage} onBack={backPublic}/>}</>
+
 }
 function Loading() {
   return (

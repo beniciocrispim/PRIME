@@ -80,7 +80,7 @@ export function Plans({ tab: initial }) {
       <div className="wrap controls">
         <Segments
           options={[
-            ['presets', 'Prontos'],
+            ['presets', reviewed ? 'Prontos' : 'Prontos em revisão'],
             ['mine', 'Meus treinos'],
           ]}
           value={tab}
@@ -114,7 +114,7 @@ export function Plans({ tab: initial }) {
         <Empty>
           {q
             ? 'Nenhuma ficha encontrada.'
-            : 'Crie uma ficha ou personalize um dos treinos prontos.'}
+            : reviewed ? 'Crie uma ficha ou personalize um dos treinos prontos.' : 'Crie sua primeira ficha ou importe o treino que já recebeu.'}
         </Empty>
       )}
     </div>

@@ -1,23 +1,26 @@
 import React, { Children, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, ChevronDown, X, Search } from 'lucide-react'
+import { norm } from './core.js'
 
 // A escolha fica dentro do visual do PRIME e funciona por toque ou teclado.
 // O contrato de onChange continua igual ao select usado nos formulários.
-export function Choice({ children, value, onChange, className = '', disabled, 'aria-label': ariaLabel, ...props }) {
+export function Choice({ children, value, defaultValue, onChange, className = '', disabled, 'aria-label': ariaLabel, ...props }) {
   const options = Children.toArray(children).filter(x => x?.type === 'option').map((x) => ({
     value: String(x.props.value ?? Children.toArray(x.props.children).join('')),
     text: x.props.children,
     disabled: !!x.props.disabled,
   }))
-  const selected = options.find(o => o.value === String(value ?? ''))
+  const [internal,setInternal]=useState(defaultValue ?? '')
+  const currentValue=value === undefined ? internal : value
+  const selected = options.find(o => o.value === String(currentValue ?? ''))
   const [open, setOpen] = useState(false)
   const [query, search] = useState('')
   const [label, setLabel] = useState(ariaLabel || '')
   const button = useRef(null), dialog = useRef(null), active = useRef(null)
   const uid = useId()
   const title = ariaLabel || label || 'Escolher opção'
-  const rows = options.filter(o => Children.toArray(o.text).join('').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))
+  const rows = options.filter(o => norm(Children.toArray(o.text).join('')).includes(norm(query)))
   useEffect(() => {
     const text = button.current?.closest('label')
     if (!ariaLabel && text) {
@@ -41,6 +44,7 @@ export function Choice({ children, value, onChange, className = '', disabled, 'a
   }
   function select(o) {
     if (o.disabled) return
+    if(value===undefined)setInternal(o.value)
     onChange?.({ target: { value: o.value }, currentTarget: { value: o.value } })
     close()
   }
@@ -66,8 +70,8 @@ export function Choice({ children, value, onChange, className = '', disabled, 'a
         <div className="row spread choice-head"><h2 id={uid}>{title}</h2><button type="button" className="icon" aria-label="Fechar seleção" onClick={close}><X /></button></div>
         {options.length > 8 && <label className="choice-search"><Search /><input aria-label="Buscar opção" value={query} onChange={e => search(e.target.value)} placeholder="Buscar" /></label>}
         <div role="radiogroup" aria-label={title} className="choice-options" ref={active}>
-          {rows.map((o,i) => <button type="button" role="radio" aria-checked={o.value === String(value ?? '')} disabled={o.disabled} className="choice-option" key={o.value + ':' + i} onClick={() => select(o)}>
-            <span>{o.text}</span><span className="choice-mark">{o.value === String(value ?? '') && <Check size={17}/>}</span>
+          {rows.map((o,i) => <button type="button" role="radio" aria-checked={o.value === String(currentValue ?? '')} disabled={o.disabled} className="choice-option" key={o.value + ':' + i} onClick={() => select(o)}>
+            <span>{o.text}</span><span className="choice-mark">{o.value === String(currentValue ?? '') && <Check size={17}/>}</span>
           </button>)}
           {!rows.length && <p className="choice-empty">Nenhuma opção encontrada.</p>}
         </div>

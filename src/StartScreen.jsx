@@ -1,7 +1,7 @@
 import React from 'react'
 import { ArrowRight, Dumbbell, ChartNoAxesCombined, CalendarDays } from 'lucide-react'
 import { Brand } from './ui.jsx'
-import { Terms } from './Community.jsx'
+import { Terms, PublicLinks } from './Community.jsx'
 import hero from './art/welcome.webp'
 import './welcome.css'
 
@@ -35,6 +35,7 @@ export function StartScreen({ onSignIn, onSignUp, onDemo }) {
           {onDemo && <button className="link" onClick={onDemo}>Explorar demonstração</button>}
         </div>
         <Terms/>
+        <PublicLinks/>
       </div>
     </main>
   )

@@ -169,18 +169,21 @@ export function PushSetting() {
   const { id, notify } = useApp()
   const [key, setKey] = useState(''),
     [enabled, set] = useState(false),
-    [busy, wait] = useState(false)
+    [busy, wait] = useState(false),
+    [availability,setAvailability]=useState('checking')
   useEffect(() => {
-    if (!supported()) return
+    if (!supported()) {setAvailability('unsupported');return}
+    let live=true
     fetch('/api/push')
-      .then((res) => res.json())
-      .then((v) => setKey(v.publicKey || ''))
-      .catch(() => {})
+      .then(async res=>({ok:res.ok,body:await res.json()}))
+      .then(({ok,body})=>{if(live){setKey(ok&&body.enabled!==false?body.publicKey||'':'');setAvailability(ok&&body.enabled!==false&&body.publicKey?'ready':'disabled')}})
+      .catch(()=>live&&setAvailability('unavailable'))
     navigator.serviceWorker
       .getRegistration()
       .then((reg) => reg?.pushManager.getSubscription())
       .then((sub) => set(!!sub && !!read(pushPref(id))))
       .catch(() => {})
+    return ()=>{live=false}
   }, [id])
   async function toggle() {
     if (busy) return
@@ -216,7 +219,7 @@ export function PushSetting() {
       <small>
         {demo
           ? 'Nesta demonstração, os avisos aparecem dentro do app.'
-          : 'Os avisos do sistema precisam de um navegador compatível e de Web Push configurado no servidor.'}
+          : availability==='checking'?'Verificando notificações do aparelho…':availability==='unsupported'?'Notificações do aparelho não são compatíveis com este navegador. Você continua recebendo avisos dentro do PRIME.':availability==='disabled'?'Notificações do aparelho ainda não estão ativadas pelo PRIME. Os avisos dentro do app continuam disponíveis.':'Não foi possível verificar as notificações do aparelho. Os avisos dentro do app continuam disponíveis.'}
       </small>
     )
   return (

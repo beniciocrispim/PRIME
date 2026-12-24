@@ -9,28 +9,138 @@ import {
   keyDay,
   volume,
 } from './core.js'
-export function parseWorkout(text, extra = []) {
-  const errors = [],
-    items = []
-  for (const line of text
-    .trim()
-    .split('\n')
-    .filter((x) => x.trim())) {
-    const m = line.trim().match(/^(.+?)\s+(\d+)\s*[x×]\s*(\d+)(?:\s*(?:a|-)\s*(\d+))?$/i)
-    const x = m && [...catalog, ...extra].find((t) => norm(t.name) === norm(m[1]))
-    if (
-      !x ||
-      +m[2] < 1 ||
-      +m[2] > 15 ||
-      +m[3] < 1 ||
-      +(m[4] || m[3]) > 9999 ||
-      +m[4] < +m[3] ||
-      items.length >= 35
-    )
-      errors.push(line)
-    else items.push(exercise(x, +m[2], +m[3], +(m[4] || m[3])))
+// Importa somente os dados escritos no roteiro. Sugestões de exercício nunca são escolhidas
+// silenciosamente quando há mais de uma variante possível.
+const normalizedName = (s) => norm(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+const stripMarkup = (s) => s.replace(/\*\*|__|`/g, '').trim()
+const aliases = {
+  'cadeira extensora': 'Cadeira extensora', 'leg horizontal': 'Leg press horizontal',
+  'triceps barra polia': 'Tríceps na polia com barra',
+  'triceps testa corda': 'Tríceps testa com corda', 'panturrilha smith': 'Panturrilha Smith',
+  'prancha frontal': 'Prancha isométrica frontal', 'prancha lateral': 'Prancha isométrica lateral',
+  'abdomem no chao': 'Abdominal no chão', 'abdomen no chao': 'Abdominal no chão',
+}
+function findExercise(name, all) {
+  const key = normalizedName(name)
+  const exact = all.filter(x => normalizedName(x.name) === key)
+  if (exact.length === 1) return {x:exact[0]}
+  if (exact.length > 1) return {suggestions:exact.map(x=>x.name)}
+  const alias = Object.hasOwn(aliases, key) ? aliases[key] : ''
+  if (alias) {
+    const matches=all.filter(x=>normalizedName(x.name)===normalizedName(alias))
+    if(matches.length===1)return {x:matches[0], alias:true}
   }
-  return { items, errors }
+  if(key.length<4)return {suggestions:[]}
+  const words=key.split(' ').filter(w=>!['no','na','de','com','em'].includes(w))
+  const candidates=all.filter(x=>words.every(w=>normalizedName(x.name).split(' ').some(t=>t===w)))
+  // Even a single partial match is a suggestion, not an inferred machine.
+  return {suggestions:candidates.slice(0,6).map(x=>x.name)}
+}
+function seconds(text) {
+  const t=norm(text).replace(/\s+/g,' ').trim()
+  const m=t.match(/^(?:(\d+)\s*(?:min(?:utos?)?|m))?\s*(?:(\d+)\s*(?:seg(?:undos?)?|s))?$/)
+  if(m && (m[1] || m[2])) return Number(m[1]||0)*60 + Number(m[2]||0)
+  if(/^\d+$/.test(t))return Number(t)
+  if(/^\d{1,2}:\d{2}$/.test(t)){const [a,b]=t.split(':').map(Number);return b<60?a*60+b:null}
+  return null
+}
+function readPrescription(body, selected) {
+  let t=stripMarkup(body).replace(/[–—−]/g,'-').trim()
+  let explicitRest=null, note='', sides=/\b(?:por|cada) lado\b/i.test(t)
+  t=t.replace(/\b(?:por|cada) lado\b/ig,'').trim()
+  // Preserve explicitly marked observations, never convert them into a prescribed intensity.
+  const tail=t.match(/(?:\s*[,;]\s*|\s+)(?:obs(?:erva[çc][ãa]o)?\.?\s*:?|nota\s*:?)\s*(.+)$/i)
+  if(tail){note=tail[1].trim();t=t.slice(0,tail.index).trim()}
+  const rest=t.match(/(?:\(?\s*(?:descanso|intervalo|pausa)\s*:?\s*([^()]+?)\s*\)?$|\(\s*(\d+\s*(?:min(?:utos?)?|m|seg(?:undos?)?|s)(?:\s*\d+\s*s)?)\s*\)$)/i)
+  if(rest){explicitRest=seconds(rest[1]||rest[2]);if(explicitRest===null||explicitRest<0||explicitRest>600)return {error:'Descanso inválido (0 a 600 s).'};t=t.slice(0,rest.index).trim().replace(/[,;:-]$/,'').trim()}
+  // Accept 3 x 12, 3 séries de 12, 3 séries: 15/12/8, and a single explicit time.
+  let m=t.match(/^(\d+)\s*(?:[x×✕]|s[eé]ries?\s*(?:de|:|x)?)\s*(.+)$/i)
+  let count=m?Number(m[1]):1, target=m?m[2].trim():t
+  if(!m && !/^\d+\s*(?:min(?:utos?)?|m|seg(?:undos?)?|s)$/i.test(target))return {error:'Informe séries e metas, por exemplo 3×8–12.'}
+  const unitMatch=target.match(/\s*(min(?:utos?)?|m|seg(?:undos?)?|s|reps?|repeti[çc][õo]es?)$/i)
+  let unit=selected.unit
+  if(unitMatch){
+    const u=norm(unitMatch[1]);const given=/^m/.test(u)?'min':/^s/.test(u)?'s':'rep'
+    if(given!==selected.unit)return {error:'A unidade da meta não corresponde à biblioteca. Confira o exercício.'}
+    unit=given;target=target.slice(0,unitMatch.index).trim()
+  }
+  if(!Number.isInteger(count)||count<1||count>15)return {error:'Use de 1 a 15 séries.'}
+  const parts=target.split(/[,/](?![^()]*\))/).map(v=>v.trim()).filter(Boolean)
+  if(parts.length>1 && parts.length!==count)return {error:'A quantidade de metas individuais não corresponde às séries.'}
+  const range=(v)=>{
+    const annotation=v.match(/\s*\(([^()]+)\)\s*$/)
+    const setNote=[note,annotation?.[1]?.trim()].filter(Boolean).join('; ')
+    if(setNote.length>120)return null
+    if(annotation)v=v.slice(0,annotation.index).trim()
+    const r=v.match(/^(\d+)\s*(?:[-]|a|até)?\s*(\d+)?$/i);if(!r)return null
+    // A separated number without a range separator is ambiguous.
+    if(r[2]&&!/[-]|\ba\b|até/i.test(v))return null
+    const min=Number(r[1]),max=Number(r[2]||r[1]);return min>=1&&max>=min&&max<=9999?{min,max,note:setNote}:null}
+  const vals=parts.map(range)
+  if(!parts.length||vals.some(v=>!v))return {error:'Meta inválida; use reps, faixa, segundos ou minutos.'}
+  if(note.length>120)return {error:'Observação acima de 120 caracteres; encurte sem perder informação.'}
+  if(sides && unit!=='rep')return {error:'Confira a indicação por lado da meta de tempo.'}
+  const sets=Array.from({length:count},(_,i)=>({...vals[parts.length===1?0:i]}))
+  return {item:{...exercise(selected,count),unit,sides:sides||!!selected.sides,rest:explicitRest??90,sets},defaultRest:explicitRest===null}
+}
+function dayTitle(line) {
+  const t=stripMarkup(line.replace(/^#{1,6}\s+/, '')).replace(/:$/,'').trim()
+  return /^(?:(?:segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado|domingo)(?:-feira)?(?:\b|\s)|(?:treino|dia)\s+(?:[a-z]|\d+)(?:\b|\s))/i.test(t) && !/\d+\s*[x×]\s*\d+/.test(t) ? t : null
+}
+const cellKind=(x)=>{
+  const s=normalizedName(x)
+  if(/^(exercicios?|movimento|aparelho|nome)$/.test(s))return 'name'
+  if(/^(series x reps|series e repeticoes|series reps|series x repeticoes|series repeticoes)$/.test(s))return 'combined'
+  if(/^series?$/.test(s))return 'sets'
+  if(/^(reps?|repeticoes|meta|tempo|duracao)$/.test(s))return 'target'
+  if(/^(descanso|intervalo|pausa)(?: |$)/.test(s))return 'rest'
+  if(/^(obs|observacao|observacoes|nota|notas|comentarios)$/.test(s))return 'note'
+  if(/^(n|numero|ordem|item)$/.test(s)||x.trim()==='#')return 'index'
+  return ''
+}
+export function parseWorkout(text, extra = []) {
+  const errors=[],rows=[],plans=[]
+  const all=[...catalog,...extra]
+  let current={name:'Treino importado',items:[],rows:[]},header=null,columns=[]
+  const finish=()=>{if(current.rows.length)plans.push(current)}
+  for(const [index, raw] of String(text||'').split(/\r?\n/).entries()){
+    const line=raw.trim()
+    if(!line||/^`{3}/.test(line)||/^[-*_]{3,}$/.test(line))continue
+    const day=dayTitle(line) || (/^#{1,6}\s+[^|]+$/.test(line) && !/\d+\s*[x×]\s*\d+/.test(line) ? stripMarkup(line.replace(/^#{1,6}\s+/,'')) : null)
+    if(day){finish();current={name:day.slice(0,60),items:[],rows:[]};header=null;continue}
+    const fail=(message,suggestions=[],nameColumn=null)=>{errors.push(raw);const row={index,raw,error:message,suggestions,nameColumn};rows.push(row);current.rows.push(row)}
+    let name='',body=''
+    if(line.includes('|')){
+      const cells=line.replace(/^\||\|$/g,'').split('|').map(stripMarkup)
+      if(cells.every(c=>/^:?-{2,}:?$/.test(c)))continue
+      const kind=cells.map(cellKind)
+      if(kind.includes('name')&&(kind.includes('combined')||kind.includes('target'))){header=kind;columns=cells;continue}
+      if(header){
+        if(cells.length!==header.length){fail('A linha tem mais ou menos colunas do que o cabeçalho.');continue}
+        const get=k=>cells[header.indexOf(k)]||''
+        name=get('name')
+        body=get('combined')||(get('sets')?get('sets')+'x':'')+get('target')
+        if(get('rest'))body+=' descanso '+get('rest')
+        const other=cells.map((c,i)=>!header[i]&&c&&c!=='-'?columns[i]+': '+c:'').filter(Boolean)
+        const note=[get('note'),...other].filter(Boolean).join('; ')
+        if(note)body+=' obs: '+note
+      } else {fail('Inclua cabeçalho Exercício, Séries e Repetições na tabela.');continue}
+    } else{
+      const t=stripMarkup(line.replace(/^\s*(?:[-*•▪]|\d+[.)])\s+/, ''))
+      const m=t.match(/^(.+?)(?:\s*[:–—-]\s*|\s+)(\d+\s*(?:[x×✕]\s*\d|s[eé]ries?\s*(?:de|:|x)?\s*\d|min(?:utos?)?\b|m\b|seg(?:undos?)?\b|s\b).*)$/i)
+      if(!m){fail('Não reconheci a estrutura. Informe exercício, séries e meta.');continue}
+      name=m[1].trim().replace(/[:–—-]$/,'').trim();body=m[2].trim()
+    }
+    const match=findExercise(name,all)
+    if(!match.x){fail('Escolha o nome exato da variante na biblioteca.',match.suggestions,line.includes('|')&&header?header.indexOf('name'):null);continue}
+    const result=readPrescription(body,match.x)
+    if(result.error){fail(result.error);continue}
+    if(current.items.length>=35){fail('Limite de 35 exercícios por ficha. Divida em mais dias.');continue}
+    const row={index,raw,item:result.item,alias:!!match.alias,defaultRest:result.defaultRest}
+    current.items.push(result.item);current.rows.push(row);rows.push(row)
+  }
+  finish()
+  return {items:plans.flatMap(x=>x.items),errors,plans,rows}
 }
 export function progress(history, x) {
   const pair = history

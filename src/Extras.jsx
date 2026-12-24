@@ -11,7 +11,7 @@ import {
   download,
 } from './ui.jsx'
 import { demo, network, reason } from './store.js'
-import { catalog, norm, num, estimates } from './core.js'
+import { catalog, norm, num, estimates, cleanPlan, uid, setLabel, duration } from './core.js'
 import { parseWorkout, compare } from './training.js'
 export const reviewed = demo || import.meta.env.VITE_CONTENT_REVIEWED === 'yes'
 export function Updates() {
@@ -118,42 +118,60 @@ export function SearchAll() {
   )
 }
 export function Import() {
-  const { data, go } = useApp(),
+  const { data, go, patch, notify, confirm } = useApp(),
     [open, set] = useState(false),
-    [text, write] = useState('')
-  const { items, errors } = parseWorkout(text, data.custom)
-  return (
-    <>
-      <button className="secondary" onClick={() => set(true)}>
-        Importar texto
-      </button>
-      {open && (
-        <Modal title="Importar treino" onClose={() => set(false)}>
-          <p>Use os nomes da biblioteca, um por linha. Revise tudo no editor antes de salvar.</p>
-          <textarea
-            maxLength={6000}
-            rows={6}
-            placeholder={'Leg press horizontal 3x12\nCadeira flexora 4x8 a 12'}
-            value={text}
-            onChange={(e) => write(e.target.value)}
-          />
-          <b>{items.length} exercícios reconhecidos</b>
-          {errors.map((s, i) => (
-            <small key={i} className="danger">
-              Confira esta linha · {s}
-            </small>
-          ))}
-          <button
-            className="primary"
-            disabled={!items.length || !!errors.length}
-            onClick={() => go('editor', { plan: { name: 'Treino importado', items } })}
-          >
-            Revisar ficha
-          </button>
-        </Modal>
-      )}
+    [text, write] = useState(''),
+    [partial, setPartial] = useState(false)
+  const { items, errors, plans, rows } = parseWorkout(text, data.custom)
+  const recognized = plans.filter(p=>p.items.length)
+  const ready=items.length>0 && (!errors.length||partial)
+  function replaceName(row, name) {
+    // Replace only the original name, preserving the rest of the text for review.
+    const lines=text.split(/\r?\n/),raw=lines[row.index]
+    if(raw.includes('|')){
+      const cells=raw.split('|'),first=row.nameColumn==null?-1:row.nameColumn+(raw.trim().startsWith('|')?1:0)
+      if(first>=0)cells[first]=' '+name+' '
+      lines[row.index]=cells.join('|')
+    }else{
+      const m=raw.match(/^(\s*(?:(?:[-*•▪]|\d+[.)])\s+)?)(.*?)(\s*[:–—-]\s*|\s+)(\d+\s*(?:[x×✕]|s[eé]ries?|min(?:utos?)?|m\b|seg(?:undos?)?|s\b).*)$/i)
+      if(!m)return
+      lines[row.index]=m[1]+name+m[3]+m[4]
+    }
+    write(lines.join('\n'));setPartial(false)
+  }
+  function saveAll() {
+    const clean=recognized.map(p=>cleanPlan(p))
+    if(clean.some(p=>!p))return notify('Revise os nomes e as metas antes de salvar.')
+    confirm('Salvar '+clean.length+' fichas?', (errors.length?errors.length+' linhas não reconhecidas serão deixadas de fora. ':'')+'Os treinos existentes não serão alterados. Organize os dias na agenda depois.',()=>{
+      patch({plans:[...clean.map(p=>({...p,id:uid()})),...data.plans]})
+      set(false);write('');setPartial(false);notify(clean.length+' fichas salvas em Meus treinos')
+    })
+  }
+  return <>
+      <button className="secondary" onClick={() => set(true)}>Importar texto</button>
+      {open && <Modal big title="Importar treino" onClose={() => set(false)}>
+          <p>Cole uma ficha ou vários dias, inclusive tabelas do ChatGPT. Confira os exercícios, as metas e os intervalos antes de salvar.</p>
+          <label>Texto do treino<textarea maxLength={18000} rows={7}
+            placeholder={'Segunda: Peito\n- Supino reto 3×12 (90 s)\nTerça: Pernas\n| Exercício | Séries | Reps | Descanso |\n| Leg press horizontal | 3 | 8–12 | 2 min |'}
+            value={text} onChange={e=>{write(e.target.value);setPartial(false)}}/></label>
+          {text.trim() && <>
+            <div className="row spread"><b>{items.length} exercícios reconhecidos</b><small>{errors.length} para conferir</small></div>
+            {rows.some(r=>r.defaultRest)&&<small>Descanso não informado: 90 s (padrão PRIME), marcado na prévia para você revisar.</small>}
+            {plans.map((p,i)=><section className="import-preview" key={i}>
+              <h3>{p.name}</h3>
+              {p.rows.map(r=>r.item?<div key={r.index} className="import-row">
+                <div><b>{r.item.name}</b><small>{setLabel(r.item)} · {duration(r.item.rest)} de descanso{r.defaultRest?' (padrão)':''}{r.alias?' · nome normalizado':''}</small>
+                  {r.item.sets.map((s,i)=>s.note&&<small key={i}>Série {i+1}: {s.note}</small>)}</div>
+              </div>:<div key={r.index} className="import-row import-error"><b>Linha {r.index+1}: {r.raw}</b><small className="danger">{r.error}</small>
+                  {!!r.suggestions?.length&&<div className="wrap">{r.suggestions.map(name=><button type="button" key={name} className="soft" onClick={()=>replaceName(r,name)}>{name}</button>)}</div>}
+                </div>)}
+            </section>)}
+            {!!errors.length&&!!items.length&&<label className="prime-check"><input type="checkbox" checked={partial} onChange={e=>setPartial(e.target.checked)}/><span>Importar apenas os exercícios reconhecidos ({errors.length} linhas ficarão de fora).</span></label>}
+          </>}
+          {recognized.length===1?<button className="primary" disabled={!ready} onClick={()=>{set(false);go('editor',{plan:{name:recognized[0].name,items:recognized[0].items}})}}>Revisar ficha</button>
+           : <button className="primary" disabled={!ready} onClick={saveAll}>Salvar {recognized.length||''} fichas</button>}
+        </Modal>}
     </>
-  )
 }
 export function Comparison() {
   const { data } = useApp(),

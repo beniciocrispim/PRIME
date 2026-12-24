@@ -147,6 +147,13 @@ export const ask = async (query) => {
 export const table = (name) => sb.from('prime_' + name)
 export function reason(e) {
   const msg = e?.message || ''
+  const code=e?.code
+  if (['otp_expired','flow_state_expired','bad_code_verifier','refresh_token_not_found'].includes(code)||/expired|invalid otp/i.test(msg))return 'O link expirou ou já foi usado. Solicite um novo e-mail.'
+  if (code==='email_not_confirmed')return 'Confirme seu e-mail antes de entrar.'
+  if (code==='invalid_credentials')return 'E-mail ou senha incorretos.'
+  if (code==='weak_password')return 'Escolha uma senha que cumpra os requisitos de segurança.'
+  if (['over_email_send_rate_limit','over_request_rate_limit','over_sms_send_rate_limit'].includes(code))return 'Muitas tentativas. Aguarde antes de tentar novamente.'
+  if (typeof navigator!=='undefined'&&navigator.onLine===false)return 'Você está sem conexão. Verifique a internet e tente novamente.'
   if (msg === 'plan_size') return 'A ficha ficou grande demais. Crie uma cópia menor.'
   if (msg === 'friend') return 'Para isso vocês precisam ser amigos.'
   if (e?.code === '23505')

@@ -1,18 +1,18 @@
 import { Choice } from './Choice.jsx'
 import React, { useState, useEffect } from 'react'
-import { Head, Empty, useApp, Modal, Finder, Avatar, download } from './ui.jsx'
+import { Head, Empty, useApp, Modal, Finder, Avatar, Brand, download } from './ui.jsx'
 import { norm, dateLabel, keyDay, dateAt, cleanPlan, dayIndex } from './core.js'
 import { ask, table, sb, demo, reason } from './store.js'
 import { packed } from './circle.js'
 
-export function Terms() {
+export function Terms({expanded=false} = {}) {
   const support = import.meta.env.VITE_SUPPORT_EMAIL,
     controller = import.meta.env.VITE_CONTROLLER
   return (
-    <details className="card">
+    <details className="card" open={expanded||undefined}>
       <summary>Termos, dados e privacidade</summary>
       <div className="stack">
-        <small>PRIME 2.1.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
+        <small>PRIME 2.1.1 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
         <b>Uso do PRIME</b>
         <p>
           Registre seus treinos e compartilhe só o que quiser. O app não substitui acompanhamento
@@ -50,6 +50,26 @@ export function Terms() {
       </div>
     </details>
   )
+}
+export function PublicLinks() {
+  return <nav className="public-links" aria-label="Informações públicas">
+    <a href="#termos">Termos e privacidade</a>
+    <a href="#ajuda">Ajuda</a>
+  </nav>
+}
+export function PublicInfo({page,onBack}) {
+  const support=import.meta.env.VITE_SUPPORT_EMAIL
+  const valid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support||'')
+  return <main className="public-info stack">
+    <button className="auth-back" onClick={onBack}>← Voltar</button>
+    <Brand/>
+    <h1>{page==='ajuda'?'Central de ajuda':'Termos e privacidade'}</h1>
+    {page==='ajuda'?<>
+      <section className="card stack"><h2>Não consigo entrar</h2><p>Confira seu e-mail e sua senha. Na tela de acesso, toque em Esqueci minha senha para solicitar outro link.</p><h2>Não recebi o e-mail</h2><p>Verifique a pasta Spam, confirme o endereço e aguarde antes de reenviar.</p><h2>A comunidade está indisponível</h2><p>Os treinos individuais continuam disponíveis. O acesso social depende da autorização e das regras de proteção do PRIME.</p></section>
+      <section className="card stack"><h2>Contato e dados</h2>{valid?<a href={'mailto:'+support}>{support}</a>:<p>O contato externo ainda está em implantação. Se conseguir entrar, abra Perfil e depois Suporte e privacidade. Não envie documentos, senhas ou códigos de acesso.</p>}</section>
+      <a href="#termos">Consultar termos e privacidade</a>
+    </>:<Terms expanded/>}
+  </main>
 }
 function useRemote(load, deps = []) {
   const [state, set] = useState({}),
