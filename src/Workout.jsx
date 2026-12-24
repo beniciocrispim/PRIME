@@ -49,6 +49,9 @@ import {
   dateLabel,
   worksets,
   weight,
+  completedWorksets,
+  completedWarmsets,
+  workVolume,
   total,
   complete,
   performed,
@@ -123,11 +126,10 @@ function Rest({ a, set, now }) {
     left = Math.min(r.total, Math.max(0, Math.ceil((r.end - Math.max(now, Date.now())) / 1000)))
   const next = nextOpen(a)
   const skip = () => set(afterRest(a))
+  const ringing=useRef(false)
   useEffect(() => {
-    if (left <= 0) {
-      ring(data.sound, data.vibrate !== false)
-      skip()
-    }
+    if(left>0){ringing.current=false;return}
+    if(!ringing.current){ringing.current=true;ring(data.sound,data.vibrate!==false);skip()}
   }, [left])
   return (
     <Modal title="Descanso" onClose={skip} lock>
@@ -197,20 +199,28 @@ export function Workout() {
       box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2
     }
   }, [i, j])
-  const prev = performed({ ...x, sets: x.sets.slice(0, j) }).at(-1)
-  const past = findLast(data.history, x),
-    last = past?.sets[j]?.done ? past.sets[j] : performed(past || { sets: [] }).at(-1)
+  const comparable=t=>isWarm(t)===isWarm(s)&&(!t.prefillIdentity||t.prefillIdentity===identity(x))
+  const prev=performed({...x,sets:x.sets.slice(0,j)}).filter(comparable).at(-1)
+  const past=findLast(data.history,x),
+    last=past?.sets[j]?.done&&comparable(past.sets[j])?past.sets[j]:performed(past||{sets:[]}).filter(comparable).at(-1)
   const set = (z) => patch({ active: z })
   const change = (v) => set({ ...a, ...v })
   const edit = (xv) => change({ items: items.map((y, k) => (i === k ? { ...x, ...xv } : y)) })
-  const log = (v) => edit({ sets: x.sets.map((y, k) => (j === k ? { ...s, ...v } : y)) })
+  const log=v=>{
+    const next={...s,...v,...(Object.hasOwn(v,'weight')?{autoWeight:false}:{}),...(Object.hasOwn(v,'reps')?{autoReps:false}:{})}
+    const changed={...a,items:items.map((y,k)=>k===i?{...y,sets:y.sets.map((t,n)=>n===j?next:t)}:y)}
+    set(Object.hasOwn(v,'warm')?seedSet(changed,i,j):changed)
+  }
   const go = (k, l) => {
     const idx = items[k].sets.findIndex((t) => !t.done)
     const position={i:k,j:l??Math.max(0,idx)};set(seedSet({...a,...position},position.i,position.j))
     open('')
     window.scrollTo(0, 0)
   }
+  const marking=useRef(false)
   function mark() {
+    if(marking.current)return
+    marking.current=true
     try {
       if (data.sound) wake()
       const z = markSet(a, s.weight === '' && x.body ? 0 : s.weight, s.reps)
@@ -218,8 +228,9 @@ export function Workout() {
       if (s.done) notify('Série atualizada')
     } catch (e) {
       notify(e.message)
-    }
+    }finally{setTimeout(()=>{marking.current=false},300)}
   }
+  const finishLock=useRef(false)
   function finish() {
     if (!all.length) return notify('Registre uma série antes de finalizar.')
     const missed = items.filter((y) => !complete(y) && !y.skipped)
@@ -231,8 +242,10 @@ export function Workout() {
         : '') +
         (all.length === 1 ? 'Será salva 1 série.' : 'Serão salvas ' + all.length + ' séries.'),
       () => {
+        if(finishLock.current)return
+        finishLock.current=true
         const h = { ...a, end: Date.now(), rest: null }
-        patch({ active: null, history: [h, ...data.history] })
+        patch({ active: null, history: [h, ...data.history.filter(y=>y.id!==h.id)] })
         root('summary', { id: h.id, fresh: true })
       },
       'Finalizar',
@@ -310,7 +323,7 @@ export function Workout() {
                       mode: '',
                       station: '',
                       setup: '',
-                      sets: x.sets.map((t) => ({ ...t, weight: '' })),
+                      sets: x.sets.map((t) => ({ ...t, weight: '',reps:'',autoWeight:false,autoReps:false })),
                     })
               }
             />
@@ -354,7 +367,7 @@ export function Workout() {
                 onClick={() => go(i, k)}
               >
                 <small>{v.done ? <Check size={15} /> : pad(k + 1)}</small>
-                <b>{v.done ? num(v.weight) + ' kg' : target(v)}</b>
+                <b>{v.done ? (x.unit==='rep'?num(v.weight)+' kg':v.reps+' '+unit(x)) : target(v)}</b>
                 <small>
                   {v.done ? v.reps + ' ' : ''}
                   {unit(x)}
@@ -369,7 +382,7 @@ export function Workout() {
               {s.note ? ' · ' + s.note : ''}
             </b>
           </div>
-          {s.note.includes('Até a falha') && (
+          {/até (?:a )?falha/i.test(s.note || '') && (
             <small>
               Orientação da ficha original. Combine o limite com o professor e pare se perder a
               técnica.
@@ -386,13 +399,13 @@ export function Workout() {
                     <button key={l} onClick={() => log({ weight: v.weight, reps: v.reps })} disabled={s.done}>
                       <small>{l}</small>
                       <b>
-                        {num(v.weight)} kg × {v.reps}
+                        {x.unit==='rep'?num(v.weight)+' kg × '+v.reps:v.reps+' '+unit(x)}
                       </b>{' '}
                       {!s.done && <ArrowDownToLine size={14} />}
                     </button>
                   ),
               )}
-              {!prev && !last && <small>Sem carga anterior. Use 0 kg se estiver sem peso.</small>}
+              {!prev && !last && <small>{x.unit==='rep'?'Sem registro comparável. Use 0 kg se estiver sem peso.':'Sem tempo anterior comparável.'}</small>}
             </div>
             <fieldset disabled={s.done}>
               <div className="steppers">
@@ -695,7 +708,7 @@ export function Summary({ id, fresh }) {
       [
         h.name,
         dateLabel(h.end, true),
-        mins + ' min · ' + num(weight(h)) + ' kg',
+        mins + ' min · '+completedWorksets(h).length+' séries de trabalho · '+completedWarmsets(h).length+' aquecimentos · '+num(workVolume(h))+' kg de trabalho · '+num(weight(h))+' kg total',
         ...list.map(
           (x) =>
             identity(x) +
@@ -733,14 +746,15 @@ export function Summary({ id, fresh }) {
             <h3>
               {worksets(h).length}/{total(h)}
             </h3>
-            <small>Séries</small>
+            <small>Séries registradas</small>
           </div>
           <div>
-            <h3>{num(weight(h))} kg</h3>
-            <small>Volume</small>
+            <h3>{num(workVolume(h))} kg</h3>
+            <small>Volume de trabalho</small>
           </div>
         </div>
       </div>
+      <small>{completedWorksets(h).length} séries de trabalho · {completedWarmsets(h).length} de aquecimento · {num(weight(h))} kg total registrado</small>
       <div className="wrap even">
         <button
           className="secondary"
@@ -768,7 +782,7 @@ export function Summary({ id, fresh }) {
       {h.items.map((x, i) => {
         const pts = goalPoints(old, identity(x))
         const pr =
-          pts.length > 0 &&
+          x.unit==='rep' && pts.length > 0 &&
           Math.max(
             ...performed(x)
               .filter((t) => !isWarm(t))
@@ -880,3 +894,4 @@ export function Summary({ id, fresh }) {
     </div>
   )
 }
+

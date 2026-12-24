@@ -19,6 +19,10 @@ const aliases = {
   'triceps testa corda': 'Tríceps testa com corda', 'panturrilha smith': 'Panturrilha Smith',
   'prancha frontal': 'Prancha isométrica frontal', 'prancha lateral': 'Prancha isométrica lateral',
   'abdomem no chao': 'Abdominal no chão', 'abdomen no chao': 'Abdominal no chão',
+  'abdomen na maquina': 'Abdômen máquina', 'abdomem na maquina': 'Abdômen máquina',
+  'crucifixo invertido na maquina': 'Crucifixo invertido máquina',
+  'panturrilha sentada': 'Panturrilha sentado',
+
 }
 function findExercise(name, all) {
   const key = normalizedName(name)
@@ -30,6 +34,13 @@ function findExercise(name, all) {
     const matches=all.filter(x=>normalizedName(x.name)===normalizedName(alias))
     if(matches.length===1)return {x:matches[0], alias:true}
   }
+  const manual = {
+    'desenvolvimento articulado': ['Desenvolvimento articulado aberto'],
+    'elevacao lateral na maquina': ['Elevação lateral articulada'],
+    'rosca scott na maquina': ['Bíceps máquina Scott','Bíceps Scott máquina'],
+    'rosca scott': ['Bíceps máquina Scott','Bíceps Scott máquina','Banco Scott barra'],
+  }
+  if(Object.hasOwn(manual,key))return {suggestions:manual[key].filter(n=>all.some(x=>x.name===n))}
   if(key.length<4)return {suggestions:[]}
   const words=key.split(' ').filter(w=>!['no','na','de','com','em'].includes(w))
   const candidates=all.filter(x=>words.every(w=>normalizedName(x.name).split(' ').some(t=>t===w)))
@@ -52,7 +63,11 @@ function readPrescription(body, selected) {
   const tail=t.match(/(?:\s*[,;]\s*|\s+)(?:obs(?:erva[çc][ãa]o)?\.?\s*:?|nota\s*:?)\s*(.+)$/i)
   if(tail){note=tail[1].trim();t=t.slice(0,tail.index).trim()}
   const rest=t.match(/(?:\(?\s*(?:descanso|intervalo|pausa)\s*:?\s*([^()]+?)\s*\)?$|\(\s*(\d+\s*(?:min(?:utos?)?|m|seg(?:undos?)?|s)(?:\s*\d+\s*s)?)\s*\)$)/i)
+  // The source may say "até a falha". Keep it as a source observation,
+  // without inventing a rep target or converting it into a command from PRIME.
   if(rest){explicitRest=seconds(rest[1]||rest[2]);if(explicitRest===null||explicitRest<0||explicitRest>600)return {error:'Descanso inválido (0 a 600 s).'};t=t.slice(0,rest.index).trim().replace(/[,;:-]$/,'').trim()}
+  const effort=t.match(/(?:\s*[,;]\s*|\s+)(até (?:a )?falha(?: muscular)?|sem chegar à falha)\s*$/i)
+  if(effort){note=[note,effort[1]].filter(Boolean).join('; ');t=t.slice(0,effort.index).trim()}
   // Accept 3 x 12, 3 séries de 12, 3 séries: 15/12/8, and a single explicit time.
   let m=t.match(/^(\d+)\s*(?:[x×✕]|s[eé]ries?\s*(?:de|:|x)?)\s*(.+)$/i)
   let count=m?Number(m[1]):1, target=m?m[2].trim():t
@@ -99,22 +114,38 @@ const cellKind=(x)=>{
   return ''
 }
 export function parseWorkout(text, extra = []) {
-  const errors=[],rows=[],plans=[]
+  const errors=[],rows=[],plans=[],recovery=[]
   const all=[...catalog,...extra]
-  let current={name:'Treino importado',items:[],rows:[]},header=null,columns=[]
+  let current={name:'Treino importado',items:[],rows:[]},header=null,columns=[],restSection=null
   const finish=()=>{if(current.rows.length)plans.push(current)}
+  const restTitle=s=>/\b(descanso|recuperacao|folga|off)\b/.test(norm(s))
+  const restLine=s=>/^(descanso|recuperacao|folga)(?:\b|\s)/.test(norm(stripMarkup(s).replace(/^[-*•▪]\s+/,'')))
   for(const [index, raw] of String(text||'').split(/\r?\n/).entries()){
     const line=raw.trim()
     if(!line||/^`{3}/.test(line)||/^[-*_]{3,}$/.test(line))continue
     const day=dayTitle(line) || (/^#{1,6}\s+[^|]+$/.test(line) && !/\d+\s*[x×]\s*\d+/.test(line) ? stripMarkup(line.replace(/^#{1,6}\s+/,'')) : null)
-    if(day){finish();current={name:day.slice(0,60),items:[],rows:[]};header=null;continue}
-    const fail=(message,suggestions=[],nameColumn=null)=>{errors.push(raw);const row={index,raw,error:message,suggestions,nameColumn};rows.push(row);current.rows.push(row)}
+    if(day){
+      finish();current={name:day.slice(0,60),items:[],rows:[]};header=null;restSection=null
+      if(restTitle(day)){restSection={name:day,lines:[],index};recovery.push(restSection)}
+      continue
+    }
+    if (restSection && !line.includes('|') && !/\d+\s*[x×✕]\s*\d/.test(line) && (restLine(line)||!/\d/.test(line))) {
+      restSection.lines.push(stripMarkup(line));rows.push({index,raw,recovery:true});continue
+    }
+    if (!restSection && restLine(line) && !/\d/.test(line) && !line.includes('|')) {
+      recovery.push({name:'Recuperação',lines:[stripMarkup(line)],index});rows.push({index,raw,recovery:true});continue
+    }
     let name='',body=''
+    const fail=(message,suggestions=[],nameColumn=null)=>{errors.push(raw);const row={index,raw,error:message,suggestions,nameColumn,name:name||null,body:body||null};rows.push(row);current.rows.push(row)}
     if(line.includes('|')){
       const cells=line.replace(/^\||\|$/g,'').split('|').map(stripMarkup)
       if(cells.every(c=>/^:?-{2,}:?$/.test(c)))continue
       const kind=cells.map(cellKind)
-      if(kind.includes('name')&&(kind.includes('combined')||kind.includes('target'))){header=kind;columns=cells;continue}
+      // Many ChatGPT fichas use "Séries" alone with values like 3×8–12.
+      // Accept the heading but validate each cell explicitly as a prescription.
+      if(kind.includes('name')&&(kind.includes('combined')||kind.includes('target')||kind.includes('sets'))){
+        header=kind.map(k=>k==='sets'&&!kind.includes('target')?'combined':k);columns=cells;continue
+      }
       if(header){
         if(cells.length!==header.length){fail('A linha tem mais ou menos colunas do que o cabeçalho.');continue}
         const get=k=>cells[header.indexOf(k)]||''
@@ -140,7 +171,7 @@ export function parseWorkout(text, extra = []) {
     current.items.push(result.item);current.rows.push(row);rows.push(row)
   }
   finish()
-  return {items:plans.flatMap(x=>x.items),errors,plans,rows}
+  return {items:plans.flatMap(x=>x.items),errors,plans,rows,recovery}
 }
 export function progress(history, x) {
   const pair = history
@@ -260,3 +291,4 @@ export function guidance(x) {
     note: x.cue || 'Peça uma demonstração da variante e do ajuste ao profissional da academia.',
   }
 }
+

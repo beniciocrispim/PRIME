@@ -54,11 +54,11 @@ export function ProtectedCommunity() {
   const publish=()=>act('publish',{milestone},()=>{setCompose(false);notify('Conquista compartilhada!')})
   const posts=Array.isArray(feed?.posts)?feed.posts:[]
   return <main className="slim stack communitySafe">
-    <Head title="Comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>
+    <Head title="Conquistas da comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>
     <div className="communityNav" role="group" aria-label="Navegação da comunidade">
-      <button aria-pressed={tab==='feed'} onClick={()=>setTab('feed')}>Feed</button>
-      <button aria-pressed={tab==='reels'} onClick={()=>setTab('reels')}>Curtos</button>
-      <button onClick={()=>go('communitychat')}>Chat</button>
+      <button aria-pressed={tab==='feed'} onClick={()=>setTab('feed')}>Conquistas</button>
+      <button aria-pressed={tab==='reels'} onClick={()=>go('shorts')}>Curtos</button>
+      <button onClick={()=>go('communitychat')}>Salas</button>
     </div>
     {tab==='reels'?<CommunityStories variant="reels"/>:<>
     <CommunityStories/>
@@ -90,3 +90,4 @@ export function ProtectedCommunity() {
     </Modal>}
   </main>
 }
+

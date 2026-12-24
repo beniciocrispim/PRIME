@@ -60,7 +60,7 @@ function Person({ p, onClick, sub, children }) {
     </div>
   )
 }
-export function Social({ share, text, tab: initial, peerID = '', postID = '', initialQuery = '' }) {
+export function LegacySocial({ share, text, tab: initial, peerID = '', postID = '', initialQuery = '' }) {
   const {
     p,
     notify,
@@ -142,6 +142,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     }
     window.addEventListener('focus', focus)
     window.addEventListener('storage', focus)
+    window.addEventListener('prime-change', focus)
     let channel
     if (tab === 'chat' && sb)
       channel = sb
@@ -168,6 +169,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
       if (channel) sb.removeChannel(channel)
       window.removeEventListener('focus', focus)
       window.removeEventListener('storage', focus)
+      window.removeEventListener('prime-change', focus)
     }
   }, [tab, id])
   async function action(table, op, fields, where, success) {
@@ -181,10 +183,12 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     } catch (e) {
       notify(reason(e))
       reload()
+      return false
     } finally {
       lock.current = false
       setBusy(false)
     }
+    return true
   }
   function switchTab(t, u = '') {
     if (t === 'chat' && page !== 'chat') {
@@ -207,7 +211,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     load(null)
     window.scrollTo(0, 0)
   }
-  const show = (u) => (u === id ? go('profile') : view(u))
+  const show = (u) => (u === id ? go('profile') : go('socialprofile',{profileID:u}))
   function send() {
     const cleaned = plan ? cleanPlan(plan) : null
     if (plan && (!cleaned || new Blob([JSON.stringify(cleaned)]).size > 29000))
@@ -467,7 +471,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     <div className={'slim stack ' + (chat ? 'inChat' : '')}>
       {!chat && (
         <Head
-          title={tab === 'chat' ? 'Chat' : postID ? 'Publicação' : 'Social'}
+          title={tab === 'chat' ? 'Mensagens' : postID ? 'Publicação' : 'Social'}
           back={!!postID}
           kicker={
             tab === 'chat'
@@ -479,9 +483,9 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
           action={
             tab === 'chat' ? (
               <Icon
-                label="Encontrar amigos"
+                label="Nova mensagem"
                 icon={UserAdd}
-                onClick={() => go('social', { tab: 'people' })}
+                onClick={() => go('people')}
               />
             ) : (
               <Icon
@@ -885,3 +889,6 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     </div>
   )
 }
+
+
+export { Social, SocialProfile, SocialProfileContent, SocialStats, SocialStoryRail } from "./SocialHub.jsx"

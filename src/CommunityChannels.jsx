@@ -46,13 +46,12 @@ export function CommunityStories({variant='rail'}){
  const dismiss=card=>confirm(card.mine?'Excluir story?':'Ocultar story?',card.mine?'Ele deixará de aparecer para todos.':'Ele não aparecerá mais nos seus stories.',()=>api.write('card_dismiss',{card_id:card.id},()=>setView(null)),card.mine?'Excluir':'Ocultar')
  const own=cards.find(c=>c.mine)
  const launch=()=>own?setView(own):setCompose(true)
- return <div className={'stack communityStories '+(variant==='reels'?'primeReels':'primeStoryRail')}>
+ return <div className='stack communityStories primeStoryRail'>
   {variant==='reels'?<>
-    <div className="row spread"><h2>Curtos</h2><button className="soft" disabled={demo||!api.data||api.data.published||api.busy} onClick={()=>setCompose(true)}><Plus/> Criar</button></div>
-    <small>Cartões de conquistas animados da comunidade. Deslize para ver mais.</small>
-    {api.error?<div className="card" role="alert">{api.error}<button className="link" onClick={()=>api.load()}>Tentar novamente</button></div>:api.loading&&!api.data?<div className="card">Carregando…</div>:!cards.length?<div className="communityEmpty card"><Sparkles/><h3>Ainda não há curtos</h3><p>Crie um story para aparecer aqui.</p></div>:<div className="reelViewport" aria-label="Curtos da comunidade">{cards.map(card=><article key={card.id} className="primeReel"><StoryCard card={card}/><div className="reelOverlay"><button className="soft" onClick={()=>setView(card)}>Ver story</button></div></article>)}</div>}
+    <div className="row spread"><h2>Vídeos</h2><button className="soft" onClick={()=>go('shorts')}><Plus/> Ver curtos reais</button></div>
+    <p>Os cartões de conquista não são vídeos. Crie seus vídeos em Curtos.</p>
   </>:<>
-    <div className="row spread storyRailHead"><h2>Stories</h2><button className="link" onClick={()=>api.load()} disabled={api.loading||api.busy}><RefreshCw size={15}/></button></div>
+    <div className="row spread storyRailHead"><h2>Cartões de conquista</h2><button className="link" onClick={()=>api.load()} disabled={api.loading||api.busy}><RefreshCw size={15}/></button></div>
     <div className="primeStoryScroll" aria-label="Stories da comunidade">
       <button className="primeStoryThumb ownStory" aria-label={own?'Ver seu story':'Criar story'} disabled={demo||!api.data||api.busy||(!own&&api.data.published)} onClick={launch}>
         <span className={own?'storyMini storyTheme-'+own.theme:'createStoryMini'}>{own?<Check/>:<Plus/>}</span><small>Seu story</small>
@@ -80,10 +79,10 @@ export function CommunityChat(){
  const {go,confirm,hub}=useApp()
  const [room,setRoom]=useState('training')
  return <main className="slim stack communitySafe">
-  <Head title="Chat da comunidade" action={<Icon icon={MessageCircle} label="Abrir comunidade" onClick={()=>go('social')}/>}/>
+  <Head title="Salas e conquistas" action={<Icon icon={MessageCircle} label="Abrir comunidade" onClick={()=>go('social')}/>}/>
   <div className="communityRooms">{rooms.map(r=><button key={r.id} aria-pressed={room===r.id} className={'communityRoom '+(room===r.id?'chosen':'')} onClick={()=>setRoom(r.id)}><r.icon/><span><b>{r.title}</b><small>{r.desc}</small></span><ChevronRight/></button>)}</div>
   <CommunityRoom key={room} room={rooms.find(r=>r.id===room)} confirm={confirm}/>
-  {hub.permissions?.social_ok&&<button className="secondary" onClick={()=>go('chat')}>Abrir mensagens privadas</button>}
+  {hub.permissions?.social_ok&&<button className="secondary" onClick={()=>go('chat')}>Abrir mensagens</button>}
  </main>
 }
 function CommunityRoom({room,confirm}){
@@ -98,3 +97,4 @@ function CommunityRoom({room,confirm}){
   <div className="quickMessages"><h3>Enviar mensagem</h3><small>Escolha uma das frases. Ninguém vê seus dados de contato.</small>{Object.entries(room.messages).map(([id,msg])=><button key={id} disabled={demo||!api.data||api.busy||sent.includes(id)} onClick={()=>send(id)}>{msg}{sent.includes(id)?<Check/>:<ChevronRight/>}</button>)}</div>
  </section>
 }
+

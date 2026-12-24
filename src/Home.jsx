@@ -2,8 +2,8 @@ import { TimePicker } from './TimePicker.jsx'
 import { Choice } from './Choice.jsx'
 import { demo } from './store.js'
 import { elapsed } from './core.js'
-import { StoryRail } from './Stories.jsx'
-import { CommunityStories } from './CommunityChannels.jsx'
+import { SocialStoryRail } from './Social.jsx'
+import { reviewed } from './Extras.jsx'
 import { NextMeeting } from './Agenda.jsx'
 import { HealthLine } from './Health.jsx'
 import React, { useState } from 'react'
@@ -32,7 +32,8 @@ import {
   num,
   dateLabel,
   worksets,
-  weight,
+  completedWorksets,
+  workVolume,
   total,
   complete,
   presets,
@@ -123,7 +124,7 @@ export function Home() {
   const plan = plans.find((t) => t.id === data.week[day])
   const week = days.map((v, i) => dateAt(i - today))
   const records = week.map((d) => data.history.filter((h) => keyDay(h.end) === keyDay(d)))
-  const volume = records.flat().reduce((a, h) => a + weight(h), 0)
+  const volume = records.flat().reduce((a, h) => a + workVolume(h), 0)
   const count = records.flat().length
   const h = records[day].find((h) => h.planId === plan?.id)
   const a = data.active
@@ -142,7 +143,7 @@ export function Home() {
       />
       <div className="homeGrid">
         <main className="stack homeMain">
-          {demo || hub.permissions?.social_ok ? <StoryRail /> : <CommunityStories/>}
+          {data.homeStories!==false&&<SocialStoryRail/>}
           <div className="week">
             {week.map((d, i) => (
               <button
@@ -264,7 +265,7 @@ export function Home() {
             {[
               [Plus, 'Criar treino', () => go('editor', {})],
               [BookOpen, 'Biblioteca de exercícios', () => go('library')],
-              [Dumbbell, 'Treinos prontos', () => go('plans', { tab: 'presets' })],
+              [Dumbbell, reviewed?'Treinos prontos':'Minhas fichas e importação', () => go('plans', { tab: reviewed?'presets':'mine' })],
             ].map(([Glyph, label, action]) => (
               <button className="shortcut row" key={label} onClick={action}>
                 <Glyph className="lime" />
@@ -316,12 +317,12 @@ function WeekCard({ count, records, volume, compact }) {
         <>
           <div className="row spread">
             <div>
-              <small>Volume</small>
+              <small>Volume de trabalho</small>
               <h3>{num(volume)} kg</h3>
             </div>
             <div>
-              <small>Séries</small>
-              <h3>{records.flat().reduce((n, h) => n + worksets(h).length, 0)}</h3>
+              <small>Séries de trabalho</small>
+              <h3>{records.flat().reduce((n, h) => n + completedWorksets(h).length, 0)}</h3>
             </div>
             <div>
               <small>Tempo</small>
@@ -353,13 +354,14 @@ export function Record({ h }) {
         </span>
         <span>
           <ListChecks />
-          {worksets(h).length} séries
+          {completedWorksets(h).length} séries de trabalho
         </span>
         <span>
           <Dumbbell />
-          {num(weight(h))} kg
+          {num(workVolume(h))} kg
         </span>
       </div>
     </button>
   )
 }
+

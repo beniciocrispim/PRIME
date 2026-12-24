@@ -1,0 +1,342 @@
+import React,{useEffect,useState,useRef} from 'react'
+import {Plus,Search,Send,Heart,Bookmark,MessageCircle,MoreHorizontal,Image,Film,Grid2X2,Lock,UserRoundPlus,Check,ChevronLeft,UsersRound,Flag,AlertCircle,Share2,Dumbbell,Link as LinkIcon,Trash2,Edit3,X} from 'lucide-react'
+import { useApp, Head, Icon, Avatar, Empty, Finder, Modal, ExerciseRow } from './ui.jsx'
+import { LegacySocial } from './Social.jsx'
+import { StoryRail } from './Stories.jsx'
+import { Studio } from './Studio.jsx'
+import { Choice } from './Choice.jsx'
+import { MediaCreator } from './MediaCreator.jsx'
+import { PrivateMediaGrid, useMediaItems, MediaDisplay } from './MediaLibrary.jsx'
+import { cleanPlan,dateLabel,total } from './core.js'
+import { ask, table, demo, reason, mutate, photoURL, peer } from './store.js'
+import { searchPeople,followsFor,changeFollow,socialCounts,visibleProfiles,savedFor,toggleSaved,profileData,feedPage,postDetails } from './socialData.js'
+import './social3.css'
+
+const eligible=hub=>demo||hub?.permissions?.social_ok===true
+const audienceLabel={friends:'Conexões aprovadas',followers:'Seguidores aprovados',members:'Comunidade'}
+const fmt=d=>Date.now()-Date.parse(d)<60000?'Agora':dateLabel(d)
+const isStale=(hub)=>!demo&&!hub.loaded
+function useFollows(active=true){
+ const {id}=useApp()
+ const [rows,set]=useState([]),[error,fail]=useState('')
+ const request=useRef(0),lock=useRef(false)
+ const load=()=>{if(!active)return;const v=++request.current;followsFor(id).then(r=>{if(v===request.current){set(r);fail('')}}).catch(e=>{if(v===request.current)fail(reason(e))})}
+ useEffect(()=>{set([]);fail('');load();window.addEventListener('prime-social-change',load);const t=setInterval(()=>!document.hidden&&load(),30000);return()=>{request.current++;window.removeEventListener('prime-social-change',load);clearInterval(t)}},[id,active])
+ const change=async(target,op)=>{
+  if(lock.current)return false
+  lock.current=true;try{await changeFollow(id,target,op);load();return true}catch(e){fail(reason(e));return false}finally{lock.current=false}
+ }
+ return {rows,error,change,load}
+}
+function Access({compact=false}){
+ const {hub,go}=useApp()
+ if(isStale(hub))return <small role="status">Verificando os recursos da sua conta…</small>
+ if(eligible(hub))return null
+ return <div className={'social-access '+(compact?'compact':'')}>
+  <Lock size={20}/><div><b>Seu espaço privado está disponível.</b><small>Seguir perfis e mensagens livres exigem acesso social verificado. Você pode criar suas próprias fotos e vídeos, treinar e usar conquistas da comunidade.</small></div>
+  <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Ajuda e acesso</button>
+ </div>
+}
+function RowPerson({user,children,onClick}){
+ return <div className="net-person"><button className="net-person-link" onClick={onClick}><Avatar p={user} size={48}/><span><b>{user.name}</b><small>@{user.handle}</small></span></button>{children}</div>
+}
+function FollowButton({target,listed,following,onChange}){
+ const [busy,wait]=useState(false)
+ const op=following?'unfollow':'follow'
+ return <button type="button" className={'net-follow '+(following?'following':'')} disabled={busy||(!following&&!listed)} onClick={async()=>{wait(true);try{await onChange(target,op)}finally{wait(false)}}}>
+ {busy?'Aguarde…':following?.accepted?'Seguindo':following?'Solicitado':listed?'Seguir':'Reservado'}
+ </button>
+}
+function Requests({rows,onChange}){
+ const {id,go}=useApp()
+ const pending=rows.filter(f=>f.followed===id&&!f.accepted)
+ const key=pending.map(f=>f.follower).join(',')
+ const [users,set]=useState([]),[error,fail]=useState('')
+ useEffect(()=>{let live=true;visibleProfiles(pending.map(f=>f.follower)).then(v=>{if(live){set(v);fail('')}}).catch(e=>live&&fail(reason(e)));return()=>{live=false}},[key])
+ if(!pending.length)return null
+ return <section className="net-list"><h2>Solicitações de seguidores</h2>{error&&<p role="alert">{error}</p>}{users.map(u=><RowPerson user={u} key={u.id} onClick={()=>go('socialprofile',{profileID:u.id})}>
+  <button className="net-follow" onClick={()=>onChange(u.id,'accept')}>Aceitar</button>
+  <button className="soft" onClick={()=>onChange(u.id,'reject')}>Recusar</button>
+ </RowPerson>)}</section>
+}
+function ConnectionsPage(){
+ const {hub,id,go}=useApp()
+ const auth=eligible(hub)
+ const {rows,error,change}=useFollows(auth)
+ const [q,setQ]=useState(''),[list,setList]=useState([]),[offset,off]=useState(0),[loading,wait]=useState(false),[failure,fail]=useState(''),[more,setMore]=useState(false)
+ const seq=useRef(0)
+ const term=q.trim()
+ const find=async(start=0)=>{
+  if(!auth||term.length<2)return
+  const n=++seq.current;wait(true);fail('')
+  try{const r=await searchPeople(id,term,start);if(n===seq.current){setList(prev=>start?[...new Map([...prev,...r].map(v=>[v.id,v])).values()]:r);off(start);setMore(r.length===25)}}catch(e){if(n===seq.current)fail(reason(e))}finally{if(n===seq.current)wait(false)}
+ }
+ useEffect(()=>{seq.current++;setList([]);setMore(false);wait(false);fail('');const t=setTimeout(()=>find(0),250);return()=>{clearTimeout(t);seq.current++}},[term,id,auth])
+ return <main className="net-shell">
+ <Head title="Pesquisar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>
+ <Finder value={q} onChange={setQ} placeholder="Pesquisar nome ou @usuário"/>
+ {!auth?<Access/>:<>
+ <Requests rows={rows} onChange={change}/>
+ {error&&<p role="alert" className="danger">{error}</p>}
+ {failure&&<p role="alert">{failure}<button className="link" onClick={()=>find(offset)}> Tentar novamente</button></p>}
+ {loading&&!list.length&&<small role="status">Pesquisando…</small>}
+ {list.length>0&&<div className="net-list" aria-label="Resultados da pesquisa">{list.map(u=><RowPerson key={u.id} user={u} onClick={()=>go('socialprofile',{profileID:u.id})}>
+ <FollowButton target={u.id} listed={u.listed} following={rows.find(f=>f.follower===id&&f.followed===u.id)} onChange={change}/>
+ </RowPerson>)}</div>}
+ {auth&&!loading&&!failure&&term.length>=2&&!list.length&&<Empty icon={Search}>Nenhum perfil encontrado. Tente outro nome ou @usuário.</Empty>}
+ {auth&&term.length<2&&<small>Digite pelo menos duas letras. Somente perfis elegíveis e visíveis entram na pesquisa.</small>}
+ {more&&<button className="secondary" disabled={loading} onClick={()=>find(offset+25)}>Mais resultados</button>}
+ </>}
+ <button className="link" onClick={()=>go('search')}>Pesquisar treinos e exercícios</button>
+ </main>
+}
+
+function FollowModal({kind,close,rows,change}){
+ const {id,go}=useApp()
+ const shown=rows.filter(f=>f.accepted&&(kind==='followers'?f.followed===id:f.follower===id))
+ const ids=shown.map(f=>kind==='followers'?f.follower:f.followed)
+ const [profiles,set]=useState([]),[error,fail]=useState('')
+ useEffect(()=>{let live=true;visibleProfiles(ids).then(v=>{if(live)set(v)}).catch(e=>live&&fail(reason(e)));return()=>{live=false}},[ids.join(',')])
+ return <Modal title={kind==='followers'?'Seguidores':'Seguindo'} onClose={close}>
+ {error&&<p role="alert">{error}</p>}{!shown.length&&<Empty icon={UsersRound}>Nenhuma conexão ainda.</Empty>}
+ {profiles.map(u=><RowPerson key={u.id} user={u} onClick={()=>{close();go('socialprofile',{profileID:u.id})}}>
+  <button className="soft" onClick={()=>change(u.id,kind==='followers'?'reject':'unfollow')}>{kind==='followers'?'Remover':'Deixar de seguir'}</button>
+ </RowPerson>)}
+ </Modal>
+}
+export function SocialStats({profileID}){
+ const {id,hub}=useApp();const auth=eligible(hub)
+ const target=profileID||id
+ const {rows,change}=useFollows(auth&&target===id)
+ const [counts,set]=useState(null),[modal,setModal]=useState('')
+ useEffect(()=>{let live=true;set(null);if(auth)socialCounts(target).then(c=>live&&set(c)).catch(()=>{});return()=>{live=false}},[target,rows.map(x=>x.follower+x.followed+x.accepted).join(','),auth])
+ if(!auth||!counts)return null
+ return <><div className="net-stats">
+ <button disabled={target!==id} onClick={()=>setModal('followers')}><b>{counts.followers}</b><span>Seguidores</span></button>
+ <button disabled={target!==id} onClick={()=>setModal('following')}><b>{counts.following}</b><span>Seguindo</span></button>
+ </div>{modal&&<FollowModal kind={modal} close={()=>setModal('')} rows={rows} change={change}/>}</>
+}
+function ProfileActions({user}){
+ const {id,hub,go,notify,confirm,patch,data}=useApp()
+ const {rows,error,change}=useFollows(true)
+ const follow=rows.find(f=>f.follower===id&&f.followed===user.id),incoming=rows.find(f=>f.followed===id&&f.follower===user.id&&!f.accepted)
+ const friend=hub.links?.find(l=>peer(l,id)===user.id&&l.accepted)
+ const connection=hub.links?.find(l=>peer(l,id)===user.id)
+ const [menu,setMenu]=useState(false),[report,setReport]=useState(false),[why,setWhy]=useState(''),[busy,setBusy]=useState(false)
+ async function action(t,op,fields,where,done){if(busy)return;setBusy(true);try{await mutate(id,t,op,fields,where);hub.refresh();done?.()}catch(e){notify(reason(e))}finally{setBusy(false)}}
+ return <><div className="net-profile-actions">
+ <FollowButton target={user.id} listed={user.listed||!!connection} following={follow} onChange={change}/>
+ {friend?<button className="secondary" onClick={()=>go('chat',{peerID:user.id})}><MessageCircle size={17}/> Mensagem</button>:
+ connection?.sender===id?<button className="secondary" onClick={()=>action('links','del',null,{id:connection.id})}>Cancelar conexão</button>:
+ connection?<button className="secondary" onClick={()=>action('links','update',{accepted:true},{id:connection.id})}>Aceitar conexão</button>:
+ <button className="secondary" disabled={!user.listed||busy} onClick={()=>action('links','add',{recipient:user.id},null,()=>notify('Solicitação de conexão enviada'))}>Conectar para conversar</button>}
+ <Icon label="Opções do perfil" icon={MoreHorizontal} onClick={()=>setMenu(true)}/>
+ </div>
+ {incoming&&<div className="net-request"><small>Esta pessoa quer seguir você.</small><button className="net-follow" onClick={()=>change(user.id,'accept')}>Aceitar</button><button className="soft" onClick={()=>change(user.id,'reject')}>Recusar</button></div>}
+ {error&&<p role="alert">{error}</p>}
+ {menu&&<Modal title="Opções do perfil" onClose={()=>setMenu(false)}>
+  {friend&&<button className="secondary" onClick={()=>{setMenu(false);confirm('Desfazer conexão?','As mensagens deixarão de estar disponíveis.',()=>action('links','del',null,{id:friend.id}))}}>Desfazer conexão</button>}
+  <button className="secondary" onClick={()=>{setMenu(false);setReport(true)}}><Flag/> Denunciar perfil</button>
+  {!demo&&<button className="secondary" onClick={()=>action('mutes',hub.mutes?.some(x=>x.target===user.id)?'del':'add',{target:user.id},{target:user.id},()=>setMenu(false))}>{hub.mutes?.some(x=>x.target===user.id)?'Voltar a receber posts':'Silenciar'}</button>}
+  <button className="danger" onClick={()=>{setMenu(false);confirm('Bloquear '+user.name+'?','A conexão e as relações de seguir serão desfeitas; o chat ficará indisponível.',()=>action('blocks','add',{target:user.id},null,()=>{patch({blockedNames:{...data.blockedNames,[user.id]:user.name}});go('people')}))}}>Bloquear</button>
+ </Modal>}
+ {report&&<Modal title="Denunciar perfil" onClose={()=>setReport(false)}>
+ <label>Motivo<textarea value={why} onChange={e=>setWhy(e.target.value)} maxLength={500}/></label>
+ <button className="primary" disabled={busy||why.trim().length<4} onClick={()=>action('reports','add',{target:user.id,reason:'Perfil · '+why.trim()},null,()=>{setReport(false);notify('Denúncia registrada')})}>Registrar denúncia</button>
+ </Modal>}</>
+}
+function PostImage({post,small=false}){
+ const [src,set]=useState(post.image||''),[error,fail]=useState(false)
+ const ref=useRef(null)
+ useEffect(()=>{let live=true;set(post.image||'');fail(false);if(!post.media||demo)return;let o=null
+ const get=()=>{o?.disconnect();photoURL(post.media).then(url=>live&&set(url)).catch(()=>live&&fail(true))}
+ if(typeof IntersectionObserver!=='undefined'&&ref.current){o=new IntersectionObserver(rows=>{if(rows.some(r=>r.isIntersecting))get()},{rootMargin:'100px'});o.observe(ref.current)}else get()
+ return()=>{live=false;o?.disconnect()}},[post.media,post.image])
+ if(!post.media&&!post.image)return null
+ return <div className={'net-photo '+(small?'small':'')} ref={ref}>{src?<img src={src} alt={post.body?.slice(0,120)||'Foto da publicação'} loading="lazy" onError={()=>fail(true)}/>:error?<small>Foto indisponível.</small>:<span className="net-skeleton" aria-label="Carregando foto"/>}</div>
+}
+function PostCard({post,user,onChange,onSave,saved}){
+ const {id,p,go,confirm,notify}=useApp()
+ const [details,set]=useState(null),[failure,fail]=useState(''),[commentOpen,expand]=useState(false),[comment,write]=useState(''),[people,peopleSet]=useState([]),[limit,setLimit]=useState(30),[menu,setMenu]=useState(false),[edit,setEdit]=useState(false),[caption,setCaption]=useState(post.body),[audience,choose]=useState(post.audience),[report,setReport]=useState(false),[why,setWhy]=useState('')
+ const lock=useRef(new Set()),[busy,setBusy]=useState({})
+ const n=useRef(0)
+ const load=async()=>{
+  const token=++n.current
+  try{const d=await postDetails(id,post.id,commentOpen,limit);if(token!==n.current)return;set(d);fail('');if(commentOpen){const profiles=await visibleProfiles(d.comments.map(c=>c.author));if(token===n.current)peopleSet(profiles)}}catch(e){if(token===n.current)fail(reason(e))}
+ }
+ useEffect(()=>{load();return()=>{n.current++}},[id,post.id,commentOpen,limit])
+ async function action(key,fn,after){if(lock.current.has(key))return;lock.current.add(key);setBusy(x=>({...x,[key]:true}));try{await fn();after?.();await load()}catch(e){await load();fail(reason(e))}finally{lock.current.delete(key);setBusy(x=>({...x,[key]:false}))}}
+ const own=post.author===id,shared=post.shared&&cleanPlan(post.shared)
+ const sendComment=e=>{e.preventDefault();if(!comment.trim())return;action('comment',()=>mutate(id,'comments','add',{post_id:post.id,body:comment.trim()},null),()=>write(''))}
+ const like=()=>{if(!details||busy.like)return;const was=details.liked;set(d=>({...d,liked:!was,likes:Math.max(0,d.likes+(was?-1:1))}));action('like',()=>mutate(id,'likes',was?'del':'add',{post_id:post.id},{post_id:post.id,author:id}),null)}
+ async function share(){const url=location.origin+'/#post/'+post.id;try{if(navigator.share)await navigator.share({title:'PRIME',url});else{await navigator.clipboard.writeText(url);notify('Link privado copiado')}}catch(e){if(e?.name!=='AbortError')notify('Não foi possível compartilhar o link.')}}
+ return <article className="net-post">
+ <header className="net-post-header"><button className="net-person-link" onClick={()=>user&&go(user.id===id?'profile':'socialprofile',{profileID:user.id})}><Avatar p={user} size={42}/><span><b>{user?.name||'Perfil reservado'}</b><small>{fmt(post.created_at)} · {audienceLabel[post.audience]||'Conexões'}</small></span></button><Icon icon={MoreHorizontal} label="Opções da publicação" onClick={()=>setMenu(true)}/></header>
+ <PostImage post={post}/>
+ <div className="net-post-actions">
+ <button type="button" aria-label={details?.liked?'Descurtir':'Curtir'} aria-pressed={!!details?.liked} disabled={!details||busy.like} onClick={like}><Heart className={details?.liked?'liked':''} fill={details?.liked?'currentColor':'none'}/></button>
+ <button aria-label="Comentários" aria-expanded={commentOpen} onClick={()=>expand(!commentOpen)}><MessageCircle/></button>
+ {!demo&&<button aria-label="Compartilhar publicação" onClick={share}><Share2/></button>}
+ <button aria-label={saved?'Remover dos salvos':'Salvar publicação'} aria-pressed={saved} onClick={()=>onSave(post.id,!saved)}><Bookmark fill={saved?'currentColor':'none'}/></button>
+ </div>
+ <div className="net-caption">{details&&<small>{details.likes} curtidas · {details.commentCount} comentários</small>}<p><b>{user?.handle||'PRIME'}</b> {post.body}</p></div>
+ {shared&&<button className="net-plan" onClick={()=>go('editor',{plan:shared})}><Dumbbell/><span>{shared.name}<small>{total(shared)} séries · personalizar ficha</small></span></button>}
+ {failure&&<p role="alert" className="danger">{failure}</p>}
+ {commentOpen&&<section className="net-comments"><h2>Comentários</h2>
+ {details?.comments.length===0&&<small>Seja a primeira pessoa a comentar.</small>}
+ {details?.comments.map(c=><div className="net-comment" key={c.id}><Avatar p={people.find(x=>x.id===c.author)} size={32}/><span><b>{people.find(x=>x.id===c.author)?.handle||'Perfil reservado'}</b><p>{c.body}</p></span>{(c.author===id||own)&&<Icon icon={Trash2} label="Excluir comentário" onClick={()=>confirm('Excluir comentário?','Ele deixará de aparecer nesta publicação.',()=>action('remove-comment-'+c.id,()=>mutate(id,'comments','del',null,{id:c.id})))}/>}</div>)}
+ {details&&details.commentCount>details.comments.length&&<button className="link" onClick={()=>setLimit(x=>x+30)}>Ver mais comentários</button>}
+ <form onSubmit={sendComment} className="net-comment-form"><input aria-label="Escrever comentário" placeholder="Adicione um comentário…" value={comment} onChange={e=>write(e.target.value)} maxLength={450}/><button className="net-follow" type="submit" disabled={busy.comment||!comment.trim()}>Enviar</button></form>
+ </section>}
+ {menu&&<Modal title="Publicação" onClose={()=>setMenu(false)}>{own&&<>
+ <button className="secondary" onClick={()=>{setMenu(false);setEdit(true)}}><Edit3/> Editar legenda e público</button>
+ <button className="danger" onClick={()=>{setMenu(false);confirm('Excluir publicação?','Ela deixará de aparecer para todos.',()=>action('delete',()=>mutate(id,'posts','del',null,{id:post.id}),onChange))}}><Trash2/> Excluir</button></>}
+ {!own&&<button className="secondary" onClick={()=>{setMenu(false);setReport(true)}}><Flag/> Denunciar</button>}
+ </Modal>}
+ {edit&&<Modal title="Editar publicação" onClose={()=>setEdit(false)}><label>Legenda<textarea maxLength={1000} value={caption} onChange={e=>setCaption(e.target.value)}/></label><label>Público<Choice value={audience} onChange={e=>choose(e.target.value)}>{Object.entries(audienceLabel).filter(([k])=>k!=='members'||p.listed).map(([key,val])=><option key={key} value={key}>{val}</option>)}</Choice></label><button className="primary" disabled={!caption.trim()||busy.edit} onClick={()=>action('edit',()=>mutate(id,'posts','update',{body:caption.trim(),audience},{id:post.id}),()=>{setEdit(false);onChange()})}>Salvar alterações</button></Modal>}
+ {report&&<Modal title="Denunciar publicação" onClose={()=>setReport(false)}><textarea value={why} onChange={e=>setWhy(e.target.value)} maxLength={500} aria-label="Motivo da denúncia"/><button className="primary" disabled={why.trim().length<4||busy.report} onClick={()=>action('report',()=>mutate(id,'reports','add',{target:post.author,reason:'Publicação '+post.id+' · '+why.trim()},null),()=>{setReport(false);notify('Denúncia registrada')})}>Registrar denúncia</button></Modal>}
+ </article>
+}
+function PostComposer({close,initialPlan,text='',onDone}){
+ const {id,p,plans,notify,go}=useApp()
+ const [body,setBody]=useState(text),[audience,setAudience]=useState('friends'),[plan,setPlan]=useState(initialPlan||null),[image,setImage]=useState(''),[studio,setStudio]=useState(false),[busy,setBusy]=useState(false),[error,fail]=useState('')
+ const lock=useRef(false)
+ async function publish(){if(lock.current||(!body.trim()&&!image&&!plan))return;lock.current=true;setBusy(true);fail('');try{const shared=plan?cleanPlan(plan):null;if(plan&&!shared)throw Error('plan_size');await mutate(id,'posts','add',{body:body.trim()||(plan?plan.name:'Minha foto'),audience,image,shared},null);notify('Publicação compartilhada');onDone?.();close()}catch(e){fail(reason(e))}finally{lock.current=false;setBusy(false)}}
+ return <Modal title="Nova publicação" onClose={()=>!busy&&close()}>
+ <div className="net-create-intro"><Avatar p={p}/><span><b>{p.name}</b><small>Escolha quem poderá ver a publicação.</small></span></div>
+ <label>Legenda<textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={1000} placeholder="Compartilhe como foi seu treino…"/></label>
+ {image&&<img src={image} className="net-composer-image" alt="Prévia da fotografia"/>}
+ <div className="wrap"><button className="secondary" onClick={()=>setStudio(true)}><Image/> {image?'Editar foto':'Adicionar foto'}</button><button className="secondary" onClick={()=>{close();go('gallery',{create:true,kind:'post'})}}><Film/> Criar mídia privada</button></div>
+ <label>Anexar ficha<Choice value={plan?.id||''} onChange={e=>setPlan(plans.find(x=>x.id===e.target.value)||null)}><option value="">Sem ficha</option>{plans.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Choice></label>
+ <label>Visibilidade<Choice value={audience} onChange={e=>setAudience(e.target.value)}>{Object.entries(audienceLabel).filter(([k])=>k!=='members'||p.listed).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Choice></label>
+ <small>Veja a audiência antes de compartilhar. Nunca inclua endereço, telefone ou localização privada.</small>
+ {error&&<p role="alert">{error}</p>}
+ <button className="primary" disabled={busy||(!body.trim()&&!image&&!plan)} onClick={publish}>{busy?'Enviando…':'Publicar'}</button>
+ {studio&&<Studio initialImage={image} onClose={()=>setStudio(false)} onSave={v=>setImage(v.image)}/>}
+ </Modal>
+}
+function Feed({postID,create,share,text='',onlySaved=false,author=null}){
+ const {id,p,hub,go}=useApp(),auth=eligible(hub)
+ const {rows}=useFollows(auth)
+ const [filter,setFilter]=useState('all'),[posts,set]=useState([]),[profiles,setProfiles]=useState([]),[saved,setSaved]=useState([]),[loading,wait]=useState(true),[more,setMore]=useState(false),[error,fail]=useState(''),[composer,compose]=useState(!!create||!!share||!!text)
+ const version=useRef(0),savedLock=useRef(new Set())
+ const followingIds=rows.filter(f=>f.follower===id&&f.accepted).map(f=>f.followed)
+ const related=filter==='following'?[id,...followingIds]:null
+ const load=async(reset=true)=>{
+  if(!auth)return
+  const v=++version.current;wait(true);fail('')
+  try{
+   const s=await savedFor(id)
+   const cursor=reset?null:posts.at(-1)
+   const result=await feedPage(id,{cursor,author,postID,savedIds:onlySaved?s:null,followingIds:related})
+   const people=await visibleProfiles(result.map(x=>x.author))
+   if(v!==version.current)return
+   setSaved(s);set(prev=>reset?result:[...new Map([...prev,...result].map(x=>[x.id,x])).values()])
+   setProfiles(prev=>reset?people:[...new Map([...prev,...people].map(x=>[x.id,x])).values()])
+   setMore(result.length===20)
+  }catch(e){if(v===version.current)fail(reason(e))}finally{if(v===version.current)wait(false)}
+ }
+ useEffect(()=>{set([]);setProfiles([]);if(auth)load();else wait(false);return()=>{version.current++}},[auth,id,author,postID,onlySaved,filter,related?.join(',')])
+ async function savePost(post,yes){if(savedLock.current.has(post))return;savedLock.current.add(post);setSaved(s=>yes?[...s,post]:s.filter(x=>x!==post));try{await toggleSaved(id,post,yes);if(onlySaved&&!yes)set(xs=>xs.filter(x=>x.id!==post))}catch(e){setSaved(s=>yes?s.filter(x=>x!==post):[...new Set([...s,post])]);fail(reason(e))}finally{savedLock.current.delete(post)}}
+ if(!auth)return <Access/>
+ return <>
+ {!postID&&!author&&!onlySaved&&<div className="net-feed-tabs"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>Para mim</button><button className={filter==='following'?'active':''} onClick={()=>setFilter('following')}>Seguindo</button><button className="link" onClick={()=>load()}>Atualizar</button></div>}
+ {loading&&!posts.length&&<div className="net-skeleton tall" role="status" aria-label="Carregando feed"/>}
+ {error&&<p role="alert">{error}<button className="link" onClick={()=>load()}> Tentar novamente</button></p>}
+ {!loading&&!error&&!posts.length&&<Empty icon={onlySaved?Bookmark:Image}>{postID?'Publicação indisponível para esta conta.':onlySaved?'Nenhuma publicação salva disponível.':'Nenhuma publicação por aqui. Crie uma ou encontre pessoas.'}</Empty>}
+ {posts.map(post=><PostCard key={post.id} post={post} user={profiles.find(x=>x.id===post.author)||(post.author===id?p:null)} onChange={()=>load()} saved={saved.includes(post.id)} onSave={savePost}/>)}
+ {more&&<button className="secondary" disabled={loading} onClick={()=>load(false)}>Ver mais publicações</button>}
+ {composer&&<PostComposer initialPlan={share} text={text} close={()=>compose(false)} onDone={()=>load()}/>}
+ </>
+}
+export function SocialStoryRail(){
+ const {p,hub,go,show}=useApp()
+ const [create,setCreate]=useState(false),[choice,setChoice]=useState(false)
+ const {items,reload}=useMediaItems({kind:'story'})
+ const [view,setView]=useState(null)
+ return <><div className="net-story-rail">
+ <button className="net-story-own" onClick={()=>eligible(hub)?setChoice(true):setCreate(true)}><span><Avatar p={p} size={58}/><i><Plus size={15}/></i></span><small>Seu story</small></button>
+ {!!items.length&&<button className="net-story-own" onClick={()=>setView(items[0])}><span><Avatar p={p} size={56}/><i><Lock size={14}/></i></span><small>Privado</small></button>}
+ {eligible(hub)&&<StoryRail hideCreate/>}
+ </div>
+ {choice&&<Modal title="Criar story" onClose={()=>setChoice(false)}><button className="primary" onClick={()=>{setChoice(false);setCreate(true)}}>Foto ou vídeo privado</button><button className="secondary" onClick={()=>{setChoice(false);show('createStory')}}>Compartilhar foto ou ficha com conexões</button></Modal>}
+ {create&&<Modal title="Seu story privado" big onClose={()=>setCreate(false)}><MediaCreator kind="story" onClose={()=>{setCreate(false);reload()}} onSaved={reload}/></Modal>}
+ {view&&<Modal title="Seu story privado" big onClose={()=>setView(null)}><MediaDisplay item={view}/><small>Somente você pode ver.</small></Modal>}</>
+}
+
+export function SocialProfileContent({profileID,own=false,hideTabs=false,initialTab='posts',includePrivate=true}){
+ const {id,hub,go}=useApp()
+ const auth=eligible(hub),target=profileID||id
+ own=own||target===id
+ const [tab,setTab]=useState(initialTab),[info,setInfo]=useState(null),[error,fail]=useState('')
+ useEffect(()=>{let live=true;setInfo(null);if(auth)profileData(id,target).then(d=>{if(live){setInfo(d);fail('')}}).catch(e=>live&&fail(reason(e)));return()=>{live=false}},[id,target,auth])
+ return <section className="net-profile-content">
+ {!hideTabs&&<div className="net-profile-tabs">
+  <button className={tab==='posts'?'active':''} onClick={()=>setTab('posts')}><Grid2X2 size={18}/> Publicações</button>
+  {own&&<button className={tab==='shorts'?'active':''} onClick={()=>setTab('shorts')}><Film size={18}/> Curtos</button>}
+  {own&&<button className={tab==='stories'?'active':''} onClick={()=>setTab('stories')}><Image size={18}/> Stories</button>}
+  {own&&auth&&<button onClick={()=>go('saved')}><Bookmark size={18}/> Salvos</button>}
+ </div>}
+ {error&&<p role="alert">{error}</p>}
+ {tab==='posts'&&info?.posts.length>0?<div className="net-grid">{info.posts.map(post=><button key={post.id} className="net-grid-cell" onClick={()=>go('social',{postID:post.id})} aria-label={'Abrir publicação: '+post.body}><PostImage post={post} small/>{!post.media&&!post.image&&<span>{post.body}</span>}</button>)}</div>:null}
+ {own?<>{includePrivate&&<PrivateMediaGrid key={tab} kind={tab==='shorts'?'short':tab==='stories'?'story':'post'}/>}
+ {!auth&&!includePrivate&&<Access compact/>}
+ {tab==='posts'&&auth&&<button className="link" onClick={()=>go('social',{create:true})}>Publicar para conexões</button>}</>:auth&&!info?.posts.length&&!error&&<Empty icon={Grid2X2}>Nenhuma publicação visível.</Empty>}
+ </section>
+}
+export function SocialProfile({profileID,own=false}){
+ const {id,p,hub,go,notify}=useApp()
+ const target=profileID||id
+ const auth=eligible(hub)
+ const [user,set]=useState(target===id?p:null),[error,fail]=useState(''),[loading,wait]=useState(target!==id)
+ useEffect(()=>{let live=true;set(target===id?p:null);fail('');if(target===id){wait(false);return}if(auth){wait(true);profileData(id,target).then(d=>{if(live)set(d.profile)}).catch(e=>live&&fail(reason(e))).finally(()=>live&&wait(false))}else wait(false);return()=>{live=false}},[target,id,auth])
+ return <main className="net-shell"><Head title={user?'@'+user.handle:'Perfil'} back/>
+ {!user?(loading?<small>Carregando perfil…</small>:<Empty icon={Lock}>{error||'Perfil indisponível para esta conta.'}</Empty>):<>
+ <div className="net-profile"><Avatar p={user} size={94}/><SocialStats profileID={target}/></div>
+ <h2>{user.name}</h2>{user.bio&&<p className="net-bio">{user.bio}</p>}
+ {target===id?<div className="net-profile-actions"><button className="secondary" onClick={()=>go('profile',{edit:true})}>Editar perfil</button><button className="secondary" onClick={()=>go('gallery',{create:true,kind:'post'})}><Plus/> Criar conteúdo</button></div>:<ProfileActions user={user}/>}
+ <SocialProfileContent profileID={target} own={own}/>
+ </>}
+ </main>
+}
+function Shorts(){
+ const {go}=useApp()
+ const {items,loading,error,reload}=useMediaItems({kind:'short'})
+ const [view,setView]=useState(0),[create,setCreate]=useState(false)
+ const current=items[Math.min(view,items.length-1)],touch=useRef(0)
+ function next(d){setView(i=>Math.max(0,Math.min(items.length-1,i+d)))}
+ if(create)return <main className="net-shell"><MediaCreator kind="short" onSaved={reload} onClose={()=>{setCreate(false);reload()}}/></main>
+ return <main className="net-shell"><Head title="Curtos" action={<Icon icon={Plus} label="Criar vídeo" onClick={()=>setCreate(true)}/>}/>
+ <small><Lock size={13}/> Vídeos privados, acessíveis apenas na sua conta. Publicação externa de vídeo depende da validação de mídia no servidor.</small>
+ {loading?<div className="net-skeleton tall" role="status" aria-label="Carregando vídeos"/>:error?<p role="alert">{error}<button className="link" onClick={reload}> Tentar novamente</button></p>:current?
+ <><div className="net-short-frame" onTouchStart={e=>touch.current=e.touches[0].clientY} onTouchEnd={e=>{const d=touch.current-e.changedTouches[0].clientY;if(Math.abs(d)>60)next(d>0?1:-1)}}><MediaDisplay key={current.id} item={current}/>{current.caption&&<p>{current.caption}</p>}</div>
+ <div className="row spread"><button className="secondary" disabled={view<=0} onClick={()=>next(-1)}>Anterior</button><small>{view+1} / {items.length}</small><button className="secondary" disabled={view>=items.length-1} onClick={()=>next(1)}>Próximo</button></div></>:
+ <div className="net-short-empty"><Film size={36}/><h2>Seus vídeos começam aqui.</h2><p>Escolha um vídeo do aparelho. Assista e revise o resultado no seu espaço privado.</p><button className="primary" onClick={()=>setCreate(true)}>Criar vídeo</button></div>}
+ <button className="link" onClick={()=>go('gallery',{kind:'short'})}>Gerenciar meus vídeos</button>
+ </main>
+}
+function InboxGate(){
+ const {hub,go}=useApp(),[q,setQ]=useState('')
+ return <main className="net-shell"><Head title="Mensagens" action={<Icon icon={Edit3} label="Encontrar conexões" onClick={()=>go('people')}/>}/>
+ <Finder value={q} onChange={setQ} placeholder="Buscar conversa"/>
+ <Access/>
+ <Empty icon={MessageCircle}>{q?'Nenhuma conversa encontrada.':'Ainda não há conversas disponíveis nesta conta.'}</Empty>
+ <button className="secondary" onClick={()=>go('people')}>Encontrar pessoas</button>
+ <button className="link" onClick={()=>go('communitychat')}>Salas e conquistas da comunidade</button>
+ </main>
+}
+export function Social(props){
+ const {hub,page,go}=useApp()
+ const tab=props.tab||'feed'
+ const auth=eligible(hub)
+ if(page==='people'||tab==='people')return <ConnectionsPage/>
+ if(page==='socialprofile')return <SocialProfile {...props}/>
+ if(page==='shorts'||tab==='shorts')return <Shorts/>
+ if(page==='chat'||tab==='chat')return auth?<LegacySocial {...props}/>:<InboxGate/>
+ if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><Feed onlySaved/></main>
+ return <main className="net-shell">
+ <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label="Pesquisar pessoas" onClick={()=>go('people')}/><Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/><Icon icon={Plus} label="Nova publicação" onClick={()=>auth?go('social',{create:true}):go('gallery',{create:true,kind:'post'})}/></div>}/>
+ {!props.postID&&<><SocialStoryRail/><div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button><button onClick={()=>go('protected')}>Conquistas e salas</button><button onClick={()=>go('clubs')}>Grupos</button></div></>}
+ {!auth?<><Access/><button className="primary" onClick={()=>go('gallery',{create:true,kind:'post'})}><Plus/> Criar com minhas fotos e vídeos</button><button className="secondary" onClick={()=>go('gallery')}>Minha mídia privada</button>{props.postID&&<Empty>Publicação indisponível para esta conta.</Empty>}</>:<Feed {...props}/>}
+ </main>
+}

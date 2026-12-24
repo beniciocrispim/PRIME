@@ -28,6 +28,13 @@ export default defineConfig(({ mode, command }) => {
     build: {
       chunkSizeWarningLimit: 680,
       rolldownOptions: {
+        output:{
+          manualChunks(id){
+            if(id.includes('/node_modules/@supabase/')||id.includes('/node_modules/iceberg-js/'))return 'supabase'
+            if(id.includes('/node_modules/react/')||id.includes('/node_modules/react-dom/')||id.includes('/node_modules/scheduler/'))return 'react'
+            if(id.includes('/node_modules/lucide-react/'))return 'icons'
+          }
+        },
         onwarn(w, defaultHandler) {
           if (w.code !== 'MODULE_LEVEL_DIRECTIVE') defaultHandler(w)
         },

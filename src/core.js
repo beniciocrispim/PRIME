@@ -171,6 +171,8 @@ export const defaults = () => ({
   week: ['A', 'B', 'C', 'D', 'E', '', ''],
   custom: [],
   favorites: [],
+  favoritePlans: [],
+  routineExceptions: {},
   plans: [],
   history: [],
   active: null,
@@ -194,7 +196,12 @@ export const modes = {
   plates: 'kg por lado',
   single: 'kg unilateral',
 }
-export const isWarm = (s) => s.warm ?? /aquecimento/i.test(s.note || '')
+export const isWarm = (s) => s.warm ?? (!/^\[trabalho\]/i.test(s.note || '') && /aquecimento/i.test(s.note || ''))
+// Preserve raw summaries for compatibility; use these explicit metrics where
+// labels promise working sets rather than all recorded sets.
+export const completedWorksets = p => worksets(p).filter(s=>!isWarm(s))
+export const completedWarmsets = p => worksets(p).filter(isWarm)
+export const workVolume = p => p.items.reduce((sum,x)=>sum+performed(x).filter(s=>!isWarm(s)).reduce((a,s)=>a+volume(x,s),0),0)
 export const elapsed = (a, t = Date.now()) =>
   Math.max(0, (a.pausedAt || a.end || t) - a.start - (a.pauseMs || 0))
 export const volume = (x, s) =>
@@ -210,6 +217,7 @@ export const identity = (x) =>
     x.station,
     x.mode ? modes[x.mode] : 'kg sem tipo',
     x.sides ? 'por lado' : '',
+    x.unit && x.unit!=='rep' ? unit(x) : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -264,7 +272,7 @@ export const begin = (plan, now = Date.now()) => ({
   items: plan.items.map((x) => ({
     ...x,
     variant: x.variant || variants[x.name]?.[0] || '',
-    sets: x.sets.map((t) => ({ ...t, weight: '', reps: '', done: false })),
+    sets: x.sets.map((t) => ({ ...t, warm:isWarm(t), weight: '', reps: '', done: false })),
   })),
 })
 export function nextOpen(a, i = a.i, j = a.j) {
@@ -276,12 +284,18 @@ export function nextOpen(a, i = a.i, j = a.j) {
 export function seedSet(a, i=a.i, j=a.j) {
   const x=a.items[i],s=x?.sets[j]
   if(!s||s.done||x.skipped)return a
-  const previous=x.sets.slice(0,j).filter(t=>t.done).at(-1)
-  if(!previous)return a
-  const weight=s.weight===''||s.weight==null?previous.weight:s.weight
-  const reps=s.reps===''||s.reps==null?previous.reps:s.reps
-  if(weight===s.weight&&reps===s.reps)return a
-  return {...a,items:a.items.map((t,idx)=>idx===i?{...t,sets:t.sets.map((v,k)=>k===j?{...v,weight,reps}:v)}:t)}
+  const key=identity(x)+'|'+(isWarm(s)?'warm':'work')
+  const previous=x.sets.slice(0,j).filter(t=>t.done&&isWarm(t)===isWarm(s)&&(!t.prefillIdentity||t.prefillIdentity===identity(x))).at(-1)
+  const stale=s.prefilledFor && s.prefilledFor!==key
+  const oldWeight=stale&&s.autoWeight?'':s.weight
+  const oldReps=stale&&s.autoReps?'':s.reps
+  const autoWeight=!!previous&&(oldWeight===''||oldWeight==null)
+  const autoReps=!!previous&&(oldReps===''||oldReps==null)
+  const weight=autoWeight?previous.weight:oldWeight
+  const reps=autoReps?previous.reps:oldReps
+  if(weight===s.weight&&reps===s.reps&&!stale)return a
+  const updated={...s,weight,reps,autoWeight:autoWeight||(!stale&&s.autoWeight),autoReps:autoReps||(!stale&&s.autoReps),prefilledFor:key}
+  return {...a,items:a.items.map((t,idx)=>idx===i?{...t,sets:t.sets.map((v,k)=>k===j?updated:v)}:t)}
 }
 export function markSet(a, weight, reps, now = Date.now()) {
   const x = a.items[a.i],
@@ -291,7 +305,7 @@ export function markSet(a, weight, reps, now = Date.now()) {
   if (!/^\d{1,4}$/.test(String(reps)) || +reps < 1)
     throw Error('Informe um valor inteiro de 1 a 9999.')
   let z = structuredClone(a)
-  Object.assign(z.items[a.i].sets[a.j], { weight: kg(weight), reps: +reps, done: true })
+  Object.assign(z.items[a.i].sets[a.j], { weight: kg(weight), reps: +reps, done: true, autoWeight:false,autoReps:false,prefillIdentity:identity(x) })
   z.items[a.i].skipped = false
   const seconds = s.restOverride ?? x.rest
   const next = !s.done && nextOpen(z)
@@ -324,7 +338,15 @@ export function cleanPlan(p) {
           throw Error()
         const sets = x.sets.map((s) => {
           if (!int(s.min, 1, 9999) || !int(s.max, s.min, 9999)) throw Error()
-          return { min: s.min, max: s.max, note: String(s.note ?? '').slice(0, 120) }
+          // Shared plan constraints allow only min/max/note, so persist the
+          // explicit type using a human-readable prefix. No private logs escape.
+          let note=String(s.note??'')
+          if(typeof s.warm==='boolean'){
+            note=note.replace(/^\[(?:aquecimento|trabalho)\]\s*/ig,'').trim()
+            if(s.warm&&!/aquecimento/i.test(note))note='[Aquecimento] '+note
+            if(!s.warm&&/aquecimento/i.test(note))note='[Trabalho] '+note
+          }
+          return { min: s.min, max: s.max, note: note.trim().slice(0,120) }
         })
         return {
           name: x.name.trim(),
@@ -345,3 +367,4 @@ export function cleanPlan(p) {
     return null
   }
 }
+

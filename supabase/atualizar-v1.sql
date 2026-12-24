@@ -1,4 +1,4 @@
--- PRIME 2.1.4 | Somente para instalações da versão 1.
+-- PRIME 3.0.0 | Somente para instalações da versão 1.
 begin;
 -- PRIME 2.0. Somente se a versão 1 já estiver instalada.
 
@@ -745,5 +745,281 @@ revoke all on function prime_private.community_cards_list(text,text),prime_priva
  public.prime_community_cards(text,text),public.prime_community_card_publish(text,text,text,text,text),public.prime_community_card_dismiss(uuid),public.prime_community_activity(),public.prime_community_activity_seen() from public,anon,authenticated;
 grant execute on function prime_private.community_cards_list(text,text),prime_private.community_card_publish(text,text,text,text,text),prime_private.community_card_dismiss(uuid),prime_private.community_activity(),prime_private.community_activity_seen(),
  public.prime_community_cards(text,text),public.prime_community_card_publish(text,text,text,text,text),public.prime_community_card_dismiss(uuid),public.prime_community_activity(),public.prime_community_activity_seen() to authenticated;
+
+-- Media foundation: private, account-scoped; no public exposure or changed social rights.
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values ('prime-private-media','prime-private-media',false,20000000,array['image/jpeg','video/mp4','video/webm'])
+on conflict (id) do nothing;
+create table public.prime_media_items (
+ id uuid primary key,
+ owner uuid not null references public.prime_profiles(id) on delete cascade,
+ kind text not null check(kind in ('post','story','short','progress')),
+ audience text not null default 'private' check(audience='private'),
+ caption text not null default '' check(char_length(caption)<=1000),
+ layout jsonb not null default '{}'::jsonb check(jsonb_typeof(layout)='object' and octet_length(layout::text)<=16000),
+ status text not null default 'draft' check(status in ('draft','ready','deleting')),
+ created_at timestamptz not null default now(),
+ ready_at timestamptz,
+ unique(owner,id)
+);
+create table public.prime_media_assets (
+ id uuid primary key,
+ item_id uuid not null,
+ owner uuid not null,
+ path text not null unique,
+ media_kind text not null check(media_kind in ('photo','video')),
+ mime text not null check(mime in ('image/jpeg','video/mp4','video/webm')),
+ size int not null check(size between 1 and 20000000),
+ width int not null check(width between 1 and 4096),
+ height int not null check(height between 1 and 4096),
+ duration_ms int not null default 0,
+ position int not null check(position between 0 and 9),
+ foreign key(owner,item_id) references public.prime_media_items(owner,id) on delete cascade,
+ unique(item_id,position),
+ check(path=owner::text||'/'||id::text||case mime when 'image/jpeg' then '.jpg' when 'video/mp4' then '.mp4' else '.webm' end),
+ check((media_kind='photo' and mime='image/jpeg' and duration_ms=0 and size<=3000000) or
+       (media_kind='video' and mime in ('video/mp4','video/webm') and duration_ms between 1 and 60000))
+);
+create index prime_media_items_owner on public.prime_media_items(owner,created_at desc,id);
+create index prime_media_assets_item on public.prime_media_assets(item_id);
+alter table public.prime_media_items enable row level security;
+alter table public.prime_media_assets enable row level security;
+grant select on public.prime_media_items,public.prime_media_assets to authenticated;
+create policy prime_private_items_read on public.prime_media_items for select to authenticated using(owner=(select auth.uid()) and coalesce(auth.jwt()->>'is_anonymous','false')='false');
+create policy prime_private_assets_read on public.prime_media_assets for select to authenticated using(owner=(select auth.uid()) and coalesce(auth.jwt()->>'is_anonymous','false')='false');
+create policy prime_private_media_upload on storage.objects for insert to authenticated with check(
+ bucket_id='prime-private-media' and coalesce(auth.jwt()->>'is_anonymous','false')='false' and
+ exists(select 1 from public.prime_media_assets a join public.prime_media_items i on i.id=a.item_id
+ where a.owner=(select auth.uid()) and a.path=storage.objects.name and i.status='draft')
+);
+create policy prime_private_media_read on storage.objects for select to authenticated using(
+ bucket_id='prime-private-media' and split_part(name,'/',1)=(select auth.uid())::text and coalesce(auth.jwt()->>'is_anonymous','false')='false'
+);
+create policy prime_private_media_delete on storage.objects for delete to authenticated using(
+ bucket_id='prime-private-media' and split_part(name,'/',1)=(select auth.uid())::text and coalesce(auth.jwt()->>'is_anonymous','false')='false'
+);
+-- Reserve one logical item atomically. The server serializes quotas per account. The client
+-- may not update owner, audience, MIME, sizes, or status directly.
+create function prime_private.media_reserve(item uuid, kind text, caption text, layout jsonb, files jsonb) returns void
+language plpgsql security definer set search_path='' as $$
+declare me uuid:=auth.uid(); n int; part jsonb; aid uuid; mime text; p int:=0; existing int; total bigint; expected bigint;
+begin
+ if me is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'media_access' using errcode='42501'; end if;
+ if not exists(select 1 from public.prime_profiles where id=me) then raise exception 'media_access' using errcode='42501'; end if;
+ if item is null or kind is null or kind not in ('post','story','short','progress') or caption is null or char_length(caption)>1000
+ or layout is null or jsonb_typeof(layout)<>'object' or octet_length(layout::text)>16000
+ or files is null or jsonb_typeof(files)<>'array' then raise exception 'media_invalid' using errcode='22023'; end if;
+ n:=jsonb_array_length(files);
+ if n<1 or n>10 or (kind in ('story','short','progress') and n<>1) then raise exception 'media_invalid' using errcode='22023'; end if;
+ perform pg_advisory_xact_lock(hashtext('prime-media:'||me::text));
+ if exists(select 1 from public.prime_media_items where id=item) then
+   if not exists(select 1 from public.prime_media_items where id=item and owner=me and prime_media_items.kind=media_reserve.kind and status in ('draft','ready'))
+   then raise exception 'media_conflict' using errcode='23505'; end if;
+   -- Repeated reservation is idempotent only with identical asset IDs/order/type/size.
+   if (select count(*) from public.prime_media_assets where item_id=item)<>n then raise exception 'media_conflict' using errcode='23505'; end if;
+   for part in select value from jsonb_array_elements(files) loop
+     if not exists(select 1 from public.prime_media_assets a where a.item_id=item and a.owner=me and a.position=p and a.id=(part->>'id')::uuid
+      and a.mime=part->>'mime' and a.size=(part->>'size')::int and a.width=(part->>'width')::int and a.height=(part->>'height')::int and a.duration_ms=(part->>'duration_ms')::int)
+     then raise exception 'media_conflict' using errcode='23505'; end if; p:=p+1;
+   end loop;
+   return;
+ end if;
+ -- Only one incomplete reservation per owner prevents accumulating unverified
+ -- objects while retries are in progress. Charge full object limit if a commit
+ -- has not yet reconciled metadata.
+ if exists(select 1 from public.prime_media_items where owner=me and status<>'ready') then
+   raise exception 'media_pending' using errcode='22023';
+ end if;
+ select count(*),coalesce(sum(greatest(a.size,coalesce((to_jsonb(o)->'metadata'->>'size')::bigint,0))),0)
+ into existing,total from public.prime_media_assets a left join storage.objects o
+ on o.bucket_id='prime-private-media' and o.name=a.path where a.owner=me;
+ select coalesce(sum((value->>'size')::bigint),0) into expected from jsonb_array_elements(files);
+ -- Storage enforces 20 MB per object; reservation is charged at that ceiling
+ -- until the server reconciles upload metadata. Reserve at most ten new
+ -- objects at a time, and never exceed 200 MB actual+worst-case.
+ if existing+n>40 or total+expected>100000000 or total+n*20000000>200000000 then
+   raise exception 'media_quota' using errcode='22023';
+ end if;
+ insert into public.prime_media_items(id,owner,kind,caption,layout) values(item,me,kind,caption,layout);
+ for part in select value from jsonb_array_elements(files) loop
+    aid:=(part->>'id')::uuid; mime:=part->>'mime';
+    if mime not in ('image/jpeg','video/mp4','video/webm') or (kind='short' and mime='image/jpeg') or (kind='story' and (part->>'duration_ms')::int>30000) then
+       raise exception 'media_invalid' using errcode='22023'; end if;
+    insert into public.prime_media_assets(id,item_id,owner,path,media_kind,mime,size,width,height,duration_ms,position)
+    values(aid,item,me,me::text||'/'||aid::text||case mime when 'image/jpeg' then '.jpg' when 'video/mp4' then '.mp4' else '.webm' end,
+       case when mime='image/jpeg' then 'photo' else 'video' end,mime,(part->>'size')::int,(part->>'width')::int,(part->>'height')::int,(part->>'duration_ms')::int,p);
+    p:=p+1;
+ end loop;
+end;$$;
+create function prime_private.media_commit(item uuid) returns void
+language plpgsql security definer set search_path='' as $$
+declare me uuid:=auth.uid();
+begin
+ if me is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'media_access' using errcode='42501'; end if;
+ if not exists(select 1 from public.prime_media_items where id=item and owner=me and status in ('draft','ready')) then raise exception 'media_access' using errcode='42501'; end if;
+ if not exists(select 1 from public.prime_media_assets where item_id=item and owner=me) or exists(
+  select 1 from public.prime_media_assets a where a.item_id=item and a.owner=me and not exists(
+  select 1 from storage.objects o where o.bucket_id='prime-private-media' and o.name=a.path
+  and to_jsonb(o)->'metadata'->>'size'=a.size::text and to_jsonb(o)->'metadata'->>'mimetype'=a.mime))
+ then raise exception 'media_incomplete' using errcode='22023'; end if;
+ if (select coalesce(sum(a.size),0) from public.prime_media_assets a join public.prime_media_items i on i.id=a.item_id where a.owner=me and (i.status='ready' or i.id=item))>100000000 then raise exception 'media_quota' using errcode='22023'; end if;
+ update public.prime_media_items set status='ready',ready_at=coalesce(ready_at,now()) where id=item and owner=me;
+end;$$;
+create function prime_private.media_edit(item uuid, new_caption text, new_layout jsonb) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'media_access' using errcode='42501'; end if;
+ update public.prime_media_items set caption=new_caption,layout=new_layout where id=item and owner=auth.uid() and status='ready';
+ if not found then raise exception 'media_access' using errcode='42501'; end if;
+end;$$;
+create function prime_private.media_begin_delete(item uuid) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'media_access' using errcode='42501'; end if;
+ update public.prime_media_items set status='deleting' where id=item and owner=auth.uid();
+ if not found then raise exception 'media_access' using errcode='42501'; end if;
+end;$$;
+create function prime_private.media_remove(item uuid) returns void
+language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'media_access' using errcode='42501'; end if;
+ if exists(select 1 from public.prime_media_assets a join storage.objects o on o.name=a.path and o.bucket_id='prime-private-media' where a.owner=auth.uid() and a.item_id=item) then raise exception 'media_incomplete' using errcode='22023'; end if;
+ delete from public.prime_media_items where id=item and owner=auth.uid() and status='deleting';
+end;$$;
+create function public.prime_media_reserve(item uuid, kind text, caption text, layout jsonb, files jsonb) returns void language sql security invoker set search_path='' as $$select prime_private.media_reserve($1,$2,$3,$4,$5)$$;
+create function public.prime_media_commit(item uuid) returns void language sql security invoker set search_path='' as $$select prime_private.media_commit($1)$$;
+create function public.prime_media_edit(item uuid,new_caption text,new_layout jsonb) returns void language sql security invoker set search_path='' as $$select prime_private.media_edit($1,$2,$3)$$;
+create function public.prime_media_begin_delete(item uuid) returns void language sql security invoker set search_path='' as $$select prime_private.media_begin_delete($1)$$;
+create function public.prime_media_remove(item uuid) returns void language sql security invoker set search_path='' as $$select prime_private.media_remove($1)$$;
+revoke all on function prime_private.media_reserve(uuid,text,text,jsonb,jsonb),prime_private.media_commit(uuid),prime_private.media_edit(uuid,text,jsonb),prime_private.media_begin_delete(uuid),prime_private.media_remove(uuid),
+public.prime_media_reserve(uuid,text,text,jsonb,jsonb),public.prime_media_commit(uuid),public.prime_media_edit(uuid,text,jsonb),public.prime_media_begin_delete(uuid),public.prime_media_remove(uuid) from public,anon;
+grant execute on function prime_private.media_reserve(uuid,text,text,jsonb,jsonb),prime_private.media_commit(uuid),prime_private.media_edit(uuid,text,jsonb),prime_private.media_begin_delete(uuid),prime_private.media_remove(uuid),
+public.prime_media_reserve(uuid,text,text,jsonb,jsonb),public.prime_media_commit(uuid),public.prime_media_edit(uuid,text,jsonb),public.prime_media_begin_delete(uuid),public.prime_media_remove(uuid) to authenticated;
+
+
+-- Directional follows are deliberately independent of the mutual-contact relationship
+-- used for messages. All identified social activity remains subject to verified adult access.
+alter table public.prime_profiles add column if not exists follow_approval boolean not null default true;
+grant update(follow_approval) on public.prime_profiles to authenticated;
+create table public.prime_follows (
+ follower uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ followed uuid not null references public.prime_profiles on delete cascade,
+ accepted boolean not null default false,
+ created_at timestamptz not null default now(),
+ primary key(follower,followed),check(follower<>followed)
+);
+create index prime_followed_pending on public.prime_follows(followed,accepted,created_at desc);
+alter table public.prime_follows enable row level security;
+revoke all on public.prime_follows from public,anon,authenticated;
+grant select,delete,insert(followed),update(accepted) on public.prime_follows to authenticated;
+
+create function prime_private.social_eligible(target uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select auth.uid() is not null and target is not null and coalesce(auth.jwt()->>'is_anonymous','false')='false'
+ and prime_private.adult() and prime_private.community_active(auth.uid()) and prime_private.community_active(target)
+ and prime_private.allowed(target)
+$$;
+create function prime_private.follows(other uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select prime_private.social_eligible(other) and exists(select 1 from public.prime_follows where follower=auth.uid() and followed=other and accepted)
+$$;
+create function prime_private.follow_connected(other uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select prime_private.social_eligible(other) and exists(select 1 from public.prime_follows where (follower=auth.uid() and followed=other) or (followed=auth.uid() and follower=other))
+$$;
+-- Profile discovery never includes an unlisted stranger. Existing/explicitly accepted
+-- connections can keep seeing their known counterpart; block/suspension removes access.
+create policy follow_profile on public.prime_profiles for select to authenticated using(prime_private.follow_connected(id));
+create policy follow_visible on public.prime_follows for select to authenticated using(
+ (follower=auth.uid() and prime_private.social_eligible(followed)) or (followed=auth.uid() and prime_private.social_eligible(follower)));
+create policy follow_insert on public.prime_follows for insert to authenticated with check(
+ follower=auth.uid() and prime_private.social_eligible(followed) and (prime_private.visible(followed) or prime_private.connected(followed)));
+create policy follow_accept on public.prime_follows for update to authenticated using(
+ followed=auth.uid() and not accepted and prime_private.social_eligible(follower))
+ with check(followed=auth.uid() and accepted and prime_private.social_eligible(follower));
+create policy follow_remove on public.prime_follows for delete to authenticated using(
+ follower=auth.uid() or followed=auth.uid());
+
+create function prime_private.follow_defaults() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if not prime_private.social_eligible(new.followed) then raise exception 'social_access' using errcode='42501'; end if;
+ if new.follower is distinct from auth.uid() then raise exception 'social_access' using errcode='42501'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(auth.uid()::text||'prime_follows'));
+ if (select count(*) from public.prime_follows where follower=auth.uid() and created_at>now()-interval '1 minute')>=12 then raise exception 'prime_rate_limit'; end if;
+ new.accepted:=not (select follow_approval from public.prime_profiles where id=new.followed);
+ return new;
+end;$$;
+create trigger prime_follow_initial before insert on public.prime_follows for each row execute function prime_private.follow_defaults();
+
+create function prime_private.remove_blocked_follows() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ delete from public.prime_follows where (follower=new.owner and followed=new.target) or (follower=new.target and followed=new.owner);
+ return new;
+end;$$;
+create trigger prime_follow_block after insert on public.prime_blocks for each row execute function prime_private.remove_blocked_follows();
+
+-- Explicit audience for accepted followers; old friends/community audience is unchanged.
+alter table public.prime_posts drop constraint prime_posts_audience_check;
+alter table public.prime_posts add constraint prime_posts_audience_check check(audience in ('friends','followers','members'));
+drop policy read_feed on public.prime_posts;
+create policy read_feed on public.prime_posts for select to authenticated using(
+ author=auth.uid() or (prime_private.social_eligible(author) and (
+   (audience='friends' and prime_private.friend(author)) or
+   (audience='followers' and prime_private.follows(author)) or
+   (audience='members' and (prime_private.visible(author) or prime_private.friend(author)))
+  )));
+drop policy post on public.prime_posts;
+create policy post on public.prime_posts for insert to authenticated with check(author=auth.uid() and prime_private.adult() and (audience in ('friends','followers') or prime_private.visible(author)));
+grant update(body,audience) on public.prime_posts to authenticated;
+create policy edit_my_post on public.prime_posts for update to authenticated using(author=auth.uid()) with check(author=auth.uid() and (audience in ('friends','followers') or prime_private.visible(author)));
+
+create table public.prime_saved_posts(
+ owner uuid not null default auth.uid() references public.prime_profiles on delete cascade,
+ post_id uuid not null references public.prime_posts on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key(owner,post_id)
+);
+alter table public.prime_saved_posts enable row level security;
+revoke all on public.prime_saved_posts from public,anon,authenticated;
+grant select,insert(post_id),delete on public.prime_saved_posts to authenticated;
+create policy saved_private on public.prime_saved_posts for all to authenticated
+ using(owner=auth.uid() and coalesce(auth.jwt()->>'is_anonymous','false')='false' and prime_private.adult())
+ with check(owner=auth.uid() and coalesce(auth.jwt()->>'is_anonymous','false')='false' and prime_private.adult() and exists(select 1 from public.prime_posts p where p.id=post_id));
+-- Supported search only by disclosed name or @handle, never gym/address/phone or a hidden account.
+create function public.prime_people_search(term text, skip_rows int default 0) returns setof public.prime_profiles
+ language sql stable security invoker set search_path='' as $$
+ select p.* from public.prime_profiles p where p.id<>auth.uid() and prime_private.social_eligible(p.id)
+ and length(trim(coalesce(term,''))) between 2 and 60 and (
+  strpos(translate(lower(p.name),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'),translate(lower(trim(term)),'áàâãäéèêëíìîïóòôõöúùûüçñ','aaaaaeeeeiiiiooooouuuucn'))>0
+  or strpos(lower(p.handle),lower(ltrim(trim(term),'@')))>0 and length(ltrim(trim(term),'@'))>=2)
+ order by p.handle,p.id limit 25 offset least(500,greatest(0,skip_rows))
+$$;
+
+-- Profile counts are aggregates only for authorized public/connected viewers. Never expose a follower
+-- whose identity is not visible or reveal a pending request count to another person.
+create function prime_private.follow_counts(profile uuid) returns jsonb language sql stable security definer set search_path='' as $$
+ select case when (profile=auth.uid() and prime_private.adult()) or (prime_private.social_eligible(profile) and (prime_private.visible(profile) or prime_private.connected(profile) or prime_private.follow_connected(profile)))
+ then jsonb_build_object(
+ 'followers',(select count(*) from public.prime_follows f where followed=profile and accepted and prime_private.social_eligible(f.follower) and (f.follower=auth.uid() or prime_private.visible(f.follower) or prime_private.connected(f.follower) or prime_private.follow_connected(f.follower))),
+ 'following',(select count(*) from public.prime_follows f where follower=profile and accepted and prime_private.social_eligible(f.followed) and (f.followed=auth.uid() or prime_private.visible(f.followed) or prime_private.connected(f.followed) or prime_private.follow_connected(f.followed))))
+ else null end
+$$;
+create function public.prime_follow_counts(profile uuid) returns jsonb language sql stable security invoker set search_path='' as $$select prime_private.follow_counts($1)$$;
+revoke all on function prime_private.social_eligible(uuid),prime_private.follows(uuid),prime_private.follow_connected(uuid),prime_private.follow_defaults(),prime_private.remove_blocked_follows(),prime_private.follow_counts(uuid),public.prime_people_search(text,int),public.prime_follow_counts(uuid) from public,anon,authenticated;
+grant execute on function prime_private.social_eligible(uuid),prime_private.follows(uuid),prime_private.follow_connected(uuid),prime_private.follow_counts(uuid),public.prime_people_search(text,int),public.prime_follow_counts(uuid) to authenticated;
+-- Retry token is scoped to the sender. The existing direct-message policy still
+-- requires an accepted mutual connection. A reply never points outside this conversation.
+alter table public.prime_messages add column client_request_id uuid;
+alter table public.prime_messages add column reply_to uuid references public.prime_messages(id) on delete set null;
+create unique index prime_message_request on public.prime_messages(sender,client_request_id) where client_request_id is not null;
+grant insert(client_request_id,reply_to) on public.prime_messages to authenticated;
+create function prime_private.check_message_reply() returns trigger language plpgsql security definer set search_path='' as $$
+begin
+ if new.reply_to is not null and not exists(select 1 from public.prime_messages m where m.id=new.reply_to and
+ ((m.sender=new.sender and m.recipient=new.recipient) or (m.sender=new.recipient and m.recipient=new.sender))) then
+  raise exception 'invalid_reply' using errcode='42501';
+ end if;
+ return new;
+end;$$;
+create trigger prime_message_reply before insert on public.prime_messages for each row execute function prime_private.check_message_reply();
+revoke all on function prime_private.check_message_reply() from public,anon,authenticated;
 
 commit;

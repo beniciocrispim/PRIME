@@ -4,15 +4,17 @@ import { Head, Empty, useApp, Modal, Finder, Avatar, Brand, download } from './u
 import { norm, dateLabel, keyDay, dateAt, cleanPlan, dayIndex } from './core.js'
 import { ask, table, sb, demo, reason } from './store.js'
 import { packed } from './circle.js'
+import { TERMS_VERSION, DEFAULT_SUPPORT_EMAIL } from './policy.js'
+import packageInfo from '../package.json'
 
 export function Terms({expanded=false} = {}) {
-  const support = import.meta.env.VITE_SUPPORT_EMAIL,
+  const support = import.meta.env.VITE_SUPPORT_EMAIL || DEFAULT_SUPPORT_EMAIL,
     controller = import.meta.env.VITE_CONTROLLER
   return (
     <details className="card" open={expanded||undefined}>
       <summary>Termos, dados e privacidade</summary>
       <div className="stack">
-        <small>PRIME 2.1.4 · Termos 2.0.0 · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
+        <small>PRIME {packageInfo.version} · Termos {TERMS_VERSION} · {controller || 'Equipe PRIME · contato pelo suporte do app'}</small>
         <b>Uso do PRIME</b>
         <p>
           Registre seus treinos e compartilhe só o que quiser. O app não substitui acompanhamento
@@ -33,9 +35,7 @@ export function Terms({expanded=false} = {}) {
           conteúdo compartilhado, mesmo que o story deixe de aparecer após 24 horas.
         </p>
         <p>
-          O feed, os stories de conquistas e as salas temáticas usam opções predefinidas sem revelar nome, perfil, localização ou horário. Conquistas aparecem por até 14 dias, stories por 24 horas e conversas recentes por até três dias. Você pode excluir o que publicou. Perfis identificáveis e mensagens privadas têm regras de acesso separadas. Não envie
-          documentos no chat. O cadastro de menores e a verificação exigem orientação do responsável
-          pelo serviço.
+          As conquistas e salas temáticas são distintas das publicações e conversas identificáveis. O acesso social e mídias compartilhadas dependem de permissões, audiência escolhida e regras de proteção. Conteúdos privados permanecem restritos ao titular. Conquistas aparecem por até 14 dias e histórias públicas por até 24 horas. Você pode excluir o que publicou; outras pessoas podem salvar conteúdos que já visualizaram. Não envie documentos, endereços ou contatos pessoais pelo aplicativo. O cadastro de menores e a verificação exigem orientação do responsável pelo serviço.
         </p>
         <p>
           Os registros ficam vinculados à conta até remoção. A exclusão apaga também vínculos e
@@ -58,14 +58,14 @@ export function PublicLinks() {
   </nav>
 }
 export function PublicInfo({page,onBack}) {
-  const support=import.meta.env.VITE_SUPPORT_EMAIL
+  const support=import.meta.env.VITE_SUPPORT_EMAIL || DEFAULT_SUPPORT_EMAIL
   const valid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support||'')
   return <main className="public-info stack">
     <button className="auth-back" onClick={onBack}>← Voltar</button>
     <Brand/>
     <h1>{page==='ajuda'?'Central de ajuda':'Termos e privacidade'}</h1>
     {page==='ajuda'?<>
-      <section className="card stack"><h2>Não consigo entrar</h2><p>Confira seu e-mail e sua senha. Na tela de acesso, toque em Esqueci minha senha para solicitar outro link.</p><h2>Não recebi o e-mail</h2><p>Verifique a pasta Spam, confirme o endereço e aguarde antes de reenviar.</p><h2>A comunidade está indisponível</h2><p>O feed, stories de conquistas, salas temáticas e treinos individuais estão disponíveis para contas conectadas.</p></section>
+      <section className="card stack"><h2>Não consigo entrar</h2><p>Confira seu e-mail e sua senha. Na tela de acesso, toque em Esqueci minha senha para solicitar outro link.</p><h2>Não recebi o e-mail</h2><p>Verifique a pasta Spam, confirme o endereço e aguarde antes de reenviar.</p><h2>A comunidade está indisponível</h2><p>Treinos e o registro pessoal estão separados do acesso social. Confira a audiência e o estado da sua conta no perfil. Para conversar ou compartilhar fora do perfil privado, utilize somente as opções que o PRIME libera para a sua conta.</p></section>
       <section className="card stack"><h2>Contato e dados</h2>{valid?<a href={'mailto:'+support}>{support}</a>:<p>O contato externo ainda está em implantação. Se conseguir entrar, abra Perfil e depois Suporte e privacidade. Não envie documentos, senhas ou códigos de acesso.</p>}</section>
       <a href="#termos">Consultar termos e privacidade</a>
     </>:<Terms expanded/>}
@@ -904,3 +904,4 @@ export function Benefits() {
     </div>
   )
 }
+

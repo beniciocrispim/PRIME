@@ -1,5 +1,5 @@
 {
-  "version": "2.1.4",
+  "version": "3.0.0",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,13 +14,11 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Melhorias de treino, agenda, importação e navegação social; feed direto, stories no início e curtos animados.",
-    "database": "Sem migração. Mantidas as 12 migrações existentes e dados dos usuários.",
-    "auth": "Fluxos UI revisados, teste sintético isolado; ativação real dos modelos de e-mail e envio real aguardam autorização.",
-    "security": "Não alteramos RLS, permissões, SMTP ou regras de idade.",
-    "social": "Feed e stories diretamente acessíveis; curtos verticais são cartões animados, não vídeos pessoais. Rede identificável e mensagens livres continuam com autorização separada.",
-    "local": "Testes de carga, importador, Google Agenda e interface.",
-    "pending": "Rede identificável, envio livre e moderação continuam sujeitos à proteção e verificação."
+    "scope": "Redesign de navegação, treino, perfil, editor de mídia privada, rede elegível e conexões. Validação de publicação em andamento.",
+    "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
+    "social": "Áreas privadas independentes de acesso social. Seguir, mensagens e foto social permanecem sujeitos a direitos verificáveis. Vídeo externo não liberado sem validação de conteúdo.",
+    "database": "Migrações incrementais 013 e 014; validação local em andamento.",
+    "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {
     "version": "2.0.0",

@@ -221,12 +221,14 @@ export async function profileWrite(id, exists, fields) {
 }
 export async function erase(id) {
   if (!demo) {
-    const bucket = sb.storage.from('prime-media')
-    for (;;) {
-      const paths = await ask(bucket.list(id, { limit: 100 }))
-      if (!paths.length) break
-      const removed = await ask(bucket.remove(paths.map((f) => id + '/' + f.name)))
-      if (!removed?.length) throw Error('storage')
+    for (const name of ['prime-media','prime-private-media']) {
+      const bucket = sb.storage.from(name)
+      for (;;) {
+        const paths = await ask(bucket.list(id, { limit: 100 }))
+        if (!paths.length) break
+        const removed = await ask(bucket.remove(paths.map((f) => id + '/' + f.name)))
+        if (!removed?.length) throw Error('storage')
+      }
     }
     return ask(sb.rpc('prime_remove_account'))
   }
@@ -519,3 +521,4 @@ export async function remoteCopy(id) {
   const v = await ask(table('vault').select('*').eq('id', id).single())
   return { data: migrate({ ...defaults(), ...v.payload }), rev: v.rev }
 }
+

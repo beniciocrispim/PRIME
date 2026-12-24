@@ -12,7 +12,7 @@ import {
   performed,
   dateLabel,
   keyDay,
-  weight,
+  workVolume,
   dateAt,
   dayIndex,
   days,
@@ -36,11 +36,13 @@ export function Stats() {
     points = goalPoints(history, name),
     last = points.at(-1)
   const labels = { weight: 'kg', volume: 'kg', reps: last?.unit }
+  const timed=last?.unit==='s'||last?.unit==='min'
+  const activeMetric=timed?'reps':metric
   const [at, focus] = useState(null),
     idx = Math.min(at ?? points.length - 1, points.length - 1)
-  const max = Math.max(...points.map((p) => p[metric]), 1)
+  const max = Math.max(...points.map((p) => p[activeMetric]), 1)
   const position = (i) => (points.length === 1 ? 260 : 25 + (i * 470) / (points.length - 1))
-  const y = (i) => 156 - (points[i][metric] * 128) / max
+  const y = (i) => 156 - (points[i][activeMetric] * 128) / max
   const path = points.map((p, i) => (i ? 'L' : 'M') + position(i) + ',' + y(i)).join(' ')
   const date = new Date(),
     first = new Date(date.getFullYear(), date.getMonth() + month, 1)
@@ -134,19 +136,15 @@ export function Stats() {
                   ))}
                 </Choice>
                 <Segments
-                  options={[
-                    ['weight', 'Carga'],
-                    ['reps', last.unit === 's' || last.unit === 'min' ? 'Tempo' : 'Reps'],
-                    ['volume', 'Volume'],
-                  ]}
-                  value={metric}
+                  options={timed ? [['reps','Tempo']] : [['weight','Carga'],['reps','Reps'],['volume','Volume']]}
+                  value={activeMetric}
                   onChange={set}
                 />
                 <div className="row spread">
                   <div>
                     <small>{dateLabel(points[idx].date, true)}</small>
                     <h2>
-                      {num(points[idx][metric])} {labels[metric]}
+                      {num(points[idx][activeMetric])} {labels[activeMetric]}
                     </h2>
                   </div>
                   <div>
@@ -154,7 +152,7 @@ export function Stats() {
                       <Trophy size={15} /> Melhor marca
                     </small>
                     <h3 className="lime">
-                      {num(Math.max(...points.map((t) => t[metric])))} {labels[metric]}
+                      {num(Math.max(...points.map((t) => t[activeMetric])))} {labels[activeMetric]}
                     </h3>
                   </div>
                 </div>
@@ -213,12 +211,13 @@ export function Stats() {
                 <div className="wrap">
                   {points[idx].sets.map((t, i) => (
                     <span key={i} className="pill">
-                      {num(t.weight)} kg × {t.reps}
+                      {timed ? t.reps+' '+last.unit : num(t.weight)+' kg × '+t.reps}
                     </span>
                   ))}
                 </div>
+                <details><summary>Tabela de registros</summary><div className="stack" role="table" aria-label="Histórico por exercício">{points.map((pt,i)=><div className="row spread" role="row" key={pt.date+'-'+i}><span role="cell">{dateLabel(pt.date,true)}</span><b role="cell">{num(pt[activeMetric])} {labels[activeMetric]}</b></div>)}</div></details>
                 <small>
-                  {metric === 'volume'
+                  {activeMetric === 'volume'
                     ? 'O volume soma kg × repetições, com ajuste para pares e anilhas por lado. Para séries por lado, contamos os dois lados. Séries por tempo ficam de fora.'
                     : 'O gráfico mostra o maior valor registrado em uma série por treino.'}
                 </small>
@@ -293,7 +292,7 @@ export function Stats() {
               </div>
               <div className="row spread">
                 <b>{monthly.length} treinos</b>
-                <b>{num(monthly.reduce((s, h) => s + weight(h), 0))} kg</b>
+                <span><b>{num(monthly.reduce((s, h) => s + workVolume(h), 0))} kg</b><small>Volume de trabalho</small></span>
               </div>
             </div>
             <div className="row spread">

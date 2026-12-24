@@ -8,7 +8,7 @@ export function PromptBuilder({onBack}){
  const [goal,setGoal]=useState(data.focus||'Massa e força')
  const [experience,setExperience]=useState(data.experience||'Começando')
  const [age,setAge]=useState('Não informada')
- const [frequency,setFrequency]=useState(Math.max(1,Math.min(6,Number(data.goal)||3)))
+ const [frequency,setFrequency]=useState(Math.max(1,Math.min(7,Number(data.goal)||3)))
  const [days,setDays]=useState([])
  const [minutes,setMinutes]=useState(60)
  const [equipment,setEquipment]=useState(data.equipment||'Academia')
@@ -24,7 +24,7 @@ export function PromptBuilder({onBack}){
   <div className="row spread"><button className="link" onClick={onBack}><ArrowLeft/> Voltar à importação</button></div>
   <h3>Montar prompt de treino</h3>
   <p>Preencha o que for relevante. O PRIME inclui os nomes exatos dos exercícios para facilitar a importação.</p>
-  <label>Objetivo{opts(['Massa e força','Força','Condicionamento','Mobilidade','Saúde e consistência'],goal,setGoal,'Objetivo')}</label>
+  <div><b>Seu objetivo</b><div className="grid2" role="group" aria-label="Objetivo do treino">{['Massa e força','Força','Condicionamento','Mobilidade','Saúde e consistência',...(!['Massa e força','Força','Condicionamento','Mobilidade','Saúde e consistência'].includes(goal)?[goal]:[])].map(g=><button type="button" key={g} aria-pressed={g===goal} className={g===goal?'primary':'secondary'} onClick={()=>edit(setGoal,g)}>{g===goal&&<Check size={16}/>} {g}</button>)}</div></div>
   <div className="grid2 promptGrid"><label>Experiência{opts(['Começando','Intermediária','Avançada'],experience,setExperience,'Experiência')}</label>
   <label>Faixa etária{opts(['Não informada','Até 17 anos','18 a 39 anos','40 a 59 anos','60 anos ou mais'],age,setAge,'Faixa etária')}</label></div>
   <div className="grid2 promptGrid"><label>Treinos por semana<Choice value={String(frequency)} aria-label="Treinos por semana" onChange={e=>{edit(setFrequency,+e.target.value);setDays([])}}>{[1,2,3,4,5,6,7].map(n=><option value={n} key={n}>{n} {n===1?'dia':'dias'}</option>)}</Choice></label>
@@ -42,3 +42,4 @@ export function PromptBuilder({onBack}){
    <button className="secondary" onClick={onBack}>Colar resposta do ChatGPT</button></section>}
  </div>
 }
+

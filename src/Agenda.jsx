@@ -2,7 +2,7 @@ import { TimePicker } from './TimePicker.jsx'
 import { Choice } from './Choice.jsx'
 import { Consent } from './Community.jsx'
 import { demo } from './store.js'
-import React, { useState } from 'react'
+import React, { useState, useRef } from 'react'
 import {
   Plus,
   ChevronLeft,
@@ -70,6 +70,8 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
   )
   const [busy, wait] = useState(false),
     [error, fail] = useState('')
+  const [acceptConflict,setAcceptConflict]=useState(false)
+  const submitting=useRef(false)
   const chosen =
     selected === 'extra'
       ? cleanPlan(plan)
@@ -86,6 +88,9 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
   const conflict = collision(hub.events, { ...draft, id: entry?.id })
   async function submit(e) {
     e.preventDefault()
+    if(submitting.current)return
+    if(!Number.isInteger(+minutes)||+minutes<5||+minutes>360)return fail('Use uma duração de 5 a 360 minutos.')
+    if(conflict&&!acceptConflict)return fail('Confirme o conflito de horário antes de salvar.')
     if (
       !draft.starts_at ||
       stamp <= Date.now() ||
@@ -95,7 +100,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
       return fail('Escolha uma data e uma hora futuras válidas.')
     if (guest && !hub.peers.some((u) => u.id === guest))
       return fail('Escolha um amigo da sua lista.')
-    wait(true)
+    submitting.current=true;wait(true)
     try {
       const payload = { ...draft, gym_id: gym, plan: packed(chosen) }
       if (!entry) payload.guest = guest || null
@@ -108,12 +113,12 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
           ? { id: entry.id, ...(entry.updated_at ? { updated_at: entry.updated_at } : {}) }
           : {},
       )
-      notify(guest ? 'Convite enviado' : 'Horário salvo')
+      notify(guest ? (entry?'Convite atualizado':'Convite enviado') : 'Horário salvo')
       onSave(item)
     } catch (err) {
       fail(reason(err))
     } finally {
-      wait(false)
+      wait(false);submitting.current=false
     }
   }
   return (
@@ -151,12 +156,12 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
               min={keyDay(Date.now())}
               max={keyDay(dateAt(729))}
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {setDate(e.target.value);setAcceptConflict(false)}}
             />
           </label>
           <label>
             Horário
-            <TimePicker value={time} onChange={setTime} />
+            <TimePicker value={time} onChange={v=>{setTime(v);setAcceptConflict(false)}} />
           </label>
         </div>
         <label>
@@ -168,7 +173,7 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
             required
             inputMode="numeric"
             value={minutes}
-            onChange={(e) => len(e.target.value)}
+            onChange={(e) => {len(e.target.value);setAcceptConflict(false)}}
           />
         </label>
         <label>
@@ -233,9 +238,10 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
           </button>
         )}
         {conflict && (
-          <p className="attention">
-            Nesse horário você já tem {conflict.title}. Confira antes de salvar.
-          </p>
+          <div className="attention stack">
+            <p>Nesse horário você já tem {conflict.title}.</p>
+            <label className="prime-check"><input type="checkbox" checked={acceptConflict} onChange={e=>setAcceptConflict(e.target.checked)}/><span>Confirmo salvar os dois horários.</span></label>
+          </div>
         )}
         <small>
           {guest
@@ -261,13 +267,20 @@ function NewEvent({ partner, plan, entry, day, onClose, onSave }) {
   )
 }
 function Meeting({ e, edit, close }) {
-  const { hub, go, id, confirm, notify, start, show } = useApp()
+  const { hub, go, id, confirm, notify, start, show,data,patch } = useApp()
   const peer = hub.person(other(e, id)),
     mine = e.author === id,
     isFuture = startOf(e) > Date.now(),
     cancelled = e.status === 'cancelled',
     repeat = e.status === 'routine'
   const [busy, wait] = useState(false)
+  const [occurrence,setOccurrence]=useState(false),[newTime,setNewTime]=useState(localTime(e.starts_at))
+  const updateOccurrence=(value)=>{
+    patch({routineExceptions:{...(data.routineExceptions||{}),[keyDay(e.starts_at)]:value}})
+    hub.refresh()
+    notify(value.cancelled?'Ocorrência removida':'Só este dia foi alterado')
+    close()
+  }
   const plan = repeat ? e.plan : cleanPlan(e.plan)
   const conflict = collision(hub.events, e)
   const setStatus = async (status) => {
@@ -395,10 +408,19 @@ function Meeting({ e, edit, close }) {
         </>
       )}
       {repeat ? (
-        <button className="secondary" onClick={() => edit('week')}>
-          <Repeat2 />
-          Editar semana
-        </button>
+        <div className="stack">
+          <b>Horário recorrente</b>
+          {occurrence?<>
+            <TimePicker label="Novo horário neste dia" value={newTime} onChange={setNewTime}/>
+            <small>Não modifica o horário das outras semanas.</small>
+            <button className="primary" disabled={Date.parse(keyDay(e.starts_at)+'T'+newTime)<=Date.now()} onClick={()=>updateOccurrence({time:newTime})}>Salvar apenas este dia</button>
+            <button className="link" onClick={()=>setOccurrence(false)}>Voltar</button>
+          </>:<>
+            <button className="secondary" onClick={()=>setOccurrence(true)}><PenLine/> Alterar somente este dia</button>
+            <button className="secondary" onClick={() => edit('week')}><Repeat2/> Alterar toda a rotina semanal</button>
+            <button className="link danger" onClick={()=>confirm('Remover só este dia?', 'O horário das outras semanas continua igual.',()=>updateOccurrence({cancelled:true}),'Remover este dia')}><Trash2/> Remover ocorrência</button>
+          </>}
+        </div>
       ) : (
         mine &&
         !cancelled && (
@@ -678,3 +700,4 @@ export function Agenda({ create = false, selected = '', partner = '', plan = nul
     </div>
   )
 }
+

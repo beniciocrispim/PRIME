@@ -1,0 +1,73 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {PGlite} from '@electric-sql/pglite'
+import {mediaMagic,mediaPath,validateMeta} from '../src/MediaFile.js'
+test('private media magic, duration, strict path and quota',()=>{
+ const buf=(s)=>new Uint8Array([...s].map(c=>c.charCodeAt(0)))
+ assert.equal(mediaMagic(new Uint8Array([255,216,255,224])),'image/jpeg')
+ assert.equal(mediaMagic(buf('0000ftypisom')),'video/mp4')
+ assert.equal(mediaMagic(buf('0000ftypheic')),'unsupported')
+ assert.equal(mediaMagic(new Uint8Array([0x1a,0x45,0xdf,0xa3])),'video/webm')
+ assert.equal(mediaMagic(buf('fake.jpeg')),'unsupported')
+ assert.equal(mediaPath('user','asset','video/webm'),'user/asset.webm')
+ assert.throws(()=>mediaPath('user','asset','text/html'))
+ const meta={mime:'video/mp4',width:1080,height:1920,size:10000000,duration_ms:30000}
+ assert.equal(validateMeta(meta,'story'),true)
+ assert.throws(()=>validateMeta({...meta,duration_ms:30001},'story'))
+ assert.throws(()=>validateMeta({...meta,size:20000001},'short'))
+ assert.throws(()=>validateMeta({mime:'image/jpeg',width:720,height:900,size:100000,duration_ms:0},'short'))
+})
+test('private media RLS: server reservation, quota, idempotency, exact storage metadata, third-party and delete isolation',async()=>{
+ const db=new PGlite()
+ try{
+  const x=sql=>db.exec(sql),q=async(sql,params)=>(await db.query(sql,params)).rows
+  const a='00000000-1111-2222-3333-000000000001',b='00000000-1111-2222-3333-000000000002',item='aaaaaaaa-1111-1111-1111-111111111111',asset='bbbbbbbb-1111-1111-1111-111111111111'
+  await x(`create role anon; create role service_role bypassrls; create role authenticated;
+  create schema auth;create table auth.users(id uuid primary key,is_anonymous boolean default false,banned_until timestamptz,deleted_at timestamptz);
+  create function auth.uid() returns uuid stable language sql as $$select current_setting('app.testid',true)::uuid$$;
+  create function auth.jwt() returns jsonb stable language sql as $$select jsonb_build_object('is_anonymous',current_setting('app.anon',true))$$;
+  grant usage on schema auth to authenticated;
+  insert into auth.users(id) values('${a}'),('${b}');create publication supabase_realtime;
+  create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit int,allowed_mime_types text[]);
+  create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,created_at timestamptz default now(),metadata jsonb default '{}'::jsonb);
+  grant usage on schema storage to authenticated;alter table storage.objects enable row level security;
+  grant select,insert,delete on storage.objects to authenticated;`)
+  for(const f of (await (await import('node:fs/promises')).readdir('supabase/migrations')).sort()) {
+   if(f.localeCompare('013_private_media.sql')<=0)await x(await readFile('supabase/migrations/'+f,'utf8'))
+  }
+  const user=id=>x(`reset role;set role authenticated;set app.testid='${id}';set app.anon='false';`)
+  await x(`insert into prime_profiles(id,handle,name) values('${a}','private_a','A'),('${b}','private_b','B');`)
+  await user(a)
+  const files=JSON.stringify([{id:asset,mime:'video/mp4',size:10000,width:1080,height:1920,duration_ms:10000}])
+  const reserve=(i,f=files)=>q('select prime_media_reserve($1,$2,$3,$4::jsonb,$5::jsonb)',[i,'short','Teste','{}',f])
+  await reserve(item); await reserve(item)
+  await assert.rejects(reserve('aaaaaaaa-2222-2222-2222-222222222222',files.replace(asset,'bbbbbbbb-2222-2222-2222-222222222222')))
+  await assert.rejects(reserve(item,files.replace('10000','9999')))
+  assert.equal((await q('select count(*)::int n from prime_media_assets'))[0].n,1)
+  await assert.rejects(q('select prime_media_commit($1)',[item]))
+  await assert.rejects(q("update prime_media_items set audience='friends'"))
+  await assert.rejects(q("insert into storage.objects(bucket_id,name) values('prime-private-media',$1)",[a+'/unreserved.mp4']))
+  const path=a+'/'+asset+'.mp4'
+  await q("insert into storage.objects(bucket_id,name,metadata) values('prime-private-media',$1,'{\"size\":20000,\"mimetype\":\"video/mp4\"}')",[path])
+  await assert.rejects(q('select prime_media_commit($1)',[item]))
+  await q("delete from storage.objects where bucket_id='prime-private-media' and name=$1",[path])
+  await q("insert into storage.objects(bucket_id,name,metadata) values('prime-private-media',$1,'{\"size\":10000,\"mimetype\":\"video/mp4\"}')",[path])
+  await q('select prime_media_commit($1)',[item]);await q('select prime_media_commit($1)',[item])
+  assert.equal((await q('select status from prime_media_items'))[0].status,'ready')
+  await user(b)
+  assert.equal((await q('select count(*)::int n from prime_media_items'))[0].n,0)
+  assert.equal((await q('select count(*)::int n from prime_media_assets'))[0].n,0)
+  assert.equal((await q("select count(*)::int n from storage.objects where bucket_id='prime-private-media'"))[0].n,0)
+  await assert.rejects(q('select prime_media_edit($1,$2,$3)',[item,'invasion','{}']))
+  await assert.rejects(q("insert into storage.objects(bucket_id,name) values('prime-private-media',$1)",[path]))
+  await assert.rejects(q('select prime_media_begin_delete($1)',[item]))
+  await user(a)
+  await q('select prime_media_begin_delete($1)',[item]);await assert.rejects(q('select prime_media_remove($1)',[item]))
+  await q("delete from storage.objects where bucket_id='prime-private-media' and name=$1",[path])
+  await q('select prime_media_remove($1)',[item]);assert.equal((await q('select count(*)::int n from prime_media_items'))[0].n,0)
+  const tooBig=JSON.stringify(Array.from({length:6},(_,i)=>({id:'cccccccc-1111-1111-1111-00000000000'+i,mime:'video/mp4',size:20000000,width:720,height:720,duration_ms:10000})))
+  await assert.rejects(q('select prime_media_reserve($1,$2,$3,$4::jsonb,$5::jsonb)',[item,'post','','{}',tooBig]))
+  await x("set app.anon='true'");await assert.rejects(reserve(item))
+ } finally{await db.close()}
+})

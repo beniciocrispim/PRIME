@@ -1,12 +1,15 @@
 import { CommunityChat } from './CommunityChannels.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
-import { Gallery } from './Gallery.jsx'
+
+import { useAppearance } from './Appearance.jsx'
+import { routeHash, parseRoute } from './navigation.js'
+import { clearMediaDrafts } from './MediaCache.js'
 import { Clubs, Room, Support, PublicInfo } from './Community.jsx'
 import { mergeRecords } from './sync.js'
 import { remoteCopy, table, ask } from './store.js'
 import { Search } from 'lucide-react'
 import { SearchAll, Updates, reviewed } from './Extras.jsx'
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   House,
@@ -15,12 +18,12 @@ import {
   UsersRound,
   UserRound,
   MessagesSquare,
-  AlertTriangle,
+  AlertTriangle, PlusSquare, Plus, Film, Images, Bookmark, ChevronLeft, Camera, SquarePen,
 } from 'lucide-react'
 import { Home } from './Home.jsx'
 import { Plans, Editor, Detail, Library, ExerciseInfo } from './Plans.jsx'
 import { Workout, Summary } from './Workout.jsx'
-import { Stats } from './Stats.jsx'
+
 import { Social } from './Social.jsx'
 import { Profile, EditProfile, Accounts, Login, Welcome } from './Account.jsx'
 import { StartScreen } from './StartScreen.jsx'
@@ -31,11 +34,16 @@ import { Bell, CalendarDays, HeartPulse } from 'lucide-react'
 import { useHub, Alerts, Count, disconnectPush } from './Alerts.jsx'
 import { Agenda } from './Agenda.jsx'
 import { Viewer, ShareSheet, StoryEditor } from './Stories.jsx'
+
 import { Health } from './Health.jsx'
 import './style.css'
 import './social.css'
 import './version.css'
 import './polish.css'
+import './shell.css'
+const Gallery=lazy(()=>import('./Gallery.jsx').then(m=>({default:m.Gallery})))
+const Stats=lazy(()=>import('./Stats.jsx').then(m=>({default:m.Stats})))
+
 const pages = {
   protected: ProtectedCommunity,
   communitychat: CommunityChat,
@@ -54,25 +62,35 @@ const pages = {
   stats: Stats,
   social: Social,
   chat: Social,
+  people: Social,
+  shorts: Social,
+  socialprofile: Social,
+  saved: Social,
   alerts: Alerts,
   agenda: Agenda,
   health: Health,
   profile: Profile,
 }
-const tabs = [
-  ['home', 'Início', House],
-  ['plans', 'Treinos', Dumbbell],
-  ['social', 'Feed', UsersRound],
-  ['agenda', 'Agenda', CalendarDays],
-  ['chat', 'Chat', MessagesSquare],
-  ['stats', 'Evolução', ChartNoAxesCombined],
-  ['profile', 'Perfil', UserRound],
+const mobileTabs = [
+  ['home','Início',House],
+  ['social','Feed',UsersRound],
+  ['create','Criar',PlusSquare],
+  ['chat','Chat',MessagesSquare],
+  ['profile','Perfil',UserRound],
+]
+const desktopTabs = [
+  ['home','Início',House],['social','Feed',UsersRound],['people','Pesquisar',Search],
+  ['create','Criar',PlusSquare],['shorts','Curtos',Film],['chat','Mensagens',MessagesSquare],
+  ['alerts','Notificações',Bell],['profile','Perfil',UserRound],
+  ['plans','Treinos',Dumbbell],['agenda','Agenda',CalendarDays],['stats','Evolução',ChartNoAxesCombined],
+  ['gallery','Meu diário',Images],
 ]
 const demoKey = 'prime.demo.user'
 const initialRecovery = location.hash.includes('type=recovery')
+const initialRecoveryError = location.hash.includes('error=') || location.hash.includes('error_description=')
 function Main() {
   const [id, setUser] = useState(() => (demo ? read(demoKey, 'alex') : undefined)),
-    [recovery, recover] = useState(initialRecovery),
+    [recovery, recover] = useState(false),
     [entry, setEntry] = useState('welcome'),
     [publicPage,setPublicPage]=useState(()=>['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):''),
     [error, fail] = useState('')
@@ -84,8 +102,9 @@ function Main() {
   useEffect(()=>{const update=()=>setPublicPage(['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):'');window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[])
   useEffect(() => {
     if (!sb) return
+    let recoveryVerified=false
     const { data } = sb.auth.onAuthStateChange((event, s) => {
-      if (event === 'PASSWORD_RECOVERY') recover(true)
+      if (event === 'PASSWORD_RECOVERY' && s?.user) { recoveryVerified=true; recover(true) }
       if (event === 'SIGNED_OUT') { recover(false); setEntry('welcome') }
       else if (event === 'SIGNED_IN') setEntry('welcome')
       setUser(s?.user?.id || '')
@@ -94,7 +113,7 @@ function Main() {
       .getSession()
       .then(({ data, error }) => {
         if (error) fail(reason(error))
-        else setUser(data.session?.user.id || '')
+        else {setUser(data.session?.user.id || ''); if((initialRecovery||initialRecoveryError)&&!recoveryVerified){setEntry('login');history.replaceState(null,'',location.pathname+location.search)}}
       })
       .catch((e) => fail(reason(e)))
     return () => data.subscription.unsubscribe()
@@ -168,7 +187,7 @@ function Loader(props) {
 function App({ id, switchUser, initial }) {
   const [p, setProfile] = useState(initial.p),
     [data, setData] = useState(initial.data)
-  const [stack, nav] = useState([{ page: 'home' }]),
+  const [stack, nav] = useState(() => [{page:'home',params:{},key:uid()}]),
     [dialog, modal] = useState(null),
     [toast, say] = useState(''),
     [status, statusSet] = useState(
@@ -184,10 +203,13 @@ function App({ id, switchUser, initial }) {
     timers = useRef({}),
     active = useRef(true),
     pending = useRef(false)
+  const routeHistory=useRef(new Map()), scrollHistory=useRef(new Map()), currentStack=useRef(stack)
+  currentStack.current=stack
+  useAppearance(data?.appearance)
   const { page, params } = stack.at(-1),
     Screen = pages[page],
     r = record.current
-  const plans = [...data.plans, ...(reviewed ? presets : [])]
+  const plans = [...data.plans.filter(p=>!p.archived), ...(reviewed ? presets : [])]
   const hub = useHub(p, data, plans, notify, page)
   useEffect(() => {
     if (!data.active && page === 'active') root()
@@ -198,41 +220,53 @@ function App({ id, switchUser, initial }) {
     timers.current.toast = setTimeout(() => say(''), 4000)
   }
   useEffect(() => {
-    if (!p || demo) return
-    function openPage(target) {
-      if (['chat', 'alerts'].includes(target)) {
-        if (page === 'editor' || page === 'active') {
-          notify('Confira as notificações quando terminar.')
-          return
-        }
-        root(target)
+    if (!p) return
+    const restore=(entry,replace=false)=>{
+      if(!entry)return
+      if(entry.page==='active'&&!record.current.data.active)entry={page:'home',params:{}}
+      if(entry.page==='sharedplan'){
+        if(!sb)return
+        ask(table('messages').select('shared').eq('id',entry.params.messageID).single())
+          .then(m=>{const plan=cleanPlan(m.shared);if(plan)go('editor',{plan});else notify('Ficha indisponível')})
+          .catch(()=>notify('Esta ficha não está disponível para sua conta.'))
+        return
       }
+      if(!pages[entry.page])return
+      const next=[{...entry,key:uid()}]
+      routeHistory.current.set(next[0].key,next)
+      if(replace)history.replaceState({primeKey:next[0].key},'',routeHash(entry.page,entry.params))
+      nav(next);modal(null)
     }
-    const target = location.hash.slice(1)
-    const deep = target.match(/^(agenda|post|ficha)\/([a-f0-9-]{36})$/i)
-    if (deep && page !== 'active' && page !== 'editor') {
-      history.replaceState(null, '', location.pathname)
-      if (deep[1] === 'ficha')
-        ask(table('messages').select('shared').eq('id', deep[2]).single())
-          .then((m) => {
-            const plan = cleanPlan(m.shared)
-            if (plan) go('editor', { plan })
-            else notify('Ficha indisponível')
-          })
-          .catch(() => notify('Esta ficha não está disponível para sua conta.'))
-      else if (deep[1] === 'agenda') go('agenda', { selected: deep[2] })
-      else go('social', { postID: deep[2] })
+    const nativeBack=(event)=>{
+      scrollHistory.current.set(currentStack.current.at(-1).key,window.scrollY||0)
+      const key=event.state?.primeKey
+      const prior=routeHistory.current.get(key)
+      if(prior){nav(prior);modal(null)}
+      else restore(parseRoute(location.hash)||{page:'home',params:{}})
     }
-    if (['chat', 'alerts'].includes(target)) {
-      history.replaceState(null, '', location.pathname)
-      openPage(target)
+    const fromUrl=parseRoute(location.hash)
+    if(record.current.data.active)restore({page:'active',params:{}},true)
+    else if(fromUrl)restore(fromUrl,true)
+    else if(!location.hash || location.hash==='#inicio'){
+      const one=currentStack.current.at(-1)
+      routeHistory.current.set(one.key,currentStack.current)
+      history.replaceState({primeKey:one.key},'',routeHash(one.page,one.params))
     }
-    const cb = (e) => {
-      if (e.data?.type === 'prime-open') openPage(e.data.page)
+    const cb=e=>{
+      if(e.data?.type!=='prime-open')return
+      const target=e.data.page
+      if(!['chat','alerts'].includes(target))return
+      if(['active','editor','gallery'].includes(currentStack.current.at(-1).page)){notify('Confira as notificações quando terminar.');return}
+      root(target)
     }
-    navigator.serviceWorker?.addEventListener('message', cb)
-    return () => navigator.serviceWorker?.removeEventListener('message', cb)
-  }, [!!p, page])
+    window.addEventListener('popstate',nativeBack)
+    navigator.serviceWorker?.addEventListener('message',cb)
+    return()=>{window.removeEventListener('popstate',nativeBack);navigator.serviceWorker?.removeEventListener('message',cb)}
+  }, [!!p,id])
+  useEffect(()=>{
+    const key=stack.at(-1).key
+    requestAnimationFrame(()=>window.scrollTo(0,scrollHistory.current.get(key)||0))
+  },[stack.at(-1).key])
   function cache() {
     try {
       save(localKey(id), record.current)
@@ -303,7 +337,7 @@ function App({ id, switchUser, initial }) {
     window.addEventListener('storage', check)
     document.addEventListener('visibilitychange', show)
     if (r.dirty) sync()
-    if (r.data.active) nav([{ page: 'active' }])
+
     return () => {
       active.current = false
       clearTimeout(timers.current.sync)
@@ -348,22 +382,31 @@ function App({ id, switchUser, initial }) {
     r.p = saved
     cache()
   }
-  function root(page = 'home', params = {}) {
-    nav([{ page, params, key: uid() }])
-    modal(null)
-    window.scrollTo(0, 0)
+  function changeRoute(page, params={}, replace=false, isRoot=false){
+    const current=currentStack.current
+    if(page==='create'){modal({type:'createMenu'});return}
+    if(!pages[page])return notify('Esta tela não está disponível.')
+    scrollHistory.current.set(current.at(-1).key,window.scrollY||0)
+    const entry={page,params,key:uid()}
+    const next=isRoot?[entry]:[...current,entry]
+    routeHistory.current.set(entry.key,next)
+    // Keep private data only in the existing in-memory stack; history stores opaque key and safe route.
+    const method=replace?'replaceState':'pushState'
+    history[method]({primeKey:entry.key},'',routeHash(page,params))
+    currentStack.current=next
+    nav(next);modal(null)
   }
-  function go(page, params = {}) {
-    nav((s) => [...s, { page, params, key: uid() }])
-    modal(null)
-    window.scrollTo(0, 0)
-  }
-  function pop() {
-    nav((s) => (s.length < 2 ? [{ page: 'home' }] : s.slice(0, -1)))
-    modal(null)
-    window.scrollTo(0, 0)
+  function root(page='home',params={}){changeRoute(page,params,false,true)}
+  function go(page,params={}){changeRoute(page,params)}
+  function pop(){
+    const current=currentStack.current
+    if(current.length>1){history.back();return}
+    if(current.at(-1).page==='home'){modal(null);return}
+    changeRoute('home',{},true,true)
   }
   function show(type, props) {
+    if(type==='createStory'&&!demo&&!hub.permissions?.social_ok){go('gallery',{create:true,kind:'story'});return}
+    if(type==='createMenu'){modal({type:'createMenu'});return}
     modal({ type, ...props })
   }
   const confirm = (title, msg, ok, label = 'Confirmar') =>
@@ -395,6 +438,7 @@ function App({ id, switchUser, initial }) {
       if (deleted !== true && (r.dirty || pending.current))
         return notify('Espere a sincronização antes de sair. Confira o aviso no topo.')
       await disconnectPush(id).catch(() => {})
+      if(deleted===true)await clearMediaDrafts(id).catch(()=>{})
       if (deleted !== true) localStorage.removeItem(localKey(id))
       const { error } = await sb.auth.signOut({ scope: 'local' })
       if (error && deleted !== true) return notify(reason(error))
@@ -422,7 +466,7 @@ function App({ id, switchUser, initial }) {
     start,
     logout,
   }
-  const selected = ['library', 'editor', 'detail'].includes(page)
+  const selected = ['people','search','shorts','socialprofile','saved'].includes(page) ? (page==='socialprofile'?'profile':page==='search'||page==='people'?'people':page==='shorts'?'shorts':'social') : ['library', 'editor', 'detail'].includes(page)
     ? 'plans'
     : page === 'communitychat' ? 'chat'
     : page === 'protected' ? 'social'
@@ -433,22 +477,23 @@ function App({ id, switchUser, initial }) {
   const navTo = (k) => {
     if (k === page && page === 'home') return root()
     if (page === 'editor')
-      return confirm('Sair da edição?', 'Os ajustes sem salvar serão perdidos.', () => root(k))
+      return confirm('Sair da edição?', 'Seu rascunho fica nesta aba. Você pode retomá-lo antes de fechar o navegador.', () => root(k))
     root(k)
   }
-  const navButtons = (
+  const navButtons = (tabs) => (
     <>
       {tabs.map(([k, label, Glyph]) => (
         <button
           key={k}
           className={'nav-' + k + (selected === k ? ' selected' : '')}
-          aria-current={selected === k ? 'page' : undefined}
+          aria-current={(selected===k||(k==='social'&&['people','shorts','saved'].includes(page)&&tabs===mobileTabs)) ? 'page' : undefined}
           onClick={() => navTo(k)}
         >
           <span className="navSymbol">
-            <Glyph />
+            {k==='profile'?<Avatar p={p} size={26}/>:<Glyph />}
             {k === 'chat' && <Count n={hub.chats} />}
             {k === 'agenda' && <Count n={hub.pending} />}
+            {k === 'alerts' && <Count n={hub.unread} />}
           </span>
           {label}
         </button>
@@ -457,6 +502,7 @@ function App({ id, switchUser, initial }) {
   )
   return (
     <AppContext.Provider value={info}>
+      <div className={'prime-shell '+(p&&page!=='active'?'with-nav':'bare-shell')} data-page={page}>
       <Updates />
       {p && page !== 'active' && (
         <header className="top">
@@ -464,14 +510,15 @@ function App({ id, switchUser, initial }) {
             <button onClick={() => navTo('home')} aria-label="PRIME início">
               <Brand />
             </button>
-            <nav className="desktopNav">{navButtons}</nav>
+
             <div className="row tools">
               {demo && (
                 <button className="badge" onClick={() => navTo('profile')}>
                   Demonstração
                 </button>
               )}
-              <Icon label="Pesquisa global" icon={Search} onClick={() => navTo('search')} />
+              <Icon label="Pesquisar pessoas" icon={Search} onClick={() => navTo('people')} />
+              <Icon label="Curtos" icon={Film} onClick={() => navTo('shorts')}/>
               <button
                 aria-label="Agenda"
                 className="icon bell mobileAgenda"
@@ -495,6 +542,8 @@ function App({ id, switchUser, initial }) {
           </div>
         </header>
       )}
+      {p&&page!=='active'&&<aside className="prime-sidebar"><button className="sidebar-brand" onClick={()=>navTo('home')} aria-label="PRIME início"><Brand/></button><nav aria-label="Navegação principal" className="prime-desktop-nav">{navButtons(desktopTabs)}</nav><small className="sidebar-footer">PRIME · Seu espaço de treino</small></aside>}
+      <section className="prime-content">
       {status === 'Salvando' && (
         <div className="saveState" role="status">
           Salvando…
@@ -507,26 +556,25 @@ function App({ id, switchUser, initial }) {
         </button>
       )}
       <div className={'container ' + (page === 'active' ? 'training' : '')}>
+        {p&&page==='home'&&<div className="prime-home-links" aria-label="Atalhos de treino"><button onClick={()=>go('plans')}><Dumbbell/> Fichas</button><button onClick={()=>go('agenda')}><CalendarDays/> Agenda</button><button onClick={()=>go('stats')}><ChartNoAxesCombined/> Evolução</button></div>}
         {p ? (
-          !demo && page === 'social' && !hub.permissions?.social_ok ? (
-            <ProtectedCommunity key={stack.at(-1).key || page}/>
-          ) : !demo && page === 'chat' && !hub.permissions?.social_ok ? (
-            <CommunityChat key={stack.at(-1).key || page}/>
-          ) : page === 'active' && !data.active ? null : (
-            <Screen key={stack.at(-1).key || page} {...params} />
+          page === 'active' && !data.active ? null : (
+            <Suspense fallback={<div className="prime-route-loading" role="status">Abrindo…</div>}><Screen key={stack.at(-1).key || page} {...params} /></Suspense>
           )
         ) : (
           <EditProfile initial />
         )}
       </div>
-      {p && page !== 'active' && <nav className="mobileNav">{navButtons}</nav>}
+      </section>
+      {p && page !== 'active' && <nav className="prime-mobile-nav" aria-label="Navegação principal">{navButtons(mobileTabs)}</nav>}
+      {dialog?.type==='createMenu'&&<Modal title="Criar conteúdo" onClose={close}><div className="create-menu">{[['post','Publicação',Images,'Fotos, vídeos ou texto'],['story','Story',Camera,'Foto ou vídeo vertical'],['short','Curto',Film,'Um vídeo real']].map(([kind,label,Glyph,desc])=><button key={kind} onClick={()=>{if(kind==='post'&&(demo||hub.permissions?.social_ok)){go('social',{create:true});return}go('gallery',{create:true,kind})}}><Glyph/><span><b>{label}</b><small>{desc}</small></span></button>)}<button onClick={()=>go('plans')}><Dumbbell/><span><b>Treino</b><small>Crie ou compartilhe uma ficha</small></span></button></div><small>Você escolhe a audiência antes de publicar. O diário permanece privado.</small></Modal>}
       {dialog?.type === 'createStory' && <StoryEditor {...dialog} close={close} />}
       {dialog?.type === 'story' && <Viewer {...dialog} close={close} />}
       {dialog?.type === 'share' && <ShareSheet {...dialog} close={close} />}
       {dialog?.type === 'findFriends' && (
         <Modal title="Treine com amigos" onClose={close}>
           <p>Compartilhe stories com seus amigos e combine o próximo treino.</p>
-          <button className="primary" onClick={() => go('social', { tab: 'people' })}>
+          <button className="primary" onClick={() => go('people')}>
             Buscar pessoas
           </button>
         </Modal>
@@ -586,6 +634,7 @@ function App({ id, switchUser, initial }) {
         </Modal>
       )}
       {toast && <Toast message={toast} />}
+      </div>
     </AppContext.Provider>
   )
 }
@@ -651,3 +700,4 @@ createRoot(document.getElementById('root')).render(
     <Main />
   </Boundary>,
 )
+

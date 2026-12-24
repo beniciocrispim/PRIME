@@ -1,4 +1,5 @@
 import { receive } from './store.js'
+import { sendMessageOnce } from './socialData.js'
 import React, { useState, useEffect, useRef } from 'react'
 import {
   CalendarPlus,
@@ -18,6 +19,8 @@ import {
   ArrowUpRight,
   Clock3,
   UsersRound,
+  UserRoundPlus,
+  Reply,
   Ellipsis,
   BookmarkPlus,
 } from 'lucide-react'
@@ -37,7 +40,7 @@ export function Inbox({ db, contacts, start }) {
     .sort((a, b) => (Date.parse(b.m?.created_at) || 0) - (Date.parse(a.m?.created_at) || 0))
   return (
     <>
-      <Finder placeholder="Buscar conversa ou amigo" value={q} onChange={search} />
+      <Finder placeholder="Buscar conversa ou @usuário" value={q} onChange={search} />
       {!!sorted.length && (
         <div className="card rows inbox">
           {sorted.map(({ u, m }) => {
@@ -75,9 +78,9 @@ export function Inbox({ db, contacts, start }) {
             : 'Adicione amigos para trocar mensagens.'}
         </Empty>
       )}
-      <button className="secondary" onClick={() => go('social', { tab: 'people' })}>
-        <UsersRound />
-        Encontrar pessoas
+      <button className="secondary" onClick={() => go('people')}>
+        <UserRoundPlus />
+        Nova mensagem · Encontrar conexões
       </button>
       {demo && (
         <button className="link center" onClick={() => go('profile')}>
@@ -101,8 +104,11 @@ export function Thread({
   inspect,
 }) {
   const { p, id, go, hub, plans, notify, show: overlay } = useApp()
-  const [message, write] = useState(''),
-    [menu, open] = useState(''),
+  const draftKey='prime-dm-draft.'+id+'.'+user.id
+  const [message, write] = useState(()=>{try{return sessionStorage.getItem(draftKey)||''}catch{return ''}}),
+    [replyTo,setReply]=useState(null),[sending,setSending]=useState(false),[sendError,fail]=useState('')
+  const requestRef=useRef(null),sendLock=useRef(false)
+  const [menu, open] = useState(''),
     [plan, pick] = useState(null)
   const scroll = useRef(null),
     last = db.messages[0]?.id
@@ -124,28 +130,22 @@ export function Thread({
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
   }, [peerID, last, pending.map((a) => a.id).join()])
-  function send(e) {
+  async function send(e) {
     e.preventDefault()
-    if (!message.trim() && !plan) return
-    try {
-      const content = packed(plan)
-      action(
-        'messages',
-        'add',
-        {
-          recipient: peerID,
-          body: message.trim() || (content ? 'Olha esta ficha!' : ''),
-          shared: content,
-        },
-        null,
-        () => {
-          write('')
-          pick(null)
-        },
-      )
-    } catch (e) {
-      notify(reason(e))
-    }
+    if (sendLock.current || (!message.trim() && !plan)) return
+    let content
+    try{content=packed(plan)}catch(e){fail(reason(e));return}
+    const payload={recipient:peerID,body:message.trim()||(content?'Olha esta ficha!':''),shared:content,reply_to:replyTo?.id||null}
+    const signature=JSON.stringify(payload)
+    if(!requestRef.current||requestRef.current.signature!==signature){let saved=null;try{saved=JSON.parse(sessionStorage.getItem(draftKey+'.request'))}catch{};requestRef.current=saved?.signature===signature?saved:{signature,id:crypto.randomUUID()};try{sessionStorage.setItem(draftKey+'.request',JSON.stringify(requestRef.current))}catch{}}
+    sendLock.current=true;setSending(true);fail('')
+    try{
+      await sendMessageOnce(id,{...payload,client_request_id:requestRef.current.id})
+      write('');pick(null);setReply(null);requestRef.current=null
+      try{sessionStorage.removeItem(draftKey);sessionStorage.removeItem(draftKey+'.request')}catch{}
+      // Refresh thread and receipt UI without fabricating a pending/sent row.
+      hub.refresh()
+    }catch(e){fail(reason(e))}finally{sendLock.current=false;setSending(false)}
   }
   const invite = () => go('agenda', { create: true, partner: peerID })
   return (
@@ -198,6 +198,7 @@ export function Thread({
                 </small>
               )}
               <div className={'bubble ' + (m.sender === id ? 'mine' : '')}>
+                {m.reply_to&&<div className="dm-quote"><small>Resposta</small><span>{db.messages.find(x=>x.id===m.reply_to)?.body||'Mensagem anterior indisponível'}</span></div>}
                 <div className="prose">{m.body}</div>
                 {link && (
                   <button
@@ -243,6 +244,7 @@ export function Thread({
                       ' · ' + (m.read_at ? 'Lida' : m.delivered_at ? 'Entregue' : 'Enviada')}
                   </small>
                   <div className="row tight">
+                    <Icon label="Responder mensagem" icon={Reply} onClick={()=>setReply(m)}/>
                     {m.sender === id ? (
                       <>
                         <Icon
@@ -279,6 +281,8 @@ export function Thread({
           <Icon label="Remover anexo" icon={X} onClick={() => pick(null)} />
         </div>
       )}
+      {replyTo&&<div className="dm-quote row"><span className="grow"><small>Respondendo à mensagem</small><span>{replyTo.body}</span></span><Icon label="Cancelar resposta" icon={X} onClick={()=>setReply(null)}/></div>}
+      {sendError&&<p className="danger" role="alert">{sendError} O texto foi mantido para tentar novamente.</p>}
       <form className="row sendLine" onSubmit={send}>
         <Icon icon={Plus} label="Mais opções" onClick={() => open('actions')} />
         <input
@@ -287,12 +291,12 @@ export function Thread({
           autoComplete="off"
           maxLength={1500}
           value={message}
-          onChange={(e) => write(e.target.value)}
+          onChange={(e) => {write(e.target.value);try{sessionStorage.setItem(draftKey,e.target.value)}catch{}}}
         />
         <button
           aria-label="Enviar mensagem"
           className="primary"
-          disabled={busy || (!message.trim() && !plan)}
+          disabled={busy || sending || (!message.trim() && !plan)}
         >
           <Send />
         </button>

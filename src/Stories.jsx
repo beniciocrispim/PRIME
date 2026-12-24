@@ -423,7 +423,7 @@ export function StoryEditor({ plan, text = '', close }) {
     </Modal>
   )
 }
-export function StoryRail() {
+export function StoryRail({ hideCreate = false } = {}) {
   const app = useApp()
   const { p, hub, show, data } = useApp()
   const list = [...new Set(hub.stories.map((s) => s.author))].sort((a, b) =>
@@ -432,12 +432,12 @@ export function StoryRail() {
   if (!demo && !app.hub.permissions?.social_ok) return null
   return (
     <div className="storyRail">
-      <button className="storyUser" onClick={() => show('createStory')}>
+      {!hideCreate && <button className="storyUser" onClick={() => show('createStory')}>
         <span className="newStory">
           <Plus />
         </span>
         <small>Criar story</small>
-      </button>
+      </button>}
       {list.map((k) => {
         const u = hub.person(k),
           items = hub.stories.filter((s) => s.author === k),
@@ -458,7 +458,7 @@ export function StoryRail() {
         )
       })}
       {list.length < 2 && (
-        <button className="storyUser" onClick={() => show('findFriends')}>
+        <button className="storyUser" onClick={() => app.go('people')}>
           <span className="newStory socialPlus">
             <UserRoundPlus />
           </span>
@@ -681,3 +681,4 @@ export function Viewer({ author, first, close }) {
     </Modal>
   )
 }
+

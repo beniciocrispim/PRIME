@@ -1,25 +1,33 @@
 import React,{useEffect,useId,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
 import {Clock,Check,X} from 'lucide-react'
-const pad=n=>String(n).padStart(2,'0')
-const valid=(h,m)=>/^\d{1,2}$/.test(h)&&/^\d{1,2}$/.test(m)&&+h<24&&+m<60
+
+import { parseClock } from './circle.js'
+const favourites=['05:00','06:00','07:00','12:00','16:30','17:00','18:00','19:00','20:00','21:00']
 export function TimePicker({value='',onChange,disabled=false,allowClear=false,label='Horário',className=''}) {
- const [open,setOpen]=useState(false),[hour,setHour]=useState(''),[minute,setMinute]=useState('')
- const button=useRef(null),dialog=useRef(null),id=useId()
- function start(){const [h,m]=(value||'18:00').split(':');setHour(h);setMinute(m);setOpen(true)}
+ const [open,setOpen]=useState(false),[draft,setDraft]=useState('')
+ const button=useRef(null),dialog=useRef(null),input=useRef(null),id=useId(),errId=useId()
+ const parsed=parseClock(draft)
+ function start(){setDraft(value||'');setOpen(true)}
  function close(){setOpen(false);requestAnimationFrame(()=>button.current?.focus({preventScroll:true}))}
- function save(){if(valid(hour,minute)){onChange(pad(+hour)+':'+pad(+minute));close()}}
+ function save(next=parsed){if(next){onChange(next);close()}}
  useEffect(()=>{if(!open)return;const d=dialog.current;d.showModal();return()=>{if(d.open)d.close()}},[open])
  return <>
   <button type="button" ref={button} className={'timeTrigger '+className} aria-label={label+': '+(value||'Definir')} aria-haspopup="dialog" aria-expanded={open} disabled={disabled} onClick={start}><span>{value||'Definir'}</span><Clock size={17}/></button>
   {open&&createPortal(<dialog className="timeSheet" ref={dialog} aria-labelledby={id} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===dialog.current)close()}}>
-    <div className="timeSheetBody"><div className="row spread"><h2 id={id}>{label}</h2><button type="button" className="icon" aria-label="Fechar horário" onClick={close}><X/></button></div>
-    <div className="timeDigits"><label>Hora<input aria-label="Hora" inputMode="numeric" maxLength={2} value={hour} onFocus={e=>e.target.select()} onChange={e=>setHour(e.target.value.replace(/\D/g,''))}/></label><b>:</b><label>Minuto<input aria-label="Minuto" inputMode="numeric" maxLength={2} value={minute} onFocus={e=>e.target.select()} onChange={e=>setMinute(e.target.value.replace(/\D/g,''))}/></label></div>
-    <div><span className="timeCaption">Hora</span><div className="timeGrid">{Array.from({length:24},(_,h)=><button type="button" key={h} className={hour!==''&&+hour===h?'chosen':''} aria-pressed={hour!==''&&+hour===h} onClick={()=>setHour(pad(h))}>{pad(h)}</button>)}</div></div>
-    <div><span className="timeCaption">Minutos</span><div className="timeGrid">{Array.from({length:12},(_,i)=>i*5).map(m=><button type="button" key={m} className={minute!==''&&+minute===m?'chosen':''} aria-pressed={minute!==''&&+minute===m} onClick={()=>setMinute(pad(m))}>{pad(m)}</button>)}</div></div>
-    <small>Para qualquer minuto, digite o número na caixa acima.</small>
-    <button className="primary" type="button" disabled={!valid(hour,minute)} onClick={save}><Check/> Confirmar {valid(hour,minute)?pad(+hour)+':'+pad(+minute):'horário'}</button>
-    {allowClear&&<button className="link" type="button" onClick={()=>{onChange('');close()}}>Sem horário fixo</button>}
+    <div className="timeSheetBody">
+      <div className="row spread"><h2 id={id}>{label}</h2><button type="button" className="icon" aria-label="Fechar horário" onClick={close}><X/></button></div>
+      <form className="stack" onSubmit={e=>{e.preventDefault();save()}}>
+        <label>Digite a hora (24 h)
+          <input ref={input} aria-label={label+' em horas e minutos'} inputMode="numeric" autoComplete="off" maxLength={5} value={draft}
+            aria-describedby={errId} aria-invalid={!!draft&&!parsed} placeholder="16:30 ou 1630" onFocus={e=>e.target.select()} onChange={e=>setDraft(e.target.value.replace(/[^0-9:hH]/g,''))}/>
+        </label>
+        <small id={errId} role="status">{draft&&!parsed?'Use um horário entre 00:00 e 23:59.':'Ex.: 1937 para 19:37.'}</small>
+        <button type="submit" className="primary" disabled={!parsed}><Check/> Confirmar {parsed||'horário'}</button>
+      </form>
+      <div><span className="timeCaption">Horários rápidos</span>
+      <div className="wrap">{favourites.map(t=><button type="button" key={t} className={'soft '+(parsed===t?'chosen':'')} aria-pressed={parsed===t} onClick={()=>save(t)}>{t}</button>)}</div></div>
+      {allowClear&&<button className="link" type="button" onClick={()=>{onChange('');close()}}>Sem horário fixo</button>}
     </div></dialog>,document.body)}
  </>
 }

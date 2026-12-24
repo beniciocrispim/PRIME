@@ -1,0 +1,75 @@
+/* PRIME application shell: stable navigation, editorial hierarchy and fewer nested surfaces. */
+:root{--prime-sidebar:224px;--prime-line:var(--edge);--prime-panel:var(--card);--prime-text:var(--text,#f3f5f2);--prime-accent:var(--lime);--prime-touch:44px}
+.prime-shell{min-height:100dvh;color:var(--prime-text);background:var(--bg)}
+.prime-shell :where(h1,h2,h3){text-transform:none;font-family:DM,Arial,sans-serif;letter-spacing:-.035em}
+.prime-shell .head h1{font-size:clamp(25px,4vw,32px);line-height:1.15;letter-spacing:-.035em}
+.prime-shell h2{font-size:20px;letter-spacing:-.025em}
+.prime-shell h3{font-size:17px;letter-spacing:-.02em}
+.prime-shell .eyebrow{letter-spacing:.02em;font-size:12px;text-transform:none;color:var(--muted)}
+.prime-shell .stack{gap:14px}
+.prime-shell .card{border-radius:10px;box-shadow:none}
+.prime-shell .primary,.prime-shell .secondary,.prime-shell .soft{border-radius:8px;min-height:44px}
+.prime-shell .secondary,.prime-shell .soft{background:var(--card);border-color:var(--edge);color:var(--prime-text)}
+.prime-shell .card p,.prime-shell p{color:var(--muted)}
+.prime-shell .icon{min-height:44px;min-width:44px}
+.prime-shell :where(button,a):focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.prime-sidebar,.prime-mobile-nav{display:none}
+.prime-shell .top{background:var(--bg);border-bottom:1px solid var(--edge);height:auto;position:sticky;top:0;z-index:25}
+.prime-shell .top>.row{padding:8px 16px;max-width:none;min-height:56px;display:flex;justify-content:space-between}
+.prime-shell .top .tools{display:flex;gap:2px;flex-shrink:0}
+.prime-shell .top .tools .icon{background:transparent;border:0;color:var(--prime-text)}
+.prime-shell .top .tools .mobileAgenda{display:none}
+.prime-shell .top .brand{font-size:25px}
+.prime-content{min-width:0}
+.prime-shell .container{padding:20px 18px 74px;width:min(1190px,100%);margin-inline:auto}
+.prime-shell[data-page="social"] .container,.prime-shell[data-page="shorts"] .container,.prime-shell[data-page="chat"] .container,.prime-shell[data-page="people"] .container{max-width:760px}
+.prime-home-links{display:flex;gap:8px;margin-bottom:21px;flex-wrap:wrap}
+.prime-home-links button{display:flex;flex:1;min-height:44px;min-width:95px;align-items:center;justify-content:center;gap:7px;padding:8px;color:var(--prime-text);background:var(--card);border:1px solid var(--edge);border-radius:8px;font-size:13px}
+.prime-home-links svg{width:18px;height:18px;color:var(--lime)}
+.create-menu{display:grid;gap:0}
+.create-menu button{min-height:68px;display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:16px;padding:12px 8px;border-radius:0;border-bottom:1px solid var(--edge)}
+.create-menu button:last-child{border-bottom:0}
+.create-menu svg{width:23px;height:23px;color:var(--lime)}
+.create-menu small{font-size:13px;margin-top:4px}
+.create-menu button:hover{background:var(--tint)}
+.prime-shell .storyRing,.prime-shell .storyRing .avatar{border-radius:50%}
+.prime-shell .storyRail .newStory{border-radius:50%}
+.prime-shell .postPic{border-radius:5px}
+.prime-shell .saveState{position:fixed;bottom:78px;right:15px;z-index:24;font-size:11px;border-radius:6px;background:var(--card);padding:5px 9px;border:1px solid var(--edge)}
+.prime-shell .warning{border-radius:0;margin:0 auto;max-width:100%;z-index:12;min-height:44px}
+@media(min-width:900px){
+  .prime-shell.with-nav{padding-left:var(--prime-sidebar)}
+  .prime-shell.with-nav .top{display:none}
+  .prime-sidebar{position:fixed;left:0;top:0;bottom:0;width:var(--prime-sidebar);display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--edge);padding:25px 12px 16px;overflow:auto;z-index:30}
+  .prime-sidebar .sidebar-brand{display:flex;justify-content:flex-start;padding:4px 14px 26px;align-items:center;min-height:48px}
+  .prime-sidebar .brand{font-size:33px}
+  .prime-desktop-nav{display:grid;gap:4px}
+  .prime-desktop-nav button{display:flex;gap:13px;min-height:48px;align-items:center;justify-content:flex-start;font-size:14px;font-weight:600;padding:11px 13px;border-radius:8px;color:var(--prime-text);text-align:left;position:relative}
+  .prime-desktop-nav button .navSymbol{display:grid;place-items:center;position:relative;width:28px;height:28px}
+  .prime-desktop-nav button .navSymbol>svg{width:22px;height:22px;stroke-width:1.7}
+  .prime-desktop-nav button.selected{background:var(--tint);color:var(--lime)}
+  .prime-desktop-nav button:hover{background:var(--card)}
+  .prime-desktop-nav button.nav-plans{margin-top:14px;border-top:1px solid var(--edge);border-radius:0 0 8px 8px;padding-top:16px}
+  .sidebar-footer{margin-top:auto;padding:18px 14px 0;font-size:11px}
+  .prime-shell .container{padding:28px 30px 80px}
+  .prime-shell .saveState{bottom:16px}
+}
+@media(min-width:900px) and (max-width:1100px){:root{--prime-sidebar:192px}.prime-desktop-nav button{padding:10px}.prime-shell .container{padding:24px 18px 70px}}
+@media(max-width:899px){
+  .prime-shell.with-nav{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  .prime-mobile-nav{position:fixed;bottom:0;left:0;right:0;z-index:35;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;background:var(--bg);border-top:1px solid var(--edge);padding:5px 5px calc(5px + env(safe-area-inset-bottom,0px));}
+  .prime-mobile-nav button{display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:54px;font-size:10px;font-weight:600;gap:3px;color:var(--muted);border-radius:8px;padding:3px;min-width:0}
+  .prime-mobile-nav button .navSymbol{display:grid;place-items:center;width:29px;height:28px;position:relative}
+  .prime-mobile-nav button .navSymbol>svg{height:24px;width:24px;stroke-width:1.8}
+  .prime-mobile-nav button.selected{color:var(--lime)}
+  .prime-mobile-nav .nav-create .navSymbol{background:var(--lime);color:var(--dark,#151b08);border-radius:7px;width:34px;height:29px}
+  .prime-mobile-nav .nav-create .navSymbol svg{width:22px;height:22px}
+  .prime-shell .top .tools>button[aria-label="Meu perfil"]{display:none}
+  .prime-shell .container{padding:14px 14px 25px}
+  .prime-shell .top>.row{padding-inline:13px}
+  .prime-shell .prime-home-links{margin-bottom:16px}
+  .prime-shell[data-page="social"] .container,.prime-shell[data-page="shorts"] .container{padding-inline:10px}
+}
+@media(max-width:340px){.prime-shell .top .brand{font-size:21px}.prime-shell .top .tools .icon{min-width:40px;width:40px}.prime-home-links button{min-width:83px}}
+@media(prefers-reduced-motion:reduce){.prime-shell *{scroll-behavior:auto!important;animation-duration:.001ms!important;transition-duration:.001ms!important}}
+.prime-route-loading{min-height:160px;display:grid;place-content:center;color:var(--muted);font-size:14px}

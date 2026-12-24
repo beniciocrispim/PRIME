@@ -1,7 +1,13 @@
 import { PhotoPicker } from './PhotoPicker.jsx'
 import { Choice } from './Choice.jsx'
 import { Terms, Benefits, PublicLinks } from './Community.jsx'
-import hero from './art/welcome.webp'
+import { TERMS_VERSION } from './policy.js'
+import { AppearanceSettings } from './Appearance.jsx'
+import { SocialProfileContent, SocialStats } from './Social.jsx'
+import { PrivateMediaGrid, PendingMedia } from './MediaLibrary.jsx'
+import { loadMedia } from './MediaStore.js'
+import packageInfo from '../package.json'
+import './profile.css'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   Check,
@@ -19,22 +25,14 @@ import {
   PenLine,
   Eye,
   EyeOff,
+  Settings, Share2, Grid3X3, Bookmark, Video, LockKeyhole, Images, Bell, Dumbbell, CalendarDays, ChevronRight, Activity, Target, Sparkles, HeartPulse, UserRound, Plus, Clock3, Monitor, CircleHelp,
 } from 'lucide-react'
-import { useApp, Avatar, Head, Toggle, Modal, Brand, Icon, download } from './ui.jsx'
+import { useApp, Avatar, Toggle, Modal, Brand, Icon, download, Empty } from './ui.jsx'
 import { uid, num } from './core.js'
 import { sb, demo, ask, reason, sample, resetSample, profileWrite, erase } from './store.js'
 
 export function Welcome({ children }) {
-  return (
-    <div className="welcome auth-shell">
-      <section>
-        <img className="auth-cover-photo" src={hero} alt=""/>
-        <Brand />
-        <div className="auth-intro"><h1>Seu treino.<br/><span className="lime">Sua evolução.</span></h1><p>Continue sua rotina no PRIME.</p></div>
-      </section>
-      <div className="card stack">{children}</div>
-    </div>
-  )
+  return <main className="auth-login"><header className="auth-brand"><Brand/></header><section className="auth-content">{children}</section></main>
 }
 export function Login({ recovery, initialMode, onRecover, close }) {
   const [mode, set] = useState(recovery ? 'nova' : initialMode === 'criar' ? 'criar' : 'login'),
@@ -46,7 +44,8 @@ export function Login({ recovery, initialMode, onRecover, close }) {
     [msg, say] = useState(''),
     [busy, wait] = useState(false),
     [eligibleAt, setEligibleAt] = useState(0),
-    [now, setNow] = useState(Date.now())
+    [now, setNow] = useState(Date.now()),
+    [recoveryValid,setRecoveryValid]=useState(!recovery)
   const busyRef=useRef(false)
   const remaining=Math.max(0,Math.ceil((eligibleAt-now)/1000))
   useEffect(()=>{
@@ -54,6 +53,19 @@ export function Login({ recovery, initialMode, onRecover, close }) {
     const t=setInterval(()=>setNow(Date.now()),1000)
     return ()=>clearInterval(t)
   },[mode,remaining>0])
+  useEffect(()=>{
+    if (!recovery||demo) return
+    let active=true
+    const validate=async()=>{
+      try {
+        const {data,error}=await sb.auth.getSession()
+        if(active)setRecoveryValid(!error&&!!data.session)
+      } catch {if(active)setRecoveryValid(false)}
+    }
+    validate()
+    const {data}=sb.auth.onAuthStateChange((_event,session)=>{if(active)setRecoveryValid(!!session)})
+    return ()=>{active=false;data.subscription.unsubscribe()}
+  },[recovery])
   const title={login:'Entrar',nova:'Salvar nova senha',criar:'Criar conta',reset:'Recuperar senha',confirmar:'Confira seu e-mail',recuperado:'Senha atualizada'}
   const strength=mode==='criar'||mode==='nova'
   function change(m) {
@@ -72,7 +84,7 @@ export function Login({ recovery, initialMode, onRecover, close }) {
       const creds={email:email.trim(),password},address=location.origin+'/'
       if(mode==='login')await ask(sb.auth.signInWithPassword(creds))
       if(mode==='criar'){
-        const res=await ask(sb.auth.signUp({...creds,options:{emailRedirectTo:address,data:{terms_version:'2.0.0'}}}))
+        const res=await ask(sb.auth.signUp({...creds,options:{emailRedirectTo:address,data:{terms_version:TERMS_VERSION}}}))
         if(!res.session){change('confirmar');cooldown()}
       }
       if(mode==='reset'){
@@ -80,6 +92,7 @@ export function Login({ recovery, initialMode, onRecover, close }) {
         change('login');say('Se houver uma conta, você receberá o link de recuperação por e-mail.')
       }
       if(mode==='nova'){
+        if(!recoveryValid){say('Este link expirou. Solicite outro link de recuperação.');return}
         await ask(sb.auth.updateUser({password}));change('recuperado')
       }
     }catch(e){
@@ -118,203 +131,147 @@ export function Login({ recovery, initialMode, onRecover, close }) {
             <Icon label={show?'Ocultar senha':'Mostrar senha'} icon={show?EyeOff:Eye} onClick={()=>see(!show)}/>
           </span></label>}
           {strength&&<label>Confirme a senha<input type={show?'text':'password'} disabled={demo||busy} autoComplete="new-password" minLength={8} maxLength={128} value={repeat} onChange={e=>setRepeat(e.target.value)} required placeholder="Repita a senha"/></label>}
-          {mode==='criar'&&<label className="prime-check"><input type="checkbox" required checked={accepted} disabled={busy} onChange={e=>accept(e.target.checked)}/><span>Li e aceito os termos e a política de privacidade abaixo.</span></label>}
+          {mode==='criar'&&<label className="prime-check"><input type="checkbox" required checked={accepted} disabled={busy} onChange={e=>accept(e.target.checked)}/><span>Li e aceito os termos e a política de privacidade, versão {TERMS_VERSION}.</span></label>}
           {mode==='login'&&<button type="button" className="link" disabled={busy} onClick={()=>change('reset')}>Esqueci minha senha</button>}
-          {msg&&<p role="status" className="auth-message">{msg}</p>}
-          <button className="primary" disabled={busy||demo}>{busy?'Aguarde…':title[mode]} <ArrowRight/></button>
+          {mode==='nova'&&!recoveryValid&&<p className="auth-field-error" role="alert">Não há uma sessão de recuperação válida. Volte e solicite outro link.</p>}{msg&&<p role="status" className="auth-message">{msg}</p>}
+          <button className="primary" disabled={busy||demo||(mode==='nova'&&!recoveryValid)}>{busy?'Aguarde…':title[mode]} <ArrowRight/></button>
         </form>
-        {mode!=='nova'&&<button className="secondary" disabled={busy} onClick={()=>change(mode==='login'?'criar':'login')}>{mode==='login'?'Criar conta':'Voltar para entrar'}</button>}
+        {mode==='nova'&&!recoveryValid&&<button className="secondary" onClick={()=>{change('reset')}}>Solicitar outro link</button>}{mode!=='nova'&&<button className="secondary" disabled={busy} onClick={()=>change(mode==='login'?'criar':'login')}>{mode==='login'?'Criar conta':'Voltar para entrar'}</button>}
       </>}
       <Terms/>
       <PublicLinks/>
     </Welcome>
 }
-async function shrink(file) {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 10000000) throw Error()
-  const u = URL.createObjectURL(file)
-  try {
-    const im = new Image()
-    im.src = u
-    await im.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 216
-    const m = Math.min(im.width, im.height)
-    canvas
-      .getContext('2d')
-      .drawImage(im, (im.width - m) / 2, (im.height - m) / 2, m, m, 0, 0, 216, 216)
-    const result = canvas.toDataURL('image/jpeg', 0.77)
-    if (result.length > 64000) throw Error()
-    return result
-  } finally {
-    URL.revokeObjectURL(u)
-  }
+// Avatar files are rasterized locally; the JPEG output contains no EXIF GPS metadata.
+async function decodeAvatar(file) {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || !file.size || file.size > 10000000) throw Error()
+  const url=URL.createObjectURL(file)
+  const image=new Image()
+  try {image.src=url;await image.decode();if(!image.naturalWidth||!image.naturalHeight)throw Error();return {image,url}}
+  catch(e){URL.revokeObjectURL(url);throw e}
 }
+function ProfileCrop({file,close,onSave}) {
+  const [photo,setPhoto]=useState(null),[error,setError]=useState(''),[zoom,setZoom]=useState(1),[x,setX]=useState(50),[y,setY]=useState(50)
+  const canvas=useRef(null)
+  useEffect(()=>{let live=true,resource;decodeAvatar(file).then(v=>{resource=v;if(live)setPhoto(v);else URL.revokeObjectURL(v.url)}).catch(()=>live&&setError('Não foi possível abrir esta foto.'));return()=>{live=false;if(resource)URL.revokeObjectURL(resource.url)}},[file])
+  useEffect(()=>{
+    if(!photo||!canvas.current)return
+    const img=photo.image,ctx=canvas.current.getContext('2d'),size=216,m=Math.min(img.naturalWidth,img.naturalHeight)/zoom
+    const sx=(img.naturalWidth-m)*x/100,sy=(img.naturalHeight-m)*y/100
+    ctx.fillStyle='#222624';ctx.fillRect(0,0,size,size);ctx.drawImage(img,sx,sy,m,m,0,0,size,size)
+  },[photo,zoom,x,y])
+  const save=()=>{try{const result=canvas.current.toDataURL('image/jpeg',.77);if(result.length>64000)throw Error();onSave(result);close()}catch{setError('Imagem acima do tamanho permitido. Escolha outra.')}} 
+  return <Modal title="Ajustar foto de perfil" onClose={close}>
+    <canvas className="avatar-crop" ref={canvas} width="216" height="216" aria-label="Prévia circular da foto"/>
+    <label>Zoom <input type="range" aria-label="Zoom da foto" min="1" max="3" step=".05" value={zoom} onChange={e=>setZoom(+e.target.value)}/></label>
+    <label>Posição horizontal <input type="range" aria-label="Posição horizontal da foto" min="0" max="100" value={x} onChange={e=>setX(+e.target.value)}/></label>
+    <label>Posição vertical <input type="range" aria-label="Posição vertical da foto" min="0" max="100" value={y} onChange={e=>setY(+e.target.value)}/></label>
+    {error&&<p role="alert">{error}</p>}<button className="primary" disabled={!photo||!!error} onClick={save}>Usar fotografia</button>
+  </Modal>
+}
+export const OBJECTIVES=[
+  ['Massa e força','Aumente a capacidade e a massa muscular de forma gradual.',Dumbbell],
+  ['Mobilidade','Amplie movimentos com conforto e controle.',Activity],
+  ['Resistência','Treine a capacidade de sustentar o esforço.',Clock3],
+  ['Condicionamento','Melhore o preparo físico geral.',HeartPulse],
+  ['Consistência','Construa o hábito de treinar e acompanhar.',Target],
+  ['Ainda escolhendo','Conheça as opções sem compromisso.',Sparkles],
+]
+const WEEK=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom']
+const EQUIPMENT=['Academia','Só halteres','Peso corporal','Barra e anilhas','Polia','Máquinas']
+const EXPERIENCE=['Começando','Intermediária','Avançada']
 export function EditProfile({ close, initial }) {
   const { p, data, patch, id, setProfile, logout, notify, hub } = useApp()
   const allowed = demo || !!hub.permissions?.social_ok
+  const [step,setStep]=useState(1)
   const [a, set] = useState({
-    name: p?.name || '',
-    handle: p?.handle || '',
-    bio: p?.bio || '',
-    photo: p?.photo || '',
-    listed: p?.listed || false,
-    city: data.city,
-    gym: data.gym,
-    shareGym: data.shareGym,
-    goal: data.goal,
-    focus: data.focus,
-    experience: data.experience || 'Começando',
-    equipment: data.equipment || 'Academia',
-    interests: p?.interests || '',
-    achievement: p?.achievement || '',
+    name:p?.name||'',handle:p?.handle||'',bio:p?.bio||'',photo:p?.photo||'',
+    listed:p?.listed||false,follow_approval:p?.follow_approval!==false,
+    city:data.city||'',gym:data.gym||'',shareGym:!!data.shareGym,goal:data.goal||3,
+    focus:data.focus||'Ainda escolhendo',experience:data.experience||'Começando',equipment:data.equipment||'Academia',
+    trainingDays:Array.isArray(data.trainingDays)?data.trainingDays:[],
+    interests:p?.interests||'',achievement:p?.achievement||'',
   })
-  const [busy, wait] = useState(false),
-    [msg, say] = useState('')
-  const change = (k, v) => set((t) => ({ ...t, [k]: v }))
-  const fields = (label, k, len, hint = '') => (
-    <label>
-      {label}
-      <input
-        value={a[k]}
-        maxLength={len}
-        required={['name', 'handle'].includes(k)}
-        placeholder={hint}
-        onChange={(e) =>
-          change(
-            k,
-            k === 'handle' ? e.target.value.toLowerCase().replace(/^@/, '') : e.target.value,
-          )
-        }
-      />
-    </label>
-  )
+  const [busy,wait]=useState(false),[msg,say]=useState(''),[crop,setCrop]=useState(null)
+  const busyRef=useRef(false)
+  const change = (k, v) => {set(t=>({...t,[k]:v}));say('')}
+  const fields = (label, k, len, hint = '') => <label>{label}{!['name','handle'].includes(k)&&<small className="field-optional">Opcional</small>}
+    <input value={a[k]} maxLength={len} required={['name','handle'].includes(k) && (!initial||step===1)} placeholder={hint} autoComplete={k==='name'?'nickname':k==='handle'?'username':undefined}
+      onChange={e=>change(k,k==='handle'?e.target.value.toLowerCase().replace(/^@/,''):e.target.value)}/></label>
+  const validate=()=>{
+    if (!a.name.trim()||!a.handle.trim()){say('Preencha seu nome e nome de usuário.');return false}
+    if(!/^[a-z0-9_]{3,25}$/.test(a.handle)){say('O nome de usuário deve ter entre 3 e 25 letras sem acento, números ou _ .');return false}
+    return true
+  }
   async function send(e) {
     e.preventDefault()
-    if (p && !demo && !hub.loaded)
-      return say('Conecte-se para verificar as permissões do perfil antes de editar.')
-    if (!a.name.trim() || !/^[a-z0-9_]{3,25}$/.test(a.handle))
-      return say('Preencha o nome e use de 3 a 25 letras sem acento, números ou _ no usuário.')
-    wait(true)
+    if(busyRef.current)return
+    if(!validate()) {if(initial)setStep(1);return}
+    if(initial&&step===1){setStep(2);return}
+    if (p && !demo && !hub.loaded)return say('Conecte-se para verificar as permissões do perfil antes de editar.')
+    busyRef.current=true;wait(true)
     try {
-      const { city, gym, goal, focus, equipment, experience, ...profile } = a
-      const shareGym = allowed && a.shareGym
+      const { city,gym,goal,focus,equipment,experience,trainingDays,...profile }=a
+      const shareGym=allowed && a.shareGym
       delete profile.shareGym
-      profile.listed = allowed && profile.listed
-      const saved = await profileWrite(id, !!p, {
-        ...profile,
-        name: a.name.trim(),
-        city: shareGym ? city.trim() : '',
-        gym: shareGym ? gym.trim() : '',
-      })
+      profile.listed=allowed && profile.listed
+      if(!allowed)delete profile.follow_approval
+      const saved=await profileWrite(id,!!p,{...profile,name:a.name.trim(),city:shareGym?city.trim():'',gym:shareGym?gym.trim():''})
       setProfile(saved)
-      patch({ city: city.trim(), gym: gym.trim(), shareGym, goal, focus, equipment, experience })
-      close?.()
-      notify('Perfil salvo')
-    } catch (e) {
-      say(reason(e))
-    } finally {
-      wait(false)
-    }
+      patch({city:city.trim(),gym:gym.trim(),shareGym,goal,focus,equipment,experience,trainingDays})
+      close?.();notify('Perfil salvo')
+    }catch(e){say(e?.code==='23505'?'Este nome de usuário já está em uso. Tente outro.':reason(e));if(initial)setStep(1)}
+    finally {wait(false);busyRef.current=false}
   }
-  return (
-    <form className={"stack slim profile-editor "+(initial?"onboarding":"")} onSubmit={send}>
-      {initial && (
-        <>
-          <header className="profile-intro"><Brand/><h1>Seu perfil</h1><p>Personalize sua conta para começar a treinar.</p></header>
-        </>
-      )}
-      <div className="profile-photo row">
-        <Avatar p={a} size={82} />
-        <PhotoPicker label={a.photo?'Alterar foto':'Adicionar foto'} className="secondary" front max={10000000} onError={say} onPhoto={async f => {
-          try { change('photo', await shrink(f)); say('') }
-          catch { say('Escolha uma foto JPG, PNG ou WebP de até 10 MB.') }
-        }} />
-        {a.photo && <Icon label="Remover foto" icon={Trash2} onClick={() => change('photo', '')} />}
-      </div>
-      <h2 className="field-section">Sobre você</h2>
-      {fields('Nome ou apelido', 'name', 48, 'Seu nome')}
-      {fields('Nome de usuário', 'handle', 25, 'ex. meu_treino')}
-      <label>
-        Bio
-        <textarea maxLength={180} value={a.bio} onChange={(e) => change('bio', e.target.value)} />
-      </label>
-      <h2 className="field-section">Seu treino</h2>
-      <div className="grid2">
-        <label>
-          Meta semanal
-          <Choice value={a.goal} onChange={(e) => change('goal', +e.target.value)}>
-            {[1, 2, 3, 4, 5, 6, 7].map((x) => (
-              <option key={x} value={x}>
-                {x} {x === 1 ? 'treino' : 'treinos'}
-              </option>
-            ))}
-          </Choice>
-        </label>
-        <label>
-          Objetivo
-          <Choice value={a.focus} onChange={(e) => change('focus', e.target.value)}>
-            {['Massa e força', 'Mobilidade', 'Resistência', 'Condicionamento', 'Consistência'].map(
-              (v) => (
-                <option key={v}>{v}</option>
-              ),
-            )}
-          </Choice>
-        </label>
-      </div>
-      <div className="grid2">
-        {[
-          ['experience', 'Experiência', ['Começando', 'Intermediária', 'Avançada']],
-          [
-            'equipment',
-            'Equipamento',
-            ['Academia', 'Só halteres', 'Peso corporal', 'Barra e anilhas', 'Polia', 'Máquinas'],
-          ],
-        ].map(([k, title, list]) => (
-          <label key={k}>
-            {title}
-            <Choice value={a[k]} onChange={(e) => change(k, e.target.value)}>
-              {list.map((x) => (
-                <option key={x}>{x}</option>
-              ))}
-            </Choice>
-          </label>
-        ))}
-      </div>
+  function toggleDay(i){
+    const old=a.trainingDays.includes(i)?a.trainingDays.filter(d=>d!==i):[...a.trainingDays,i].sort()
+    set(t=>({...t,trainingDays:old,goal:old.length||t.goal}))
+  }
+  const identity=<>
+    <div className="profile-photo row"><Avatar p={a} size={82}/><div className="stack">
+      <PhotoPicker label={a.photo?'Alterar foto':'Adicionar foto'} className="secondary" front max={10000000} onError={say} onPhoto={setCrop}/>
+      {a.photo&&<button type="button" className="link" onClick={()=>change('photo','')}>Remover foto</button>}
+    </div></div>
+    {fields('Nome ou apelido','name',48,'Seu nome')}
+    {fields('Nome de usuário','handle',25,'ex. meu_treino')}
+    <small>É o seu @ no PRIME. O perfil permanece reservado até você habilitar as opções permitidas.</small>
+    {(!initial||step===1)&&<label>Bio <small className="field-optional">Opcional</small><textarea rows={3} maxLength={180} value={a.bio} placeholder="O que você quer contar sobre você?" onChange={e=>change('bio',e.target.value)}/><small>{a.bio.length}/180</small></label>}
+  </>
+  const training=<>
+    <h2 className="field-section">Qual é seu objetivo?</h2>
+    <div className="objective-grid" role="group" aria-label="Seu objetivo">
+      {OBJECTIVES.map(([label,desc,Symbol])=><button type="button" key={label} aria-pressed={a.focus===label} onClick={()=>change('focus',label)}><Symbol size={22}/><span><b>{label}</b><small>{desc}</small></span>{a.focus===label&&<Check size={17}/>}</button>)}
+      {!OBJECTIVES.some(x=>x[0]===a.focus)&&<small>Objetivo atual: {a.focus}</small>}
+    </div>
+    <h2 className="field-section">Dias em que pretende treinar</h2>
+    <div className="routine-days" role="group" aria-label="Dias de treino">{WEEK.map((day,i)=><button type="button" key={i} aria-pressed={a.trainingDays.includes(i)} onClick={()=>toggleDay(i)}>{day}</button>)}</div>
+    <div className="row spread"><span>Meta semanal</span><Choice value={a.goal} onChange={e=>{set(t=>({...t,goal:+e.target.value,trainingDays:[] }));say('')}}>{[1,2,3,4,5,6,7].map(n=><option key={n} value={n}>{n} {n===1?'treino':'treinos'}</option>)}</Choice></div>
+    <label>Experiência</label>
+    <div className="profile-chips" role="group" aria-label="Experiência">{EXPERIENCE.map(label=><button key={label} type="button" aria-pressed={a.experience===label} onClick={()=>change('experience',label)}>{label}</button>)}</div>
+    <label>Equipamento</label>
+    <div className="profile-chips" role="group" aria-label="Equipamento">{EQUIPMENT.map(label=><button key={label} type="button" aria-pressed={a.equipment===label} onClick={()=>change('equipment',label)}>{label}</button>)}</div>
+  </>
+  return <form className={'stack slim profile-editor '+(initial?'onboarding':'')} onSubmit={send}>
+    {initial&&<header className="profile-intro"><Brand/><small>Etapa {step} de 2</small><h1>{step===1?'Seu perfil':'Sua rotina'}</h1><p>{step===1?'Comece com seu nome. Foto e bio são opcionais.':'Defina como você quer treinar. Você pode mudar depois.'}</p></header>}
+    {(!initial||step===1)&&identity}
+    {(!initial||step===2)&&training}
+    {!initial&&<>
       <h2 className="field-section">Detalhes do perfil</h2>
-      {fields('Interesses (opcional)', 'interests', 100, 'O que você gosta de treinar?')}
-      {fields('Conquista (opcional)', 'achievement', 90)}
-      {allowed ? (
-        <Toggle
-          value={a.listed}
-          onChange={(v) => change('listed', v)}
-          label="Aparecer na busca"
-          sub="Membros podem ver seu perfil e enviar convites. Se desligado, só amigos e pessoas com convites pendentes veem o perfil."
-        />
-      ) : (
-        <small>Sua academia e seu perfil ficam privados.</small>
-      )}
-      {fields('Academia (opcional)', 'gym', 70, 'Nome da academia')}
-      {fields('Cidade e estado (opcional)', 'city', 60, 'Cidade, UF')}
-      {allowed && (
-        <Toggle
-          label="Mostrar academia e cidade"
-          value={a.shareGym}
-          onChange={(v) => change('shareGym', v)}
-          sub="Exibe esses dois campos para quem vê seu perfil. Evite endereço e horários."
-        />
-      )}
-      {msg && <p className="danger">{msg}</p>}
-      <button className="primary" disabled={busy}>
-        <Check />
-        Salvar perfil
-      </button>
-      {initial && (
-        <button className="link" type="button" onClick={logout}>
-          Sair
-        </button>
-      )}
-    </form>
-  )
+      {fields('Interesses','interests',100,'O que você gosta de treinar?')}
+      {fields('Conquista','achievement',90)}
+      <h2 className="field-section">Privacidade</h2>
+      {allowed?<><Toggle value={a.listed} onChange={v=>change('listed',v)} label="Aparecer na busca" sub="Permite que membros elegíveis encontrem seu perfil."/>
+        <Toggle value={a.follow_approval} onChange={v=>change('follow_approval',v)} label="Aprovar novos seguidores" sub="Receba solicitações em vez de seguidores automáticos."/></>:<small>Seu perfil e academia permanecem reservados. O seu treino continua disponível normalmente.</small>}
+      {fields('Academia','gym',70,'Nome da academia')}
+      {fields('Cidade e estado','city',60,'Cidade, UF')}
+      {allowed&&<Toggle value={a.shareGym} onChange={v=>change('shareGym',v)} label="Mostrar academia e cidade" sub="Exibe esses campos apenas a quem pode ver seu perfil. Evite endereço e horários."/>}
+    </>}
+    {msg&&<p className="auth-field-error" role="alert">{msg}</p>}
+    <button className="primary" disabled={busy}>{busy?'Salvando…':initial&&step===1?'Continuar':initial?'Começar a treinar':'Salvar perfil'}<Check size={19}/></button>
+    {initial&&step===2&&<button type="button" className="secondary" disabled={busy} onClick={()=>{setStep(1);say('')}}>Voltar</button>}
+    {initial&&step===1&&<button type="button" className="link" disabled={busy} onClick={logout}>Sair</button>}
+    {crop&&<ProfileCrop file={crop} close={()=>setCrop(null)} onSave={v=>change('photo',v)}/>}
+  </form>
 }
 export function Accounts({ onSelect, onCreate, login }) {
   return (
@@ -340,10 +297,10 @@ export function Accounts({ onSelect, onCreate, login }) {
     </div>
   )
 }
-export function Profile() {
+export function Profile({ edit=false }) {
   const { p, id, data, patch, go, confirm, logout, switchUser, status, notify, hub } = useApp()
-  const [modal, open] = useState(''),
-    [typed, type] = useState('')
+  const [modal, open] = useState(edit?'edit':''),
+    [typed, type] = useState(''),[profileTab,setProfileTab]=useState('private'),[passwordPending,setPasswordPending]=useState(false)
   const close = () => open('')
   const backup = () => exportRecords().catch((e) => notify(reason(e)))
   async function exportRecords() {
@@ -375,171 +332,78 @@ export function Profile() {
           if (rows.length < 200) break
         }
       }
+    if(!demo) {
+      records.private_media=await loadMedia(id,{kind:'all',audience:'private',limit:1000})
+      records.private_media=records.private_media.map(({id,kind,caption,created_at,layout,assets})=>({id,kind,caption,created_at,layout,assets:assets.map(({id,mime,size,width,height,duration_ms})=>({id,mime,size,width,height,duration_ms}))}))
+    }
     download('PRIME-backup.json', JSON.stringify(records, null, 2))
   }
   if (modal === 'login') return <Login close={close} />
+  const allowed=demo||!!hub.permissions?.social_ok
+  const currentCount=Array.isArray(data.history)?data.history.length:0
+  async function shareProfile(){
+    if(!allowed||!p.listed)return notify('Seu perfil está reservado. Habilite a busca primeiro, se sua conta permitir.')
+    const url=location.origin+'/#pessoa/'+encodeURIComponent(id)
+    try {if(navigator.share)await navigator.share({title:'Perfil PRIME',text:'Meu perfil no PRIME',url});else {await navigator.clipboard.writeText(url);notify('Link do perfil copiado')}}
+    catch(e){if(e?.name!=='AbortError')notify('Não foi possível compartilhar.')}
+  }
+  const settingsRow=(Glyph,label,desc,fn)=><button type="button" className="profile-setting-row" onClick={fn}><Glyph size={20}/><span><b>{label}</b>{desc&&<small>{desc}</small>}</span><ChevronRight size={18}/></button>
   return (
-    <div className="stack slim">
-      <Head
-        title="Meu perfil"
-        action={<Icon icon={PenLine} label="Editar perfil" onClick={() => open('edit')} />}
-      />
-      <div className="card stack">
-        <div className="row">
-          <Avatar p={p} size={78} />
-          <div className="grow">
-            <h2>{p.name}</h2>
-            <small>
-              @{p.handle} · {p.listed ? 'Visível na busca' : 'Reservado'}
-            </small>
-          </div>
-        </div>
-        {p.bio && <p>{p.bio}</p>}
-        <small>
-          {[data.experience, data.equipment, p.interests, p.achievement]
-            .filter(Boolean)
-            .join(' · ')}
-        </small>
-        {data.unitName && (
-          <div className="stack">
-            <b>{data.unitName} · Privada</b>
-            <button
-              className="link"
-              onClick={() => patch({ unitName: '', unitId: null, unitEquipment: [] })}
-            >
-              Desvincular unidade
-            </button>
-          </div>
-        )}
-        {(data.gym || data.city) && (
-          <div className="row">
-            <MapPin size={19} />
-            <div>
-              {[data.gym, data.city].filter(Boolean).join(' · ')}
-              <small>{data.shareGym ? 'No perfil social' : 'Só você vê'}</small>
-            </div>
-          </div>
-        )}
-        <div className="row spread">
-          <b>{data.focus}</b>
-          <span className="pill">{data.goal}x por semana</span>
-        </div>
-        <button className="secondary" onClick={() => open('edit')}>
-          Editar perfil e privacidade
-        </button>
+    <div className="stack slim prime-profile">
+      <div className="profile-topline"><div><h1>@{p.handle}</h1><small>{p.listed&&allowed?'Visível na busca elegível':'Perfil reservado'}</small></div><Icon icon={Settings} label="Configurações" onClick={()=>open('settings')}/></div>
+      <section className="profile-header">
+        <div className="profile-identity"><Avatar p={p} size={92}/><div><h2>{p.name}</h2>{p.bio&&<p>{p.bio}</p>}<small>{[p.interests,p.achievement].filter(Boolean).join(' · ')}</small></div></div>
+        <div className="profile-stats"><div><b>{currentCount}</b><small>treinos registrados</small></div><div><b>{data.goal||0}</b><small>meta semanal</small></div>{allowed&&<SocialStats profileID={id}/>}</div>
+        {(data.gym||data.city||data.unitName)&&<div className="profile-location"><MapPin size={17}/><div>{[data.unitName,data.gym,data.city].filter(Boolean).join(' · ')}<small>{data.shareGym&&allowed?'Visível no perfil, quando permitido':'Somente você'}</small></div></div>}
+        <div className="profile-actions"><button className="secondary" onClick={()=>open('edit')}><PenLine size={16}/> Editar perfil</button><button className="secondary" onClick={()=>go('socialprofile',{profileID:id,own:true})}><UserRound size={16}/> Ver perfil</button>{p.listed&&allowed&&!demo&&<Icon icon={Share2} label="Compartilhar perfil" onClick={shareProfile}/>}</div>
+      </section>
+      {!allowed&&<p className="profile-access-note"><LockKeyhole size={18}/><span>Seu perfil e conteúdo pessoal estão disponíveis. A descoberta, seguidores e conversas identificáveis dependem de verificação e permissões. <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Saiba mais</button></span></p>}
+      <div className="profile-content-tabs" role="group" aria-label="Conteúdo do perfil">
+        {[['private','Privado',LockKeyhole],['posts','Publicações',Grid3X3],['shorts','Curtos',Video],['stories','Stories',Images],['saved','Salvos',Bookmark]].map(([value,title,Glyph])=><button key={value} type="button" aria-pressed={profileTab===value} onClick={()=>setProfileTab(value)}><Glyph size={18}/><span>{title}</span></button>)}
       </div>
-      {demo && (
-        <div className="card stack">
-          <h2>Demonstração</h2>
-          <p>Perfis e mensagens ficam neste navegador. Use dados fictícios.</p>
-          <button className="primary" onClick={() => open('switch')}>
-            <Users />
-            Trocar perfil
-          </button>
-          <button className="link" onClick={() => open('login')}>
-            Ver tela de login
-          </button>
+      {profileTab==='private'&&<>
+        <h3>Meu conteúdo</h3>
+        <PrivateMediaGrid kind="all"/><PendingMedia/>{demo&&<small>Na demonstração, suas mídias ficam apenas neste navegador.</small>}
+        <button className="secondary" onClick={()=>go('gallery')}>Abrir fotos privadas de evolução <ChevronRight size={18}/></button>
+      </>}
+      {profileTab==='posts'&&(allowed?<SocialProfileContent profileID={id} own hideTabs includePrivate={false}/>:<Empty>Publicações compartilhadas ficam aqui quando sua conta tem acesso social. Continue criando no espaço privado.</Empty>)}
+      {profileTab==='shorts'&&<><h3>Meus curtos</h3><PrivateMediaGrid kind="short"/></>}
+      {profileTab==='stories'&&<><h3>Minhas histórias</h3><PrivateMediaGrid kind="story"/></>}
+      {profileTab==='saved'&&<button className="secondary" onClick={()=>go('saved')}>Abrir publicações salvas <ChevronRight size={18}/></button>}
+      {modal==='settings'&&<Modal title="Configurações" onClose={close}>
+        <div className="profile-settings-list">
+          {settingsRow(UserRound,'Conta e perfil','Nome, bio e visibilidade',()=>open('edit'))}
+          {settingsRow(Monitor,'Aparência','Tema, cor, texto e movimento',()=>open('appearance'))}
+          {settingsRow(Dumbbell,'Treino','Som, vibração e incrementos',()=>open('training'))}
+          {settingsRow(CalendarDays,'Agenda','Organize seus dias',()=>{close();go('agenda')})}
+          {settingsRow(Activity,'Evolução','Histórico e progresso',()=>{close();go('stats')})}
+          {settingsRow(Bell,'Notificações',null,()=>{close();go('alerts')})}
+          {settingsRow(LockKeyhole,'Privacidade e dados','Backup e exclusão de conta',()=>open('data'))}
+          {settingsRow(CircleHelp,hub.permissions?.moderator?'Moderação e suporte':'Ajuda e suporte',null,()=>{close();go('support')})}
+          {settingsRow(Users,'Academias e grupos',null,()=>{close();go('clubs')})}
+          {settingsRow(HeartPulse,'Saúde',null,()=>{close();go('health')})}
         </div>
-      )}
-      <div className="card stack">
-        <h2>Acesso rápido</h2>
-        <button className="secondary" onClick={() => go('clubs')}>
-          Academias e grupos
-        </button>
-        <button className="secondary" onClick={() => go('support')}>
-          {hub.permissions?.moderator ? 'Moderação e indicadores' : 'Suporte e privacidade'}
-        </button>
-        <small>PRIME 2.1.4 · Treino essencial gratuito</small>
-        <div className="profileNav">
-          {[
-            ['alerts', 'Notificações'],
-            ['stats', 'Evolução'],
-            ['health', 'Dicas de saúde'],
-            ['social', 'Meus amigos'],
-          ].map(([k, label]) => (
-            <button
-              className="secondary"
-              key={k}
-              onClick={() => go(k, k === 'social' ? { tab: 'people' } : {})}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-      {!demo && (hub.permissions?.professional || hub.permissions?.plus_until) && <Benefits />}
-      <div className="card stack">
-        <h2>Preferências</h2>
-        <Toggle
-          label="Som no descanso"
-          sub="Enquanto a página estiver ativa, se o aparelho permitir."
-          value={data.sound}
-          onChange={(sound) => patch({ sound })}
-        />
-        <Toggle
-          label="Vibrar no descanso"
-          value={data.vibrate !== false}
-          onChange={(vibrate) => patch({ vibrate })}
-        />
-        <label>
-          Incremento dos botões de carga
-          <Choice value={data.step} onChange={(e) => patch({ step: +e.target.value })}>
-            {[0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10].map((s) => (
-              <option key={s} value={s}>
-                {num(s)} kg
-              </option>
-            ))}
-          </Choice>
-        </label>
-      </div>
-      <div className="card stack">
-        <h2>Meus dados</h2>
-        {!demo && (
-          <button className="secondary" onClick={() => go('gallery')}>
-            Fotos privadas de evolução
-          </button>
-        )}
+        {demo&&<><small>Perfis fictícios da demonstração.</small><button className="secondary" onClick={()=>open('switch')}>Trocar perfil de teste</button></>}
+        {!demo&&(hub.permissions?.professional||hub.permissions?.plus_until)&&<Benefits/>}
+        <button className="secondary" onClick={logout}><LogOut size={17}/> Sair</button><small>PRIME {packageInfo.version} · Treino essencial gratuito</small>
+      </Modal>}
+      {modal==='appearance'&&<Modal title="Minha aparência" onClose={close}><AppearanceSettings value={data.appearance} onChange={appearance=>patch({appearance})}/></Modal>}
+      {modal==='training'&&<Modal title="Preferências de treino" onClose={close}>
+        <Toggle label="Som no descanso" sub="Enquanto a página estiver ativa, se o aparelho permitir." value={data.sound} onChange={sound=>patch({sound})}/>
+        <Toggle label="Vibrar no descanso" value={data.vibrate!==false} onChange={vibrate=>patch({vibrate})}/>
+        <Toggle label="Mostrar stories no início" sub="Escolha se as histórias ficam também na tela de treino." value={data.homeStories!==false} onChange={homeStories=>patch({homeStories})}/>
+        <label>Incremento dos botões de carga<Choice value={data.step} onChange={e=>patch({step:+e.target.value})}>{[.25,.5,1,1.25,2,2.5,5,10].map(s=><option key={s} value={s}>{num(s)} kg</option>)}</Choice></label>
+        {data.unitName&&<button className="secondary" onClick={()=>patch({unitName:'',unitId:null,unitEquipment:[]})}>Desvincular unidade privada</button>}
+        <button className="primary" onClick={close}>Concluir</button>
+      </Modal>}
+      {modal==='data'&&<Modal title="Privacidade e dados" onClose={close}>
         <small>{status}</small>
-        <button className="secondary" onClick={backup}>
-          <ArrowDownToLine />
-          Baixar perfil e treinos
-        </button>
-        {!demo && (
-          <button className="secondary" onClick={() => open('password')}>
-            Alterar senha
-          </button>
-        )}
-        <button className="secondary" onClick={logout}>
-          <LogOut />
-          Sair
-        </button>
-        {demo && (
-          <button
-            className="link"
-            onClick={() =>
-              confirm(
-                'Restaurar demonstração?',
-                'Todos os perfis de teste e registros locais desta demonstração serão substituídos pelos iniciais.',
-                resetSample,
-                'Restaurar',
-              )
-            }
-          >
-            <RefreshCw />
-            Restaurar demonstração
-          </button>
-        )}
-        <button
-          className="link danger"
-          onClick={() => {
-            type('')
-            open('delete')
-          }}
-        >
-          <Trash2 />
-          Excluir {demo ? 'perfil local' : 'conta'}
-        </button>
-      </div>
+        <button className="secondary" onClick={()=>{close();go('gallery')}}>Fotos privadas de evolução</button>
+        <button className="secondary" onClick={backup}><ArrowDownToLine size={18}/> Baixar perfil e registros (JSON)</button><small>Inclui dados e metadados das mídias. Baixe os arquivos originais diretamente nas coleções.</small>
+        {!demo&&<button className="secondary" onClick={()=>open('password')}>Alterar senha</button>}
+        {demo&&<button className="link" onClick={()=>confirm('Restaurar demonstração?','Os dados fictícios deste navegador serão restaurados.',resetSample,'Restaurar')}><RefreshCw size={18}/> Restaurar demonstração</button>}
+        <button className="link danger" onClick={()=>{type('');open('delete')}}><Trash2 size={18}/> Excluir {demo?'perfil local':'conta'}</button>
+      </Modal>}
       {modal === 'edit' && (
         <Modal title="Editar perfil" onClose={close}>
           <EditProfile close={close} />
@@ -563,16 +427,20 @@ export function Profile() {
             className="stack"
             onSubmit={async (e) => {
               e.preventDefault()
+              if(passwordPending)return
+              const pwd=e.target.elements.pwd.value
+              if(pwd!==e.target.elements.confirmPwd.value)return notify('As senhas precisam ser iguais.')
+              setPasswordPending(true)
               try {
-                await ask(sb.auth.updateUser({ password: e.target.elements.pwd.value }))
+                await ask(sb.auth.updateUser({ password: pwd }))
                 close()
                 notify('Senha alterada')
               } catch (err) {
                 notify(reason(err))
-              }
+              } finally {setPasswordPending(false)}
             }}
           >
-            <input
+            <label>Nova senha<input
               name="pwd"
               type="password"
               required
@@ -580,8 +448,9 @@ export function Profile() {
               maxLength="128"
               autoComplete="new-password"
               placeholder="Nova senha"
-            />
-            <button className="primary">Salvar senha</button>
+            /></label>
+            <label>Confirmar nova senha<input name="confirmPwd" type="password" required minLength="8" maxLength="128" autoComplete="new-password" /></label>
+            <button className="primary" disabled={passwordPending}>{passwordPending?'Salvando…':'Salvar senha'}</button>
           </form>
         </Modal>
       )}
@@ -617,3 +486,4 @@ export function Profile() {
     </div>
   )
 }
+

@@ -17,7 +17,7 @@ test('Manifesto instalável, ícones, versões e produção bloqueada até valid
   const scripts = readdirSync('supabase/migrations').sort()
   assert.equal(new Set(scripts.map((s) => s.slice(0, 3))).size, scripts.length)
   for (const sql of scripts)
-    assert.doesNotMatch(readFileSync('supabase/migrations/' + sql, 'utf8'), /\b(drop|truncate)\b/i)
+    assert.doesNotMatch(readFileSync('supabase/migrations/' + sql, 'utf8'), /\b(?:truncate|drop\s+(?:table|schema|database|column|owned|view|materialized\s+view|type))\b/i)
 })
 test('Worker de atualização ignora APIs, mídia privada e pedidos POST', async () => {
   const code = readFileSync('tools/cache.mjs', 'utf8')

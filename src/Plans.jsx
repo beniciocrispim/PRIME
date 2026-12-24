@@ -1,7 +1,7 @@
 import { Choice } from './Choice.jsx'
 import { reviewed, Import, traits } from './Extras.jsx'
 import { guidance, objective } from './training.js'
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import {
   BookOpen,
   Star,
@@ -19,6 +19,8 @@ import {
   ArrowUp,
   ArrowDown,
   X,
+  Archive,
+  GripVertical,
 } from 'lucide-react'
 import {
   useApp,
@@ -50,16 +52,17 @@ import {
   unit,
   target,
   duration,
+  isWarm,
 } from './core.js'
 export function Plans({ tab: initial }) {
   const { data, go, plans } = useApp()
-  const [tab, set] = useState(reviewed&&initial==='presets'?'presets':'mine'),
+  const [tab, set] = useState(['favorites','archived'].includes(initial)?initial:reviewed&&initial==='presets'?'presets':'mine'),
     [q, filter] = useState(''),
     [tag, category] = useState('')
   const list = (
     tab === 'presets'
       ? (reviewed ? presets : []).filter((p) => !tag || traits(p).includes(tag))
-      : data.plans
+      : tab==='archived' ? data.plans.filter(p=>p.archived) : tab==='favorites' ? data.plans.filter(p=>!p.archived&&data.favoritePlans?.includes(p.id)) : data.plans.filter(p=>!p.archived)
   ).filter((p) =>
     norm([p.name, p.tag, ...p.items.map((x) => x.name + ' ' + x.group)].join(' ')).includes(
       norm(q),
@@ -77,7 +80,7 @@ export function Plans({ tab: initial }) {
         }
       />
       <div className="wrap controls">
-        {reviewed&&<Segments options={[['mine','Meus treinos'],['presets','Prontos']]} value={tab} onChange={set}/>}
+        <Segments options={[['mine','Minhas fichas'],['favorites','Favoritas'],['archived','Arquivo'],...(reviewed?[['presets','Prontas']]:[])]} value={tab} onChange={set}/>
         <Import />
         <button className="secondary" onClick={() => go('library')}>
           <BookOpen />
@@ -121,9 +124,9 @@ export function Detail({ plan }) {
     <div className="stack slim">
       <Head title="Ficha de treino" back />
       <Hero p={p} label={p.tag || 'Minha ficha'}>
-        <button className="primary" onClick={() => start(p)}>
+        <button className="primary" disabled={!!p.archived} onClick={() => start(p)}>
           <Play fill="currentColor" />
-          Iniciar treino
+          {p.archived?'Restaure a ficha para treinar':'Iniciar treino'}
         </button>
       </Hero>
       {p.tag && <small>{traits(p).join(' · ')}</small>}
@@ -132,11 +135,11 @@ export function Detail({ plan }) {
           <PenLine />
           {mine ? 'Editar' : 'Personalizar'}
         </button>
-        <button className="secondary" onClick={() => go('agenda', { plan: p, create: true })}>
+        <button className="secondary" disabled={!!p.archived} onClick={() => go('agenda', { plan: p, create: true })}>
           <CalendarDays />
           Marcar treino
         </button>
-        <button className="secondary" onClick={() => setCal(true)}>
+        <button className="secondary" disabled={!!p.archived} onClick={() => setCal(true)}>
           <CalendarDays />
           Na semana
         </button>
@@ -146,6 +149,11 @@ export function Detail({ plan }) {
         </button>
         {mine && (
           <>
+            <button className="secondary" aria-pressed={data.favoritePlans?.includes(p.id)||false} onClick={()=>patch({favoritePlans:data.favoritePlans?.includes(p.id)?data.favoritePlans.filter(k=>k!==p.id):[...(data.favoritePlans||[]),p.id]})}><Star fill={data.favoritePlans?.includes(p.id)?'currentColor':'none'}/> {data.favoritePlans?.includes(p.id)?'Favorita':'Favoritar'}</button>
+            <button className="secondary" onClick={()=>confirm(p.archived?'Restaurar ficha?':'Arquivar ficha?',p.archived?'Ela volta à lista de fichas.':'A ficha continuará salva, mas será removida da sua rotina semanal.',()=>{
+              patch({plans:data.plans.map(t=>t.id===p.id?{...t,archived:!p.archived}:t),...(p.archived?{}:{week:data.week.map(k=>k===p.id?'':k)})})
+              root('plans',{tab:p.archived?'mine':'archived'})
+            })}><Archive/> {p.archived?'Restaurar':'Arquivar'}</button>
             <button
               className="secondary"
               onClick={() =>
@@ -325,7 +333,7 @@ function NewExercise({ onSave, back }) {
         onSave(x)
       }}
     >
-      <small>Exercícios novos ficam na sua biblioteca pessoal.</small>
+      <small>Exercícios novos ficam exclusivamente na sua biblioteca pessoal, sincronizada entre os seus aparelhos. Não alteram o catálogo de outras pessoas.</small>
       <label>
         Nome do exercício
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />
@@ -355,11 +363,11 @@ function NewExercise({ onSave, back }) {
           <option value="min">Minutos</option>
         </Choice>
       </label>
-      {existing&&<p className="attention">Esse exercício já existe na biblioteca. Use o que está cadastrado para evitar duplicatas.</p>}
+      {existing&&<p className="attention">Esse exercício já existe na biblioteca. Confira o aparelho e o grupo antes de selecionar; use outro nome para uma variante pessoal distinta.</p>}
       {error && <p className="danger">{error}</p>}
       <button className="primary">
         <Save />
-        {existing?'Usar exercício existente':'Salvar exercício'}
+        {existing?'Usar exercício existente':'Salvar na minha biblioteca'}
       </button>
       <button type="button" className="secondary" onClick={back}>
         Cancelar
@@ -494,7 +502,7 @@ function EditItem({ x, change, remove }) {
         <small>Observação</small>
       </div>
       {x.sets.map((v, i) => (
-        <div key={i} className="editSet">
+        <React.Fragment key={i}><div className="editSet">
           <b>{i + 1}</b>
           {['min', 'max'].map((k) => (
             <input
@@ -529,7 +537,7 @@ function EditItem({ x, change, remove }) {
             disabled={x.sets.length === 1}
             onClick={() => change({ sets: x.sets.filter((_, k) => k !== i) })}
           />
-        </div>
+        </div><label className="prime-check"><input type="checkbox" checked={isWarm(v)} onChange={e=>set(i,{warm:e.target.checked})}/><span>Série {i+1} de aquecimento</span></label></React.Fragment>
       ))}
       <button
         className="secondary"
@@ -581,18 +589,28 @@ function EditItem({ x, change, remove }) {
   )
 }
 export function Editor({ plan }) {
-  const { data, patch, notify, root, confirm, pop } = useApp()
+  const { data, patch, notify, root, confirm, pop,id } = useApp()
   const mine = data.plans.some((p) => p.id === plan?.id)
-  const [name, setName] = useState(plan?.name || ''),
-    [items, set] = useState(plan?.items || []),
+  // Local drafts are account-specific and never overwrite the saved ficha by themselves.
+  const key='prime.plan-draft.v1.'+id+'.'+(plan?.id||plan?.name||'new')
+  const [draft]=useState(()=>{try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}})
+  const [name, setName] = useState(draft?.name ?? plan?.name ?? ''),
+    [items, set] = useState(draft?.items ?? plan?.items ?? []),
     [picker, pick] = useState(false),
-    [idx, expand] = useState(plan?.items.length === 1 ? 0 : -1)
+    [idx, expand] = useState(plan?.items.length === 1 ? 0 : -1),
+    [dragging,setDragging]=useState(-1)
+  useEffect(()=>{try{sessionStorage.setItem(key,JSON.stringify({name,items}))}catch{}},[name,items,key])
+  function forgetDraft(){try{sessionStorage.removeItem(key)}catch{}}
   const edit = (i, v) => set(items.map((x, k) => (i === k ? { ...x, ...v } : x)))
   const move = (i, d) => {
     const a = [...items]
     ;[a[i], a[i + d]] = [a[i + d], a[i]]
     set(a)
     expand(i + d)
+  }
+  function reorder(from,to) {
+    if(from<0||to<0||from>=items.length||to>=items.length||from===to)return
+    const next=[...items], [x]=next.splice(from,1);next.splice(to,0,x);set(next);expand(to)
   }
   function store() {
     if (!name.trim()) return notify('Dê um nome ao treino.')
@@ -603,6 +621,8 @@ export function Editor({ plan }) {
         'Use metas de 1 a 9999, máximo igual ou maior que o mínimo e descanso de 0 a 600 segundos.',
       )
     p.id = mine ? plan.id : uid()
+    if(mine && plan.archived)p.archived=true
+    forgetDraft()
     patch({ plans: [p, ...data.plans.filter((t) => t.id !== p.id)] })
     root('detail', { plan: p })
     notify('Ficha salva em Meus treinos')
@@ -612,7 +632,7 @@ export function Editor({ plan }) {
       <Head
         title={mine ? 'Editar treino' : 'Criar treino'}
         back={() =>
-          confirm('Sair da edição?', 'As mudanças que você fez aqui serão descartadas.', pop)
+          confirm('Sair da edição?', 'O rascunho permanece nesta aba para retomar depois.', pop)
         }
         action={
           <button className="primary" onClick={store}>
@@ -621,6 +641,7 @@ export function Editor({ plan }) {
           </button>
         }
       />
+      {draft&&<div className="row spread"><small>Rascunho recuperado desta aba.</small><button className="link danger" onClick={()=>confirm('Descartar rascunho?','A ficha salva não será alterada.',()=>{forgetDraft();setName(plan?.name||'');set(plan?.items||[]);notify('Rascunho descartado')})}>Descartar</button></div>}
       <label>
         Nome do treino
         <input
@@ -638,7 +659,7 @@ export function Editor({ plan }) {
         </button>
       </div>
       {items.map((x, i) => (
-        <div key={i} id={'item-' + i} className="card editCard">
+        <div key={i} id={'item-' + i} className="card editCard" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();reorder(dragging,i);setDragging(-1)}}>
           <div className="row">
             <button className="row grow left" onClick={() => expand(idx === i ? -1 : i)}>
               <span className="thumb">
@@ -651,6 +672,7 @@ export function Editor({ plan }) {
               {idx === i ? <ChevronUp /> : <ChevronDown />}
             </button>
             <div className="row tight">
+              <span draggable onDragStart={e=>{setDragging(i);e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))}} onDragEnd={()=>setDragging(-1)} title="Arraste para reorganizar" aria-hidden="true" style={{cursor:'grab',display:'inline-flex'}}><GripVertical size={18}/></span>
               <Icon icon={ArrowUp} disabled={!i} label="Subir" onClick={() => move(i, -1)} />
               <Icon
                 icon={ArrowDown}
@@ -705,3 +727,4 @@ export function Editor({ plan }) {
     </div>
   )
 }
+

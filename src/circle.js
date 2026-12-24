@@ -21,11 +21,15 @@ export function routine(data, plans, owner, from = new Date(), days = 28) {
     const plan = plans.find((t) => t.id === data.week[idx])
     if (!time || !plan) continue
     const stamp = keyDay(date)
+    const exception=data.routineExceptions?.[stamp]
+    if(exception?.cancelled)continue
+    const selectedTime=exception?.time||time
+    if(!/^\d{2}:\d{2}$/.test(selectedTime)||!Number.isFinite(Date.parse(stamp+'T'+selectedTime)))continue
     const entry = {
       id: 'routine-' + stamp,
       author: owner,
       guest: null,
-      starts_at: new Date(stamp + 'T' + time).toISOString(),
+      starts_at: new Date(stamp + 'T' + selectedTime).toISOString(),
       minutes: Math.min(360, estimates(plan)),
       title: plan.name,
       plan,
@@ -307,4 +311,13 @@ function disconnect(db, a, b) {
   db.alerts = db.alerts.filter(
     (x) => !((x.actor === a && x.recipient === b) || (x.recipient === a && x.actor === b)),
   )
+}
+
+
+export function parseClock(input) {
+  const t=String(input??'').trim()
+  // A single field accepts typed 16:30, 1630, 9h37 and 00:00.
+  const m=t.match(/^(\d{1,2})\s*[:hH]\s*(\d{1,2})$/)||t.match(/^(\d{1,2})(\d{2})$/)
+  if(!m||+m[1]>23||+m[2]>59)return ''
+  return pad(+m[1])+':'+pad(+m[2])
 }
