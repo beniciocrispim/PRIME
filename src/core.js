@@ -1,3 +1,4 @@
+import {measure,isTimed,isCardio,activityTotals,cleanActivity,cleanMetrics} from './cardio.js'
 import db from './catalogo.json' with { type: 'json' }
 import base from './base.json' with { type: 'json' }
 export const norm = (s) =>
@@ -78,7 +79,7 @@ export const catalog = Object.entries(db).flatMap(([group, items]) =>
       name,
       gear,
       body: gear === 'Peso corporal' || group === 'Cardio' || name.includes('isométrica'),
-      unit: group === 'Cardio' ? 'min' : /isométrica|estático|Alongamento/.test(name) ? 's' : 'rep',
+      unit: group === 'Cardio' ? 'min' : /isométrica|estático|Alongamento|Corda naval/.test(name) ? 's' : 'rep',
     }
   }),
 )
@@ -92,7 +93,7 @@ export function exercise(x, n = 3, min, max) {
   const item = typeof x === 'string' ? catalog.find((y) => y.name === x) : x
   if (!item) throw Error(x)
   const rep = min ?? (item.unit === 's' ? 30 : item.unit === 'min' ? 10 : 12)
-  return { ...item, rest: 90, sets: Array.from({ length: n }, () => initialSet(rep, max)) }
+  return { ...item, rest: isCardio(item)?0:90, sets: Array.from({ length: n }, () => initialSet(rep, max)) }
 }
 const make = (id, name, tag, specs) => ({
   id,
@@ -199,13 +200,13 @@ export const modes = {
 export const isWarm = (s) => s.warm ?? (!/^\[trabalho\]/i.test(s.note || '') && /aquecimento/i.test(s.note || ''))
 // Preserve raw summaries for compatibility; use these explicit metrics where
 // labels promise working sets rather than all recorded sets.
-export const completedWorksets = p => worksets(p).filter(s=>!isWarm(s))
-export const completedWarmsets = p => worksets(p).filter(isWarm)
+export const completedWorksets = p => p.items.flatMap(x=>isTimed(x)?[]:performed(x).filter(s=>!isWarm(s)))
+export const completedWarmsets = p => p.items.flatMap(x=>isTimed(x)?[]:performed(x).filter(isWarm))
 export const workVolume = p => p.items.reduce((sum,x)=>sum+performed(x).filter(s=>!isWarm(s)).reduce((a,s)=>a+volume(x,s),0),0)
 export const elapsed = (a, t = Date.now()) =>
   Math.max(0, (a.pausedAt || a.end || t) - a.start - (a.pauseMs || 0))
 export const volume = (x, s) =>
-  x.unit === 'rep'
+  !isTimed(x)
     ? s.weight * s.reps * (x.sides ? 2 : 1) * (['pair', 'plates'].includes(x.mode) ? 2 : 1)
     : 0
 export const weight = (p) =>
@@ -215,9 +216,9 @@ export const identity = (x) =>
     x.name,
     x.variant || x.gear,
     x.station,
-    x.mode ? modes[x.mode] : 'kg sem tipo',
+    isTimed(x)?'':x.mode ? modes[x.mode] : 'kg sem tipo',
     x.sides ? 'por lado' : '',
-    x.unit && x.unit!=='rep' ? unit(x) : '',
+    isTimed(x) ? 'tempo' : '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -232,6 +233,10 @@ export const goalPoints = (history, name) =>
       return {
         date: h.end,
         weight: Math.max(...sets.map((s) => s.weight)),
+        seconds: items.reduce((sum,x)=>sum+performed(x).filter(s=>!isWarm(s)).reduce((a,s)=>a+activityTotals(x,s).seconds,0),0),
+        distance: items.reduce((sum,x)=>sum+performed(x).filter(s=>!isWarm(s)).reduce((a,s)=>a+(activityTotals(x,s).distance??0),0),0),
+        timed:isTimed(items[0]),
+        distanceKnown:items.some(x=>performed(x).some(s=>!isWarm(s)&&activityTotals(x,s).distance!=null)),
         reps: Math.max(...sets.map((s) => s.reps)),
         volume: weight({
           items: items.map((y) => ({ ...y, sets: y.sets.filter((t) => !isWarm(t)) })),
@@ -283,7 +288,7 @@ export function nextOpen(a, i = a.i, j = a.j) {
 }
 export function seedSet(a, i=a.i, j=a.j) {
   const x=a.items[i],s=x?.sets[j]
-  if(!s||s.done||x.skipped)return a
+  if(!s||s.done||x.skipped||isTimed(x))return a
   const key=identity(x)+'|'+(isWarm(s)?'warm':'work')
   const previous=x.sets.slice(0,j).filter(t=>t.done&&isWarm(t)===isWarm(s)&&(!t.prefillIdentity||t.prefillIdentity===identity(x))).at(-1)
   const stale=s.prefilledFor && s.prefilledFor!==key
@@ -296,6 +301,9 @@ export function seedSet(a, i=a.i, j=a.j) {
   if(weight===s.weight&&reps===s.reps&&!stale)return a
   const updated={...s,weight,reps,autoWeight:autoWeight||(!stale&&s.autoWeight),autoReps:autoReps||(!stale&&s.autoReps),prefilledFor:key}
   return {...a,items:a.items.map((t,idx)=>idx===i?{...t,sets:t.sets.map((v,k)=>k===j?updated:v)}:t)}
+}
+export function markActivity(a,raw, now=Date.now()){
+ const x=a.items[a.i],s=x.sets[a.j],activity=cleanActivity(x,raw),z=structuredClone(a);const t=z.items[a.i].sets[a.j];Object.assign(t,{activity,activityDraft:null,weight:0,reps:x.unit==='min'?Math.ceil(activity.seconds/60):activity.seconds,done:true,rir:null});z.items[a.i].skipped=false;const next=!s.done&&nextOpen(z);if(next)Object.assign(z,next);return z
 }
 export function markSet(a, weight, reps, now = Date.now()) {
   const x = a.items[a.i],
@@ -322,7 +330,7 @@ export function afterRest(a) {
 export const textOk = (t, m) => typeof t === 'string' && t.trim() && t.length <= m
 export const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max
 // Limita o formato de fichas recebidas pela comunidade e remove dados de sessões.
-export function cleanPlan(p) {
+export function cleanPlan(p,{privateTargets=false}={}) {
   try {
     if (!textOk(p.name, 60) || !Array.isArray(p.items) || !int(p.items.length, 1, 35)) return null
     return {
@@ -346,7 +354,7 @@ export function cleanPlan(p) {
             if(s.warm&&!/aquecimento/i.test(note))note='[Aquecimento] '+note
             if(!s.warm&&/aquecimento/i.test(note))note='[Trabalho] '+note
           }
-          return { min: s.min, max: s.max, note: note.trim().slice(0,120) }
+          return { min: s.min, max: s.max, note: note.trim().slice(0,120), ...(privateTargets&&isTimed(x)&&s.metrics?{metrics:cleanMetrics(x,s.metrics)}:{}) }
         })
         return {
           name: x.name.trim(),

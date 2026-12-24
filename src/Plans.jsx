@@ -1,3 +1,5 @@
+import {isTimed,activityLabel} from './cardio.js'
+import {MetricInputs} from './Activity.jsx'
 import { Choice } from './Choice.jsx'
 import { reviewed, Import, traits } from './Extras.jsx'
 import { guidance, objective } from './training.js'
@@ -274,7 +276,7 @@ export function ExerciseInfo({ x, close }) {
           <small>Último registro</small>
           <b>
             {performed(last)
-              .map((s) => num(s.weight) + ' kg × ' + s.reps)
+              .map((s) => isTimed(last)?activityLabel(last,s):num(s.weight) + ' kg × ' + s.reps)
               .join(' · ')}
           </b>
         </div>
@@ -537,7 +539,7 @@ function EditItem({ x, change, remove }) {
             disabled={x.sets.length === 1}
             onClick={() => change({ sets: x.sets.filter((_, k) => k !== i) })}
           />
-        </div><label className="prime-check"><input type="checkbox" checked={isWarm(v)} onChange={e=>set(i,{warm:e.target.checked})}/><span>Série {i+1} de aquecimento</span></label></React.Fragment>
+        </div>{isTimed(x)?<MetricInputs x={x} value={v.metrics||{}} onChange={metrics=>set(i,{metrics})}/>:<label className="prime-check"><input type="checkbox" checked={isWarm(v)} onChange={e=>set(i,{warm:e.target.checked})}/><span>Série {i+1} de aquecimento</span></label>}</React.Fragment>
       ))}
       <button
         className="secondary"
@@ -545,7 +547,7 @@ function EditItem({ x, change, remove }) {
         onClick={() => change({ sets: [...x.sets, { ...x.sets.at(-1) }] })}
       >
         <Plus />
-        Adicionar série
+        {isTimed(x)?"Adicionar bloco / intervalo":"Adicionar série"}
       </button>
       <label className="row spread">
         Descanso em segundos
@@ -615,7 +617,7 @@ export function Editor({ plan }) {
   function store() {
     if (!name.trim()) return notify('Dê um nome ao treino.')
     if (!items.length) return notify('Inclua pelo menos um exercício.')
-    const p = cleanPlan({ name, items })
+    const p = cleanPlan({ name, items },{privateTargets:true})
     if (!p)
       return notify(
         'Use metas de 1 a 9999, máximo igual ou maior que o mínimo e descanso de 0 a 600 segundos.',

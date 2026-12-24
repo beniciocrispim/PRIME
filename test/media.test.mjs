@@ -71,3 +71,24 @@ test('private media RLS: server reservation, quota, idempotency, exact storage m
   await x("set app.anon='true'");await assert.rejects(reserve(item))
  } finally{await db.close()}
 })
+test('story editor: direct route, single fullscreen shell, pinned action and camera privacy',async()=>{
+ const [rail,gallery,creator,styles,camera]=await Promise.all([
+  readFile('src/SocialHub.jsx','utf8'),readFile('src/Gallery.jsx','utf8'),
+  readFile('src/MediaCreator.jsx','utf8'),readFile('src/media-private.css','utf8'),
+  readFile('src/InlineMediaCamera.jsx','utf8')
+ ])
+ const story=rail.slice(rail.indexOf('export function SocialStoryRail'),rail.indexOf('export function SocialProfileContent'))
+ assert.match(story,/go\('gallery',\{create:true,kind:'story'\}\)/)
+ assert.doesNotMatch(story,/<MediaCreator|setCreate\(true\)/)
+ assert.match(gallery,/<MediaCreator overlay kind=\{creatorKind\}/)
+ assert.match(creator,/createPortal\(editor,document.body\)/)
+ assert.match(creator,/prime-editor-bottom-save/)
+ assert.match(creator,/Abrir galeria/)
+ assert.match(creator,/Abrir câmera/)
+ assert.doesNotMatch(creator,/<Modal|<PhotoPicker/)
+ assert.match(styles,/\.prime-media-overlay\{display:grid;grid-template-rows:auto minmax\(0,1fr\) auto auto/)
+ assert.match(styles,/\.prime-media-overlay \.prime-editor-footer\{grid-row:4\}/)
+ assert.match(camera,/getUserMedia\(\{audio:false/)
+ assert.match(camera,/getTracks\(\).forEach\(t=>t.stop\(\)\)/)
+ assert.match(camera,/new MediaRecorder/)
+})

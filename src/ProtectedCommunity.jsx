@@ -22,11 +22,11 @@ function errorText(e) {
   if(e?.message==='community_unavailable') return 'Esta publicação não está mais disponível. Atualize o feed.'
   return reason(e)
 }
-export function ProtectedCommunity() {
+export function ProtectedCommunity({embedded=false,initialCompose=false}={}) {
   const {go,hub,notify,confirm,page} = useApp()
   const [tab,setTab]=useState('feed')
   const [feed,setFeed] = useState(null), [loading,setLoading]=useState(true), [error,setError]=useState(''),
-    [compose,setCompose]=useState(false),[milestone,setMilestone]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('')
+    [compose,setCompose]=useState(!!initialCompose),[milestone,setMilestone]=useState(''),[busy,setBusy]=useState(false),[actionError,setActionError]=useState('')
   const alive=useRef(false), sequence=useRef(0), working=useRef(false)
   async function refresh(){
     const n=++sequence.current
@@ -53,8 +53,9 @@ export function ProtectedCommunity() {
   const open=()=>{setMilestone('');setActionError('');setCompose(true)}
   const publish=()=>act('publish',{milestone},()=>{setCompose(false);notify('Conquista compartilhada!')})
   const posts=Array.isArray(feed?.posts)?feed.posts:[]
-  return <main className="slim stack communitySafe">
-    <Head title="Conquistas da comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>
+  return <section className={embedded?"stack communitySafe":"slim stack communitySafe"}>
+    {!embedded&&<Head title="Conquistas da comunidade" back={page==='protected'} action={<div className="row"><Icon icon={RefreshCw} label="Atualizar feed" disabled={loading||busy} onClick={refresh}/><Icon icon={Plus} label="Criar publicação" disabled={!feed||feed.published||busy||loading||!!error||demo} onClick={open}/></div>}/>}
+    <p className="net-community-explainer">Descubra conquistas e incentive outras pessoas sem expor sua identidade. As publicações mostram apenas o dia, a conquista e os apoios.</p>
     <div className="communityNav" role="group" aria-label="Navegação da comunidade">
       <button aria-pressed={tab==='feed'} onClick={()=>setTab('feed')}>Conquistas</button>
       <button aria-pressed={tab==='reels'} onClick={()=>go('shorts')}>Curtos</button>
@@ -80,14 +81,14 @@ export function ProtectedCommunity() {
         </article>
       })}</div>}
     </>}
-    {(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Rede de amigos<ChevronRight/></button>}
+    {!embedded&&(hub.permissions?.social_ok||demo)&&<button className="secondary" onClick={()=>go('social')}>Rede de amigos<ChevronRight/></button>}
     {compose&&<Modal title="Compartilhar conquista" onClose={()=>!busy&&setCompose(false)} lock={busy}>
       <p>Escolha o que você quer compartilhar. Apenas uma conquista por dia.</p>
       <div className="communityChoices" role="group" aria-label="Tipo de conquista">{choices.map(item=><button className={'communityChoice '+(milestone===item.id?'chosen':'')} key={item.id} aria-pressed={milestone===item.id} disabled={busy} onClick={()=>setMilestone(item.id)}><item.icon/><span>{item.label}</span>{milestone===item.id&&<Check/>}</button>)}</div>
       <div className="communityPrivacy"><ShieldCheck/><small>Outras contas verão a conquista como “Membro PRIME”, sem o seu perfil.</small></div>
       {actionError&&<p role="alert">{actionError}</p>}
-      <button className="primary" disabled={!milestone||busy} onClick={publish}>{busy?'Publicando…':'Publicar conquista'}</button>
+      <button className="primary" disabled={!milestone||busy||!feed||feed.published||!!error||demo} onClick={publish}>{busy?'Publicando…':'Publicar conquista'}</button>
     </Modal>}
-  </main>
+  </section>
 }
 

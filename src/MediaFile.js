@@ -66,6 +66,15 @@ export async function inspectMedia(file,kind='post') {
     video.preload='metadata';video.muted=true;video.playsInline=true
     try {
       await withTimeout(new Promise((resolve,reject)=>{video.onloadedmetadata=resolve;video.onerror=()=>reject(Error('Este vídeo não abre neste navegador. Converta para MP4 H.264 ou WebM.'));video.src=url;video.load()}))
+      // Some MediaRecorder WebM containers lack the optional duration header.
+      // Chromium learns duration by seeking to the end; never invent it.
+      if(!Number.isFinite(video.duration)){
+        await withTimeout(new Promise((resolve,reject)=>{
+          const done=()=>{if(Number.isFinite(video.duration)){video.removeEventListener('durationchange',done);video.removeEventListener('seeked',done);resolve()}}
+          video.addEventListener('durationchange',done);video.addEventListener('seeked',done)
+          try{video.currentTime=1e8}catch(e){reject(e)}
+        }),8000)
+      }
       const meta={id:crypto.randomUUID(),mime:detected,size:file.size,width:video.videoWidth,height:video.videoHeight,duration_ms:Math.ceil(video.duration*1000),blob:new Blob([file],{type:detected})}
       validateMeta(meta,kind)
       // The video stays private; no false promise of transcoding or removing metadata.

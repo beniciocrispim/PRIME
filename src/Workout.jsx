@@ -1,3 +1,5 @@
+import {ActivityPanel} from './Activity.jsx'
+import {isTimed,measure,activityLabel,activityDetails,activityTotals} from './cardio.js'
 import { Choice } from './Choice.jsx'
 import { modes, elapsed, isWarm, exercise, begin } from './core.js'
 import { Library } from './Plans.jsx'
@@ -58,6 +60,7 @@ import {
   identity,
   findLast,
   markSet,
+  markActivity,
   seedSet,
   afterRest,
   nextOpen,
@@ -190,6 +193,8 @@ export function Workout() {
     n = items.filter(complete).length,
     all = worksets(a),
     done = !nextOpen(a)
+  const timed=isTimed(x)
+  const loadOptional=x.body&&x.gear==='Peso corporal'&&!x.mode&&(s.weight===''||s.weight==null)
   const current = useRef(null)
   useEffect(()=>{if(!a.rest){const z=seedSet(a);if(z!==a)patch({active:z})}},[a.id])
   useEffect(() => {
@@ -213,7 +218,7 @@ export function Workout() {
   }
   const go = (k, l) => {
     const idx = items[k].sets.findIndex((t) => !t.done)
-    const position={i:k,j:l??Math.max(0,idx)};set(seedSet({...a,...position},position.i,position.j))
+    const position={i:k,j:l??Math.max(0,idx)};const d=s.activityDraft;const paused=d?.startedAt?{...a,items:items.map((y,k)=>k===i?{...y,sets:y.sets.map((t,n)=>n===j?{...t,activityDraft:{...d,ms:d.ms+Math.max(0,Date.now()-d.startedAt),startedAt:null}}:t)}:y)}:a;set(seedSet({...paused,...position},position.i,position.j))
     open('')
     window.scrollTo(0, 0)
   }
@@ -223,7 +228,7 @@ export function Workout() {
     marking.current=true
     try {
       if (data.sound) wake()
-      const z = markSet(a, s.weight === '' && x.body ? 0 : s.weight, s.reps)
+      const z = markSet(a, (s.weight === ''||s.weight==null) && x.body ? 0 : s.weight, s.reps)
       set(z)
       if (s.done) notify('Série atualizada')
     } catch (e) {
@@ -305,7 +310,7 @@ export function Workout() {
               <h1>{x.name}</h1>
               <small>
                 {x.optional ? 'Opcional · ' : ''}
-                {x.sets.length} {x.sets.length === 1 ? 'série' : 'séries'} ·{' '}
+                {x.sets.length} {timed?'bloco(s)':x.sets.length === 1 ? 'série' : 'séries'} ·{' '}
                 {duration(s.restOverride ?? x.rest)} de descanso
               </small>
             </div>
@@ -330,7 +335,7 @@ export function Workout() {
           )}
           <div className="wrap">
             <button className="soft" onClick={() => open('settings')}>
-              {modes[x.mode] || 'Tipo de carga'} · Ajuste
+              {timed?'Aparelho':modes[x.mode] || 'Tipo de carga'} · Ajuste
             </button>
             <button className="soft" onClick={() => open('swap')}>
               Trocar exercício
@@ -351,7 +356,7 @@ export function Workout() {
         <div className="stack">
           <div className="row spread">
             <h2>
-              Série {j + 1} <span className="muted">/ {x.sets.length}</span>
+              {timed?'Bloco':'Série'} {j + 1} <span className="muted">/ {x.sets.length}</span>
             </h2>
             <small>
               {all.length} de {total(a)} {total(a) === 1 ? 'série' : 'séries'}
@@ -367,10 +372,10 @@ export function Workout() {
                 onClick={() => go(i, k)}
               >
                 <small>{v.done ? <Check size={15} /> : pad(k + 1)}</small>
-                <b>{v.done ? (x.unit==='rep'?num(v.weight)+' kg':v.reps+' '+unit(x)) : target(v)}</b>
+                <b>{v.done ? (timed?activityLabel(x,v):num(v.weight)+' kg') : target(v)}</b>
                 <small>
-                  {v.done ? v.reps + ' ' : ''}
-                  {unit(x)}
+                  {v.done&&!timed ? v.reps + ' ' : ''}
+                  {!v.done||!timed?unit(x):''}
                 </small>
               </button>
             ))}
@@ -388,7 +393,7 @@ export function Workout() {
               técnica.
             </small>
           )}
-          <div className="card stack entry">
+          {timed?<><ActivityPanel key={i+"-"+j} x={x} s={s} now={now} log={log} commit={raw=>set(markActivity(a,raw))} notify={notify}/><label>Nota privada da atividade<input maxLength={240} value={s.comment||""} onChange={e=>log({comment:e.target.value})}/></label></>:<div className="card stack entry">
             <div className="reference">
               {[
                 [prev, 'Série anterior'],
@@ -409,13 +414,13 @@ export function Workout() {
             </div>
             <fieldset disabled={s.done}>
               <div className="steppers">
-                <Stepper
+                {!loadOptional?<Stepper
                   label={modes[x.mode] || 'Carga (kg)'}
                   step={data.step}
                   value={s.weight}
                   decimal
                   onChange={(weight) => log({ weight })}
-                />
+                />:<button className="secondary" onClick={()=>log({weight:"0"})}>Adicionar carga extra (opcional)</button>}
                 <Stepper
                   label={
                     x.unit === 'rep'
@@ -497,7 +502,7 @@ export function Workout() {
                 Desmarcar e corrigir série
               </button>
             )}
-          </div>
+          </div>}
           <div className="row even">
             <button className="secondary" disabled={i === 0} onClick={() => go(i - 1)}>
               <ArrowLeft />
@@ -520,7 +525,7 @@ export function Workout() {
               </button>
             )}
           </div>
-          <button className="link" onClick={() => change({ pausedAt: Date.now() })}>
+          <button className="link" onClick={() => {const at=Date.now();const d=s.activityDraft;change({pausedAt:at,...(d?.startedAt?{items:items.map((y,k)=>k===i?{...y,sets:y.sets.map((t,n)=>n===j?{...t,activityDraft:{...d,ms:d.ms+Math.max(0,at-d.startedAt),startedAt:null}}:t)}:y)}:{})})}}>
             Pausar treino
           </button>
           {!done && !!all.length && (
@@ -550,8 +555,8 @@ export function Workout() {
         </Modal>
       )}
       {modal === 'settings' && (
-        <Modal title="Carga e aparelho" onClose={() => open('')}>
-          <label>
+        <Modal title={timed?"Aparelho":"Carga e aparelho"} onClose={() => open('')}>
+          {!timed&&<><label>
             Como você conta a carga?
             <Choice
               disabled={!!performed(x).length}
@@ -569,7 +574,7 @@ export function Workout() {
           <small>
             Por halter e por lado contam duas cargas. Para um peso só, escolha unilateral. Anote o
             peso da barra na carga total se quiser incluí-lo.
-          </small>
+          </small></>}
           <label>
             Aparelho ou variante
             <input
@@ -697,11 +702,13 @@ export function Summary({ id, fresh }) {
     )
   const old = data.history.filter((t) => t.end < h.end)
   const plan = {
-    ...(cleanPlan({ ...h, items: h.items.filter((t) => !t.replacedBy) }) || cleanPlan(h)),
+    ...(cleanPlan({ ...h, items: h.items.filter((t) => !t.replacedBy) },{privateTargets:true}) || cleanPlan(h)),
     id: h.planId,
   }
   const list = h.items.filter((x) => performed(x).length)
   const mins = Math.max(1, Math.round(elapsed(h) / 60000))
+  const activities=h.items.filter(isTimed).flatMap(x=>performed(x).map(s=>activityTotals(x,s)))
+  const activitySeconds=activities.reduce((a,s)=>a+s.seconds,0)
   const copy = () =>
     download(
       'PRIME-' + new Date(h.end).toISOString().slice(0, 10) + '.txt',
@@ -716,10 +723,10 @@ export function Summary({ id, fresh }) {
             x.sets
               .map(
                 (t, i) =>
-                  'Série ' +
+                  (isTimed(x)?'Bloco ':'Série ') +
                   (i + 1) +
                   ' · ' +
-                  (t.done ? num(t.weight) + ' kg × ' + t.reps + ' ' + unit(x) : 'Sem registro'),
+                  (t.done ? isTimed(x)?activityLabel(x,t)+'\n'+activityDetails(x,t):num(t.weight) + ' kg × ' + t.reps + ' ' + unit(x) : 'Sem registro'),
               )
               .join('\n'),
         ),
@@ -754,6 +761,7 @@ export function Summary({ id, fresh }) {
           </div>
         </div>
       </div>
+      {!!activities.length&&<div className="card row spread"><b>Atividades por tempo</b><strong>{clock(activitySeconds)}</strong></div>}
       <small>{completedWorksets(h).length} séries de trabalho · {completedWarmsets(h).length} de aquecimento · {num(weight(h))} kg total registrado</small>
       <div className="wrap even">
         <button
@@ -782,7 +790,7 @@ export function Summary({ id, fresh }) {
       {h.items.map((x, i) => {
         const pts = goalPoints(old, identity(x))
         const pr =
-          x.unit==='rep' && pts.length > 0 &&
+          !isTimed(x) && pts.length > 0 &&
           Math.max(
             ...performed(x)
               .filter((t) => !isWarm(t))
@@ -807,12 +815,12 @@ export function Summary({ id, fresh }) {
             {x.sets.map((t, j) => (
               <div className="wrap spread logRow" key={j}>
                 <button className="link" onClick={() => correct({ i, j, ...t })}>
-                  {isWarm(t) ? 'Aquec.' : 'Série'} {j + 1} · Editar
+                  {isTimed(x)?'Bloco':isWarm(t) ? 'Aquec.' : 'Série'} {j + 1} · Editar
                 </button>
-                <b>{t.done ? num(t.weight) + ' kg × ' + t.reps + ' ' + unit(x) : 'Sem registro'}</b>
+                <b>{t.done ? isTimed(x)?activityLabel(x,t)+'\n'+activityDetails(x,t):num(t.weight) + ' kg × ' + t.reps + ' ' + unit(x) : 'Sem registro'}</b>
                 {t.done && (
                   <small>
-                    {[t.rir !== '' && t.rir != null ? 'RIR ' + t.rir : '', t.comment]
+                    {[!isTimed(x)&&t.rir !== '' && t.rir != null ? 'RIR ' + t.rir : '', t.comment]
                       .filter(Boolean)
                       .join(' · ')}
                   </small>
@@ -826,8 +834,8 @@ export function Summary({ id, fresh }) {
         Voltar ao início
       </button>
       {fix && (
-        <Modal title="Corrigir série" onClose={() => correct(null)}>
-          <Stepper
+        <Modal title="Corrigir registro" onClose={() => correct(null)}>
+          {isTimed(h.items[fix.i])?<ActivityPanel x={h.items[fix.i]} s={fix} now={Date.now()} editing log={v=>correct({...fix,...v})} notify={notify} commit={raw=>{const z=markActivity({...h,i:fix.i,j:fix.j},raw);patch({history:data.history.map(y=>y.id===h.id?{...h,items:z.items}:y)});correct(null);notify("Correção salva")}}/>:<><Stepper
             decimal
             label="Carga em kg"
             value={fix.weight}
@@ -877,7 +885,7 @@ export function Summary({ id, fresh }) {
             }}
           >
             Salvar correção
-          </button>
+          </button></>}
         </Modal>
       )}
       <button

@@ -16,7 +16,7 @@ export function Gallery({create:initialCreate=false,kind:initialKind='all'}){
    ask(bucket.list(id,{search:'progress-',limit:12,offset:page*12,sortBy:{column:'created_at',order:'desc'}})).then(rows=>{if(live){setLegacy(rows.filter(f=>f.name.startsWith('progress-')).map(f=>({path:id+'/'+f.name,date:f.created_at})));setError('')}}).catch(e=>{if(live)setError(reason(e))})
    return()=>{live=false}
  },[id,rev,page])
- if(create)return <MediaCreator kind={creatorKind} onClose={()=>setCreate(false)} onSaved={refresh}/>
+ if(create)return <MediaCreator overlay kind={creatorKind} onClose={()=>setCreate(false)} onSaved={refresh}/>
  return <div className="stack slim prime-gallery">
    <Head back title="Diário privado" action={<button type="button" className="primary" onClick={()=>{setCreatorKind(kind==='all'?'progress':kind);setCreate(true)}}><Plus size={18}/> Adicionar</button>}/>
    <div className="row"><Lock size={18}/><p>Suas fotos, vídeos e registros ficam nesta conta. Não aparecem no feed ou para outras pessoas.</p></div>

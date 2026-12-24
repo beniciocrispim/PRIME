@@ -1,3 +1,4 @@
+import {isTimed,activityTotals,activityDetails,activityLabel} from './cardio.js'
 import { Choice } from './Choice.jsx'
 import { Comparison } from './Extras.jsx'
 import { isWarm } from './core.js'
@@ -35,15 +36,16 @@ export function Stats() {
   const name = names.includes(choose) ? choose : names[0],
     points = goalPoints(history, name),
     last = points.at(-1)
-  const labels = { weight: 'kg', volume: 'kg', reps: last?.unit }
-  const timed=last?.unit==='s'||last?.unit==='min'
-  const activeMetric=timed?'reps':metric
+  const labels = { weight: 'kg', volume: 'kg', reps: last?.unit, seconds:'s', distance:'km' }
+  const timed=last?.timed
+  const knownDistance=points.some(p=>p.distanceKnown)
+  const activeMetric=timed?(metric==='distance'&&knownDistance?'distance':'seconds'):['seconds','distance'].includes(metric)?'weight':metric
   const [at, focus] = useState(null),
     idx = Math.min(at ?? points.length - 1, points.length - 1)
   const max = Math.max(...points.map((p) => p[activeMetric]), 1)
   const position = (i) => (points.length === 1 ? 260 : 25 + (i * 470) / (points.length - 1))
   const y = (i) => 156 - (points[i][activeMetric] * 128) / max
-  const path = points.map((p, i) => (i ? 'L' : 'M') + position(i) + ',' + y(i)).join(' ')
+  const path = points.map((p, i) => activeMetric==='distance'&&!p.distanceKnown?'':((i&&!(activeMetric==='distance'&&!points[i-1].distanceKnown))?'L':'M')+position(i)+','+y(i)).join(' ')
   const date = new Date(),
     first = new Date(date.getFullYear(), date.getMonth() + month, 1)
   const monthly = history.filter((h) => keyDay(h.end).slice(0, 7) === keyDay(first).slice(0, 7))
@@ -69,13 +71,15 @@ export function Stats() {
                   h.name,
                   identity(x),
                   i + 1,
-                  num(s.weight),
-                  s.reps,
-                  unit(x),
+                  isTimed(x)?'':num(s.weight),
+                  isTimed(x)?activityTotals(x,s).seconds:s.reps,
+                  isTimed(x)?'s':unit(x),
                   isWarm(s) ? 'Aquecimento' : 'Trabalho',
-                  s.rir ?? '',
+                  isTimed(x)?'':s.rir ?? '',
                   s.comment || '',
                   x.setup || '',
+                  isTimed(x)?activityTotals(x,s).distance??'':'',
+                  isTimed(x)?activityDetails(x,s):'',
                 ]
                   .map(cell)
                   .join(';')
@@ -86,7 +90,7 @@ export function Stats() {
     )
     download(
       'PRIME-historico.csv',
-      '\ufeffData;Treino;Exercício;Série;Kg;Quantidade;Unidade;Tipo;RIR;Nota;Ajuste\n' +
+      '\ufeffData;Treino;Exercício;Série;Kg;Quantidade;Unidade;Tipo;RIR;Nota;Ajuste;Distância km;Etapas\n' +
         rows.join('\n'),
       'text/csv;charset=utf-8',
     )
@@ -136,7 +140,7 @@ export function Stats() {
                   ))}
                 </Choice>
                 <Segments
-                  options={timed ? [['reps','Tempo']] : [['weight','Carga'],['reps','Reps'],['volume','Volume']]}
+                  options={timed ? [['seconds','Duração'],...(knownDistance?[['distance','Distância']]:[])] : [['weight','Carga'],['reps','Reps'],['volume','Volume']]}
                   value={activeMetric}
                   onChange={set}
                 />
@@ -144,7 +148,7 @@ export function Stats() {
                   <div>
                     <small>{dateLabel(points[idx].date, true)}</small>
                     <h2>
-                      {num(points[idx][activeMetric])} {labels[activeMetric]}
+                      {activeMetric==='distance'&&!points[idx].distanceKnown?'Não registrada':num(points[idx][activeMetric])+' '+labels[activeMetric]}
                     </h2>
                   </div>
                   <div>
@@ -171,7 +175,7 @@ export function Stats() {
                   {[28, 60, 92, 124, 156].map((l) => (
                     <path key={l} d={'M0 ' + l + 'H520'} stroke="#32363a" strokeDasharray="5 5" />
                   ))}
-                  <path d={path + 'V161H' + position(0) + 'Z'} fill="url(#chart)" />
+                  {activeMetric!=='distance'&&<path d={path + 'V161H' + position(0) + 'Z'} fill="url(#chart)" />}
                   <path
                     d={path}
                     stroke="#c0fa49"
@@ -179,7 +183,7 @@ export function Stats() {
                     strokeLinejoin="round"
                     fill="none"
                   />
-                  {points.map((t, i) => (
+                  {points.map((t, i) => activeMetric==='distance'&&!t.distanceKnown?null:(
                     <g key={i} onClick={() => focus(i)}>
                       <circle
                         cx={position(i)}
@@ -211,15 +215,15 @@ export function Stats() {
                 <div className="wrap">
                   {points[idx].sets.map((t, i) => (
                     <span key={i} className="pill">
-                      {timed ? t.reps+' '+last.unit : num(t.weight)+' kg × '+t.reps}
+                      {timed ? activityLabel({unit:last.unit},t) : num(t.weight)+' kg × '+t.reps}
                     </span>
                   ))}
                 </div>
-                <details><summary>Tabela de registros</summary><div className="stack" role="table" aria-label="Histórico por exercício">{points.map((pt,i)=><div className="row spread" role="row" key={pt.date+'-'+i}><span role="cell">{dateLabel(pt.date,true)}</span><b role="cell">{num(pt[activeMetric])} {labels[activeMetric]}</b></div>)}</div></details>
+                <details><summary>Tabela de registros</summary><div className="stack" role="table" aria-label="Histórico por exercício">{points.map((pt,i)=><div className="row spread" role="row" key={pt.date+'-'+i}><span role="cell">{dateLabel(pt.date,true)}</span><b role="cell">{activeMetric==='distance'&&!pt.distanceKnown?'Não registrada':num(pt[activeMetric])+' '+labels[activeMetric]}</b></div>)}</div></details>
                 <small>
                   {activeMetric === 'volume'
                     ? 'O volume soma kg × repetições, com ajuste para pares e anilhas por lado. Para séries por lado, contamos os dois lados. Séries por tempo ficam de fora.'
-                    : 'O gráfico mostra o maior valor registrado em uma série por treino.'}
+                    : timed?'Total registrado por sessão; distância pode ser estimada ou informada. Ausência de distância não indica zero.':'O gráfico mostra o maior valor registrado em uma série por treino.'}
                 </small>
               </div>
             )}
@@ -229,7 +233,7 @@ export function Stats() {
               {Object.entries(
                 history
                   .filter((h) => h.end >= dateAt(-30))
-                  .flatMap((h) => h.items)
+                  .flatMap((h) => h.items).filter(x=>!isTimed(x))
                   .reduce(
                     (a, x) => ({
                       ...a,

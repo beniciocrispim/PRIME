@@ -63,7 +63,7 @@ export function MediaDisplay({item,className='',compact=false,onOpen}){
 export function PrivateMediaGrid({kind='all',refreshKey=0}){
   const {id,notify,confirm}=useApp()
   const {items,loading,error,reload,hasMore,more}=useMediaItems({kind,refreshKey}),[view,setView]=useState(null),[edit,setEdit]=useState(null),[caption,setCaption]=useState(''),[create,setCreate]=useState(false),[busy,setBusy]=useState(false),[actionError,setError]=useState('')
-  if(create)return <MediaCreator kind={kind==='all'?'post':kind} onSaved={reload} onClose={()=>{setCreate(false);reload()}}/>
+  if(create)return <MediaCreator overlay kind={kind==='all'?'post':kind} onSaved={reload} onClose={()=>{setCreate(false);reload()}}/>
   async function erase(item){
     confirm('Excluir mídia privada?', 'A mídia será removida desta coleção e do armazenamento PRIME.',async()=>{
       try{if(sb)await removeMedia(item);else await removeDraft(id,item.id);notify('Mídia excluída.');setView(null);reload()}catch(e){setError(mediaError(e))}
@@ -94,7 +94,7 @@ export function PendingMedia({refreshKey=0}){
     loadPendingMedia(id).then(r=>{if(alive)setServer(r)}).catch(e=>{if(alive)setError(mediaError(e))})
     return()=>{alive=false}
   },[id,revision,refreshKey])
-  if(edit)return <MediaCreator kind={edit.kind} draft={edit} onSaved={refresh} onClose={()=>{setEdit(null);refresh()}}/>
+  if(edit)return <MediaCreator overlay kind={edit.kind} draft={edit} onSaved={refresh} onClose={()=>{setEdit(null);refresh()}}/>
   const all=[...local,...server.filter(x=>!local.some(d=>d.id===x.id))]
   if(!all.length&&!error)return null
   return <section className="stack"><h3>Rascunhos e envios pendentes</h3>{error&&<p className="danger" role="alert">{error}</p>}

@@ -98,6 +98,7 @@ function Main() {
     if (demo) save(demoKey, u || '')
     setUser(u || '')
     setEntry('welcome')
+    if(!u)history.replaceState(null,'',location.pathname+location.search)
   }
   useEffect(()=>{const update=()=>setPublicPage(['#termos','#ajuda'].includes(location.hash)?location.hash.slice(1):'');window.addEventListener('hashchange',update);return()=>window.removeEventListener('hashchange',update)},[])
   useEffect(() => {
@@ -131,7 +132,7 @@ function Main() {
   if (error) return <Oops what={error} />
   if (id === undefined) return <Loading />
   const backPublic=()=>{history.replaceState(null,'',location.pathname+location.search);setPublicPage('')}
-  if(recovery)return <Login key="recovery" recovery={true} initialMode={entry} onRecover={()=>recover(false)} close={()=>setEntry('welcome')}/>
+  if(recovery)return <Login key="recovery" recovery={true} initialMode={entry} onRecover={()=>{recover(false);history.replaceState(null,'',location.pathname+location.search)}} close={()=>setEntry('welcome')}/>
   if(!id) {
     let content
     if(demo&&entry==='demo')content=<Welcome><h2>Perfis de teste</h2><Accounts onSelect={switchUser} onCreate={()=>switchUser(uid())} login={()=>setEntry('login')}/><button className="link" onClick={()=>setEntry('welcome')}>Voltar à tela inicial</button></Welcome>

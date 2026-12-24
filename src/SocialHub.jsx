@@ -4,16 +4,18 @@ import { useApp, Head, Icon, Avatar, Empty, Finder, Modal, ExerciseRow } from '.
 import { LegacySocial } from './Social.jsx'
 import { StoryRail } from './Stories.jsx'
 import { Studio } from './Studio.jsx'
+import { ProtectedCommunity } from './ProtectedCommunity.jsx'
 import { Choice } from './Choice.jsx'
 import { MediaCreator } from './MediaCreator.jsx'
 import { PrivateMediaGrid, useMediaItems, MediaDisplay } from './MediaLibrary.jsx'
+import { hashtags,topicNormalize,topicList,topicFeed } from './topics.js'
 import { cleanPlan,dateLabel,total } from './core.js'
 import { ask, table, demo, reason, mutate, photoURL, peer } from './store.js'
 import { searchPeople,followsFor,changeFollow,socialCounts,visibleProfiles,savedFor,toggleSaved,profileData,feedPage,postDetails } from './socialData.js'
 import './social3.css'
 
 const eligible=hub=>demo||hub?.permissions?.social_ok===true
-const audienceLabel={friends:'Conexões aprovadas',followers:'Seguidores aprovados',members:'Comunidade'}
+const audienceLabel={friends:'Conexões aprovadas',followers:'Seguidores aprovados',members:'Rede social elegível'}
 const fmt=d=>Date.now()-Date.parse(d)<60000?'Agora':dateLabel(d)
 const isStale=(hub)=>!demo&&!hub.loaded
 function useFollows(active=true){
@@ -33,7 +35,7 @@ function Access({compact=false}){
  if(isStale(hub))return <small role="status">Verificando os recursos da sua conta…</small>
  if(eligible(hub))return null
  return <div className={'social-access '+(compact?'compact':'')}>
-  <Lock size={20}/><div><b>Seu espaço privado está disponível.</b><small>Seguir perfis e mensagens livres exigem acesso social verificado. Você pode criar suas próprias fotos e vídeos, treinar e usar conquistas da comunidade.</small></div>
+  <Lock size={20}/><div><b>Seu espaço privado está disponível.</b><small>Fotos, vídeos e conquistas anônimas não precisam de verificação social. Perfis de outras pessoas e conversas identificáveis só ficam disponíveis quando a conta é elegível; não é preciso repetir uma verificação já aprovada.</small></div>
   <button className="link" onClick={()=>go('support',{category:'Privacidade'})}>Ajuda e acesso</button>
  </div>
 }
@@ -78,8 +80,8 @@ function ConnectionsPage(){
  useEffect(()=>{seq.current++;setList([]);setMore(false);wait(false);fail('');const t=setTimeout(()=>find(0),250);return()=>{clearTimeout(t);seq.current++}},[term,id,auth])
  return <main className="net-shell">
  <Head title="Pesquisar" action={<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}/>
- <Finder value={q} onChange={setQ} placeholder="Pesquisar nome ou @usuário"/>
- {!auth?<Access/>:<>
+ {auth&&<Finder value={q} onChange={setQ} placeholder="Pesquisar nome ou @usuário"/>}
+ {!auth?<><Access/><button className="secondary" onClick={()=>go('social',{distribution:'community'})}>Explorar conquistas da comunidade</button></>:<>
  <Requests rows={rows} onChange={change}/>
  {!!oldRequests.length&&<div className="net-list"><h2>Solicitações para conversar</h2>{oldRequests.map(u=><RowPerson key={u.id} user={u} onClick={()=>go('socialprofile',{profileID:u.id})}><button className="net-follow" onClick={()=>changeLink(u.id,true)}>Aceitar</button><button className="soft" onClick={()=>changeLink(u.id,false)}>Recusar</button></RowPerson>)}</div>}
  {!!blocked.length&&<details className="net-list"><summary>Perfis bloqueados</summary>{blocked.map((b,i)=><div className="row spread" key={b.target}><small>{data.blockedNames?.[b.target]||'Perfil bloqueado '+(i+1)}</small><button className="secondary" onClick={()=>confirm('Desbloquear perfil?','O vínculo antigo não será restaurado automaticamente.',async()=>{try{await mutate(id,'blocks','del',null,{target:b.target});setBlocked(v=>v.filter(x=>x.target!==b.target));hub.refresh()}catch(e){notify(reason(e))}})}>Desbloquear</button></div>)}</details>}
@@ -161,6 +163,10 @@ function PostImage({post,small=false}){
  if(!post.media&&!post.image)return null
  return <div className={'net-photo '+(small?'small':'')} ref={ref}>{src?<img src={src} alt={post.body?.slice(0,120)||'Foto da publicação'} loading="lazy" onError={()=>fail(true)}/>:error?<small>Foto indisponível.</small>:<span className="net-skeleton" aria-label="Carregando foto"/>}</div>
 }
+function Caption({body}){
+ const {go}=useApp()
+ return String(body||'').split(/(#[\p{L}\p{N}_]{1,48})/gu).map((part,i)=>part.startsWith('#')&&hashtags(part).length?<button className="net-topic-link" key={i} onClick={()=>go('social',{distribution:'recommend',topic:topicNormalize(part)})}>{part}</button>:<React.Fragment key={i}>{part}</React.Fragment>)
+}
 function PostCard({post,user,onChange,onSave,saved}){
  const {id,p,go,confirm,notify}=useApp()
  const [details,set]=useState(null),[failure,fail]=useState(''),[commentOpen,expand]=useState(false),[comment,write]=useState(''),[people,peopleSet]=useState([]),[limit,setLimit]=useState(30),[menu,setMenu]=useState(false),[edit,setEdit]=useState(false),[caption,setCaption]=useState(post.body),[audience,choose]=useState(post.audience),[report,setReport]=useState(false),[why,setWhy]=useState('')
@@ -185,7 +191,7 @@ function PostCard({post,user,onChange,onSave,saved}){
  {!demo&&<button aria-label="Compartilhar publicação" onClick={share}><Share2/></button>}
  <button aria-label={saved?'Remover dos salvos':'Salvar publicação'} aria-pressed={saved} onClick={()=>onSave(post.id,!saved)}><Bookmark fill={saved?'currentColor':'none'}/></button>
  </div>
- <div className="net-caption">{details&&<small>{details.likes} curtidas · {details.commentCount} comentários</small>}<p><b>{user?.handle||'PRIME'}</b> {post.body}</p></div>
+ <div className="net-caption">{details&&<small>{details.likes} curtidas · {details.commentCount} comentários</small>}<p><b>{user?.handle||'PRIME'}</b> <Caption body={post.body}/></p></div>
  {shared&&<button className="net-plan" onClick={()=>go('editor',{plan:shared})}><Dumbbell/><span>{shared.name}<small>{total(shared)} séries · personalizar ficha</small></span></button>}
  {failure&&<p role="alert" className="danger">{failure}</p>}
  {commentOpen&&<section className="net-comments"><h2>Comentários</h2>
@@ -208,26 +214,29 @@ function PostComposer({close,initialPlan,text='',onDone}){
  const [body,setBody]=useState(text),[audience,setAudience]=useState('friends'),[plan,setPlan]=useState(initialPlan||null),[image,setImage]=useState(''),[studio,setStudio]=useState(false),[busy,setBusy]=useState(false),[error,fail]=useState('')
  const lock=useRef(false)
  async function publish(){if(lock.current||(!body.trim()&&!image&&!plan))return;lock.current=true;setBusy(true);fail('');try{const shared=plan?cleanPlan(plan):null;if(plan&&!shared)throw Error('plan_size');await mutate(id,'posts','add',{body:body.trim()||(plan?plan.name:'Minha foto'),audience,image,shared},null);notify('Publicação compartilhada');onDone?.();close()}catch(e){fail(reason(e))}finally{lock.current=false;setBusy(false)}}
+ if(studio)return <Studio initialImage={image} onClose={()=>setStudio(false)} onSave={v=>setImage(v.image)}/>
  return <Modal title="Nova publicação" onClose={()=>!busy&&close()}>
  <div className="net-create-intro"><Avatar p={p}/><span><b>{p.name}</b><small>Escolha quem poderá ver a publicação.</small></span></div>
- <label>Legenda<textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={1000} placeholder="Compartilhe como foi seu treino…"/></label>
+ <label>Legenda<textarea value={body} onChange={e=>setBody(e.target.value)} maxLength={1000} placeholder="Compartilhe como foi seu treino… #peito #treino"/></label>
  {image&&<img src={image} className="net-composer-image" alt="Prévia da fotografia"/>}
  <div className="wrap"><button className="secondary" onClick={()=>setStudio(true)}><Image/> {image?'Editar foto':'Adicionar foto'}</button><button className="secondary" onClick={()=>{close();go('gallery',{create:true,kind:'post'})}}><Film/> Criar mídia privada</button></div>
  <label>Anexar ficha<Choice value={plan?.id||''} onChange={e=>setPlan(plans.find(x=>x.id===e.target.value)||null)}><option value="">Sem ficha</option>{plans.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</Choice></label>
- <label>Visibilidade<Choice value={audience} onChange={e=>setAudience(e.target.value)}>{Object.entries(audienceLabel).filter(([k])=>k!=='members'||p.listed).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Choice></label>
+ <fieldset className="net-audience"><legend>Quem poderá ver?</legend>{Object.entries(audienceLabel).filter(([k])=>k!=='members'||p.listed).map(([k,v])=><button key={k} type="button" aria-pressed={audience===k} onClick={()=>setAudience(k)}><span><b>{k==='members'?'Rede social elegível':v}</b><small>{k==='friends'?'Pessoas que você aceitou como conexão.':k==='followers'?'Seguidores autorizados do seu perfil.':'Pessoas elegíveis com acesso ao seu perfil visível.'}</small></span>{audience===k&&<Check size={18}/>}</button>)}</fieldset>
  <small>Veja a audiência antes de compartilhar. Nunca inclua endereço, telefone ou localização privada.</small>
  {error&&<p role="alert">{error}</p>}
  <button className="primary" disabled={busy||(!body.trim()&&!image&&!plan)} onClick={publish}>{busy?'Enviando…':'Publicar'}</button>
- {studio&&<Studio initialImage={image} onClose={()=>setStudio(false)} onSave={v=>setImage(v.image)}/>}
+
  </Modal>
 }
-function Feed({postID,create,share,text='',onlySaved=false,author=null}){
+function Feed({postID,create,share,text='',onlySaved=false,author=null,filter='all',includePrivate=false,topic='',preferences={}}){
  const {id,p,hub,go}=useApp(),auth=eligible(hub)
  const {rows}=useFollows(auth)
- const [filter,setFilter]=useState('all'),[posts,set]=useState([]),[profiles,setProfiles]=useState([]),[saved,setSaved]=useState([]),[loading,wait]=useState(true),[more,setMore]=useState(false),[error,fail]=useState(''),[composer,compose]=useState(!!create||!!share||!!text)
+ const [posts,set]=useState([]),[profiles,setProfiles]=useState([]),[saved,setSaved]=useState([]),[loading,wait]=useState(true),[more,setMore]=useState(false),[error,fail]=useState(''),[composer,compose]=useState(!!create||!!share||!!text)
+ const privateMedia=useMediaItems({kind:'post'})
  const version=useRef(0),savedLock=useRef(new Set())
  const followingIds=rows.filter(f=>f.follower===id&&f.accepted).map(f=>f.followed)
  const related=filter==='following'?[id,...followingIds]:null
+ const visible=topicFeed(posts,{interests:preferences.interests,muted:postID||author||onlySaved?[]:preferences.muted,query:topic,rank:filter==='recommend'})
  const load=async(reset=true)=>{
   if(!auth)return
   const v=++version.current;wait(true);fail('')
@@ -246,27 +255,25 @@ function Feed({postID,create,share,text='',onlySaved=false,author=null}){
  async function savePost(post,yes){if(savedLock.current.has(post))return;savedLock.current.add(post);setSaved(s=>yes?[...s,post]:s.filter(x=>x!==post));try{await toggleSaved(id,post,yes);if(onlySaved&&!yes)set(xs=>xs.filter(x=>x.id!==post))}catch(e){setSaved(s=>yes?s.filter(x=>x!==post):[...new Set([...s,post])]);fail(reason(e))}finally{savedLock.current.delete(post)}}
  if(!auth)return <Access/>
  return <>
- {!postID&&!author&&!onlySaved&&<div className="net-feed-tabs"><button className={filter==='all'?'active':''} onClick={()=>setFilter('all')}>Para mim</button><button className={filter==='following'?'active':''} onClick={()=>setFilter('following')}>Seguindo</button><button className="link" onClick={()=>load()}>Atualizar</button></div>}
+ {!postID&&!author&&!onlySaved&&<button className="link net-refresh" onClick={()=>{load();privateMedia.reload()}}>Atualizar</button>}
  {loading&&!posts.length&&<div className="net-skeleton tall" role="status" aria-label="Carregando feed"/>}
  {error&&<p role="alert">{error}<button className="link" onClick={()=>load()}> Tentar novamente</button></p>}
- {!loading&&!error&&!posts.length&&<Empty icon={onlySaved?Bookmark:Image}>{postID?'Publicação indisponível para esta conta.':onlySaved?'Nenhuma publicação salva disponível.':'Nenhuma publicação por aqui. Crie uma ou encontre pessoas.'}</Empty>}
- {posts.map(post=><PostCard key={post.id} post={post} user={profiles.find(x=>x.id===post.author)||(post.author===id?p:null)} onChange={()=>load()} saved={saved.includes(post.id)} onSave={savePost}/>)}
- {more&&<button className="secondary" disabled={loading} onClick={()=>load(false)}>Ver mais publicações</button>}
+ {!loading&&!error&&!visible.length&&(!includePrivate||!privateMedia.items.length)&&<Empty icon={onlySaved?Bookmark:Image}>{postID?'Publicação indisponível para esta conta.':onlySaved?'Nenhuma publicação salva disponível.':topic?'Nenhuma publicação com essa hashtag nas páginas carregadas.':'Nenhuma publicação por aqui. Crie uma ou encontre pessoas.'}</Empty>}
+ {includePrivate&&privateMedia.error&&<p role="alert">{privateMedia.error}<button className="link" onClick={privateMedia.reload}>Tentar novamente</button></p>}
+ {[...visible.map(post=>({item:post,private:false})),...(includePrivate?privateMedia.items.map(item=>({item,private:true})):[])].sort((a,b)=>includePrivate?Date.parse(b.item.created_at)-Date.parse(a.item.created_at)||String(b.item.id).localeCompare(String(a.item.id)):0).map(({item,private:personal})=>personal?<PrivatePost key={'private-'+item.id} item={item}/>:<PostCard key={item.id} post={item} user={profiles.find(x=>x.id===item.author)||(item.author===id?p:null)} onChange={()=>load()} saved={saved.includes(item.id)} onSave={savePost}/>)}
+ {more&&<button className="secondary" disabled={loading} onClick={()=>load(false)}>Ver mais publicações</button>}{includePrivate&&privateMedia.hasMore&&<button className="secondary" onClick={privateMedia.more}>Ver mais publicações privadas</button>}
  {composer&&<PostComposer initialPlan={share} text={text} close={()=>compose(false)} onDone={()=>load()}/>}
  </>
 }
 export function SocialStoryRail(){
  const {p,hub,go,show}=useApp()
- const [create,setCreate]=useState(false),[choice,setChoice]=useState(false)
  const {items,reload}=useMediaItems({kind:'story'})
  const [view,setView]=useState(null)
  return <><div className="net-story-rail">
- <button className="net-story-own" onClick={()=>eligible(hub)?setChoice(true):setCreate(true)}><span><Avatar p={p} size={58}/><i><Plus size={15}/></i></span><small>Seu story</small></button>
+ <button className="net-story-own" onClick={()=>go('gallery',{create:true,kind:'story'})}><span><Avatar p={p} size={58}/><i><Plus size={15}/></i></span><small>Seu story</small></button>
  {!!items.length&&<button className="net-story-own" onClick={()=>setView(items[0])}><span><Avatar p={p} size={56}/><i><Lock size={14}/></i></span><small>Privado</small></button>}
- {eligible(hub)&&<StoryRail hideCreate/>}
+ {eligible(hub)&&<><StoryRail hideCreate/><button type='button' className='net-story-own' onClick={()=>show('createStory')}><span><Plus size={26}/></span><small>Para amigos</small></button></>}
  </div>
- {choice&&<Modal title="Criar story" onClose={()=>setChoice(false)}><button className="primary" onClick={()=>{setChoice(false);setCreate(true)}}>Foto ou vídeo privado</button><button className="secondary" onClick={()=>{setChoice(false);show('createStory')}}>Compartilhar foto ou ficha com conexões</button></Modal>}
- {create&&<Modal title="Seu story privado" big onClose={()=>setCreate(false)}><MediaCreator kind="story" onClose={()=>{setCreate(false);reload()}} onSaved={reload}/></Modal>}
  {view&&<Modal title="Seu story privado" big onClose={()=>setView(null)}><MediaDisplay item={view}/><small>Somente você pode ver.</small></Modal>}</>
 }
 
@@ -311,7 +318,7 @@ function Shorts(){
  const [view,setView]=useState(0),[create,setCreate]=useState(false)
  const current=items[Math.min(view,items.length-1)],touch=useRef(0)
  function next(d){setView(i=>Math.max(0,Math.min(items.length-1,i+d)))}
- if(create)return <main className="net-shell"><MediaCreator kind="short" onSaved={reload} onClose={()=>{setCreate(false);reload()}}/></main>
+ if(create)return <main className="net-shell"><MediaCreator overlay kind="short" onSaved={reload} onClose={()=>{setCreate(false);reload()}}/></main>
  return <main className="net-shell"><Head title="Curtos" action={<Icon icon={Plus} label="Criar vídeo" onClick={()=>setCreate(true)}/>}/>
  <small><Lock size={13}/> Vídeos privados, acessíveis apenas na sua conta. Publicação externa de vídeo depende da validação de mídia no servidor.</small>
  {loading?<div className="net-skeleton tall" role="status" aria-label="Carregando vídeos"/>:error?<p role="alert">{error}<button className="link" onClick={reload}> Tentar novamente</button></p>:current?
@@ -322,27 +329,63 @@ function Shorts(){
  </main>
 }
 function InboxGate(){
- const {hub,go}=useApp(),[q,setQ]=useState('')
- return <main className="net-shell"><Head title="Mensagens" action={<Icon icon={Edit3} label="Encontrar conexões" onClick={()=>go('people')}/>}/>
- <Finder value={q} onChange={setQ} placeholder="Buscar conversa"/>
+ const {go}=useApp()
+ return <main className="net-shell"><Head title="Mensagens"/>
  <Access/>
- <Empty icon={MessageCircle}>{q?'Nenhuma conversa encontrada.':'Ainda não há conversas disponíveis nesta conta.'}</Empty>
- <button className="secondary" onClick={()=>go('people')}>Encontrar pessoas</button>
- <button className="link" onClick={()=>go('communitychat')}>Salas e conquistas da comunidade</button>
+ <Empty icon={MessageCircle}>Mensagens identificáveis não estão disponíveis nesta conta. As salas da comunidade são sempre uma alternativa sem nome ou dados de contato.</Empty>
+ <button className="primary" onClick={()=>go('communitychat')}>Entrar nas salas da comunidade</button>
  </main>
 }
+function PrivatePost({item}){
+ const {p,go}=useApp()
+ return <article className="net-post net-private-post">
+  <header className="net-post-header"><button className="net-person-link" onClick={()=>go('profile')}><Avatar p={p} size={42}/><span><b>{p.name}</b><small>{fmt(item.created_at)} · Só você</small></span></button><Lock size={18} aria-label="Privado"/></header>
+  <MediaDisplay item={item}/>
+  <div className="net-caption">{item.caption&&<p><b>{p.handle}</b> {item.caption}</p>}<button className="link" onClick={()=>go('gallery',{kind:'post'})}>Gerenciar publicação privada</button></div>
+ </article>
+}
+function PersonalTimeline(){
+ const {items,loading,error,reload,hasMore,more}=useMediaItems({kind:'post'})
+ const {go}=useApp()
+ return <><div className="row spread"><small>Suas fotos e vídeos, mais recentes primeiro. Só você pode ver.</small><button className="link" onClick={reload}>Atualizar</button></div>
+ {loading&&!items.length&&<p role="status">Carregando publicações…</p>}
+ {error&&<p role="alert">{error}<button className="link" onClick={reload}>Tentar novamente</button></p>}
+ {!loading&&!error&&!items.length&&<Empty icon={Image}>Nenhuma publicação privada ainda.<button className="primary" onClick={()=>go('gallery',{create:true,kind:'post'})}>Adicionar fotos e vídeos</button></Empty>}
+ {[...items].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)).map(item=><PrivatePost item={item} key={item.id}/>)}
+ {hasMore&&<button className="secondary" onClick={more}>Mais publicações</button>}</>
+}
+function PublicationChoice({close,shared}){
+ const {hub,go}=useApp()
+ return <Modal title="Onde publicar?" onClose={close}>
+ <div className="net-audience">
+ <button type="button" onClick={()=>{close();go('gallery',{create:true,kind:'post'})}}><Lock/><span><b>Meu espaço privado</b><small>Fotos, vídeos e álbuns. Só você acompanha.</small></span></button>
+ <button type="button" onClick={()=>{close();go('social',{distribution:'community',milestone:true})}}><Heart/><span><b>Comunidade PRIME</b><small>Compartilhe uma conquista sem nome ou imagem pessoal.</small></span></button>
+ {eligible(hub)&&<button type="button" onClick={()=>{close();shared()}}><UsersRound/><span><b>Minha rede</b><small>Compartilhe texto, foto ou ficha com conexões e seguidores autorizados.</small></span></button>}
+ </div></Modal>
+}
 export function Social(props){
- const {hub,page,go}=useApp()
+ const {hub,page,go,id}=useApp()
  const tab=props.tab||'feed'
  const auth=eligible(hub)
+ const [distribution,setDistribution]=useState(props.distribution||null),[choice,choose]=useState(!auth&&!!props.create),[shareComposer,setShareComposer]=useState(false)
+ const [topic,setTopic]=useState(props.topic||''),[topicsOpen,setTopicsOpen]=useState(false)
+ const storageKey='prime-topic-preferences.'+id
+ const [prefs,setPrefs]=useState(()=>{try{return JSON.parse(localStorage.getItem(storageKey))||{interests:[],muted:[]}}catch{return {interests:[],muted:[]}}})
+ function toggleTopic(group,value){const t=topicNormalize(value);if(!t)return;setPrefs(prev=>{const next={...prev,[group]:(prev[group]||[]).includes(t)?prev[group].filter(x=>x!==t):[...(prev[group]||[]),t].slice(-40)};try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}return next})}
+ const current=auth?(distribution||'all'):(distribution==='community'?'community':'private')
  if(page==='people'||tab==='people')return <ConnectionsPage/>
  if(page==='socialprofile')return <SocialProfile {...props}/>
  if(page==='shorts'||tab==='shorts')return <Shorts/>
  if(page==='chat'||tab==='chat')return auth?<LegacySocial {...props}/>:<InboxGate/>
  if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><Feed onlySaved/></main>
  return <main className="net-shell">
- <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label="Pesquisar pessoas" onClick={()=>go('people')}/><Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/><Icon icon={Plus} label="Nova publicação" onClick={()=>auth?go('social',{create:true}):go('gallery',{create:true,kind:'post'})}/></div>}/>
- {!props.postID&&<><SocialStoryRail/><div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button><button onClick={()=>go('protected')}>Conquistas e salas</button><button onClick={()=>go('clubs')}>Grupos</button></div></>}
- {!auth?<><Access/><button className="primary" onClick={()=>go('gallery',{create:true,kind:'post'})}><Plus/> Criar com minhas fotos e vídeos</button><button className="secondary" onClick={()=>go('gallery')}>Minha mídia privada</button>{props.postID?<Empty>Publicação indisponível para esta conta.</Empty>:<section className="net-profile-content"><h2>Minhas publicações privadas</h2><PrivateMediaGrid kind="post"/></section>}</>:<Feed {...props}/>}
+ <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions">{auth&&<><Icon icon={Search} label="Pesquisar pessoas" onClick={()=>go('people')}/><Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/></>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
+ {!props.postID&&<><SocialStoryRail/><div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button><button onClick={()=>go('communitychat')}>Salas da comunidade</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>
+ <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{(auth?[['all','Rede'],['following','Seguindo'],['recommend','Para você']]:[]).concat([['community','Comunidade'],['private','Privado']]).map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
+ </>}
+ {props.postID?(auth?<Feed {...props}/>:<Empty>Publicação indisponível para esta conta.</Empty>):current==='community'?<ProtectedCommunity embedded initialCompose={props.milestone}/>:current==='private'?<PersonalTimeline/>:auth?<>{current==='recommend'&&<><div className="row spread"><small>Primeiro os assuntos que você escolheu; depois, os mais recentes. Sem usar curtidas nem tempo de tela.</small><button className="secondary" onClick={()=>setTopicsOpen(true)}>Meus interesses</button></div><Finder value={topic} onChange={v=>setTopic(v)} placeholder="Filtrar hashtag, ex. #peito"/><small>Busca nas publicações carregadas e autorizadas; use Mais publicações para ampliar.</small></>}<small>{current==='following'?'Publicações dos perfis que você segue, mais recentes primeiro.':current==='recommend'?'A seleção não altera quem pode ver suas publicações.':'Publicações às quais você tem acesso, inclusive as suas privadas, em ordem de data.'}</small><Feed key={current} {...props} filter={current} includePrivate={current==='all'} topic={topic} preferences={prefs}/></>:<PersonalTimeline/>}
+ {topicsOpen&&<Modal title="Personalizar meu feed" onClose={()=>setTopicsOpen(false)}><p>As escolhas ficam neste aparelho. Ocultar tem precedência sobre interesse.</p><h2>Mostrar primeiro</h2><div className="net-topics">{[...new Set([...topicList,...(prefs.interests||[])])].map(t=><button key={t} className="soft" aria-pressed={prefs.interests?.includes(topicNormalize(t))} onClick={()=>toggleTopic('interests',t)}>#{t}</button>)}</div><h2>Ocultar assuntos</h2><div className="net-topics">{[...new Set([...topicList,'suplementação',...(prefs.muted||[])])].map(t=><button key={t} className="soft" aria-pressed={prefs.muted?.includes(topicNormalize(t))} onClick={()=>toggleTopic('muted',t)}>#{t}</button>)}</div><form onSubmit={e=>{e.preventDefault();const form=e.currentTarget;toggleTopic('muted',new FormData(form).get('topic'));form.reset()}}><label>Outro tema para ocultar<input name="topic" placeholder="Ex. #suplementação" maxLength={48}/></label><button className="secondary" type="submit">Ocultar tema</button></form><button className="primary" onClick={()=>setTopicsOpen(false)}>Concluir</button></Modal>}
+ {choice&&<PublicationChoice close={()=>choose(false)} shared={()=>setShareComposer(true)}/>}
+ {shareComposer&&auth&&<PostComposer close={()=>setShareComposer(false)} onDone={()=>{setDistribution('all');go('social')}}/>}
  </main>
 }

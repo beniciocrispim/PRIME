@@ -146,7 +146,7 @@ export function Import() {
           {text.trim() && <>
             <div className="row spread"><b>{items.length} exercícios · {items.reduce((n,x)=>n+x.sets.length,0)} séries</b><small>{errors.length} para conferir</small></div>
             {recovery.map(r=><section className="import-preview" key={'recovery-'+r.index}><h3>{r.name}</h3><small>Dia(s) de recuperação, sem ficha obrigatória.</small>{r.lines.map((line,i)=><p key={i}>{line}</p>)}</section>)}
-            {rows.some(r=>r.defaultRest)&&<small>Descanso não informado: 90 s (padrão PRIME), marcado na prévia para você revisar.</small>}
+            {rows.some(r=>r.defaultRest)&&<small>Descanso não informado: 90 s para musculação, sem pausa automática no cardio. Confira a prévia.</small>}
             {plans.map((p,i)=><section className="import-preview" key={i}>
               <h3>{p.name}</h3>
               {p.rows.map(r=>r.item?<div key={r.index} className="import-row">

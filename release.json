@@ -1,5 +1,5 @@
 {
-  "version": "3.0.0",
+  "version": "3.0.1",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Redesign de navegação, treino, perfil, editor de mídia privada, rede elegível e conexões. Validação de publicação em andamento.",
+    "scope": "Editor de story sem sobreposição, cardio por modalidade e distribuição social por preferências e hashtags, sobre redesign 3.0.0.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
-    "social": "Áreas privadas independentes de acesso social. Seguir, mensagens e foto social permanecem sujeitos a direitos verificáveis. Vídeo externo não liberado sem validação de conteúdo.",
-    "database": "Migrações incrementais 013 e 014; validação local em andamento.",
+    "social": "Rede/Seguindo/Para você, hashtags nas páginas carregadas, interesses explícitos e ocultação local; direitos verificáveis preservados.",
+    "database": "Migrações 013 e 014 aplicadas no PRIME existente; 3.0.1 não exige migração.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {

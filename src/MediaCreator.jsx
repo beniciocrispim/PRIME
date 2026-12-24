@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react'
+import {createPortal} from 'react-dom'
 import {Camera,ImagePlus,X,Type,RotateCcw,Undo2,Redo2,ZoomIn,ChevronLeft,ChevronRight,Move,Check,Trash2,Video,ArrowUp,ArrowDown,Save,Lock,Plus} from 'lucide-react'
 import {useApp} from './ui.jsx'
 import {inspectMedia,mediaError,LIMITS} from './MediaFile.js'
 import {saveDraft,removeDraft} from './MediaCache.js'
 import {saveMedia} from './MediaStore.js'
-import {PhotoPicker} from './PhotoPicker.jsx'
+import {InlineMediaCamera} from './InlineMediaCamera.jsx'
 import './media-private.css'
 const blankLayer=()=>({text:'',x:50,y:50,scale:1,rotation:0,color:'#ffffff',style:'bold'})
 const initialLayout=()=>({ratio:'original',fit:'contain',zoom:1,x:50,y:50,filter:'none',layers:[]})
@@ -51,10 +52,10 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
   const [assets,setAssets]=useState(initialDraft?.assets||[])
   const [caption,setCaption]=useState(initialDraft?.caption||'')
   const [layout,setLayout]=useState(initialDraft?.layout||{...initialLayout(),ratio:kind==='story'||kind==='short'?'story':'original'})
-  const [index,setIndex]=useState(0),[layer,setLayer]=useState(-1),[mode,setMode]=useState('media')
+  const [index,setIndex]=useState(0),[layer,setLayer]=useState(-1),[mode,setMode]=useState('media'),[cameraOpen,setCameraOpen]=useState(false),[panelOpen,setPanelOpen]=useState(false)
   const [progress,setProgress]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false),[reserved,setReserved]=useState(Boolean(initialDraft?.reserved))
   const [back,setBack]=useState([]),[forward,setForward]=useState([])
-  const editorRef=useRef(null),input=useRef(null),camera=useRef(null),abort=useRef(null),alive=useRef(true),lock=useRef(false),stateRef=useRef(null),draftWrites=useRef(Promise.resolve()),completed=useRef(false)
+  const editorRef=useRef(null),input=useRef(null),cameraPhoto=useRef(null),cameraVideo=useRef(null),abort=useRef(null),alive=useRef(true),lock=useRef(false),stateRef=useRef(null),draftWrites=useRef(Promise.resolve()),completed=useRef(false)
   const [urls,setURLs]=useState([])
   const data={id:itemID,kind:kindState,caption,layout,assets,when:initialDraft?.when||Date.now(),reserved}
   stateRef.current=data
@@ -85,11 +86,17 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
       if(files.length>remaining)throw Error('Escolha até '+max+' arquivo(s).')
       const next=[]
       for(const f of files)next.push(await inspectMedia(f,kindState))
-      setAssets(old=>[...old,...next]);setIndex(assets.length)
+      setAssets(old=>[...old,...next]);setIndex(assets.length);setMode('media');setPanelOpen(false)
     }catch(e){setError(mediaError(e))}finally{setBusy(false)}
   }
   function shift(delta){const to=index+delta;if(to<0||to>=assets.length)return;const next=[...assets];[next[index],next[to]]=[next[to],next[index]];setAssets(next);setIndex(to)}
-  useEffect(()=>{if(overlay){editorRef.current?.focus();const old=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=old}}},[overlay])
+  useEffect(()=>{if(overlay){
+    const previous=document.activeElement
+    const shell=document.querySelector('.prime-shell'),oldInert=shell?.inert
+    if(shell)shell.inert=true
+    editorRef.current?.focus();const old=document.body.style.overflow;document.body.style.overflow='hidden'
+    return()=>{document.body.style.overflow=old;if(shell)shell.inert=oldInert;previous?.focus?.()}
+  }},[overlay])
   function remove(i){setAssets(a=>a.filter((_,j)=>i!==j));setIndex(Math.max(0,Math.min(i,assets.length-2)))}
   async function close(){if(lock.current)return;if(assets.length){try{await persist(stateRef.current)}catch{setError('O rascunho não pôde ser salvo neste aparelho. Salve a mídia antes de sair ou descarte explicitamente.');return}}onClose()}
   async function discard(){if(lock.current)return;if(!window.confirm('Descartar esta edição?'))return;completed.current=true;try{await draftWrites.current.catch(()=>{});await removeDraft(appID,itemID)}catch{completed.current=false;setError('Não foi possível remover o rascunho. Tente novamente.');return}onClose()}
@@ -108,16 +115,38 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
     }catch(e){if(alive.current)setError(mediaError(e))}finally{lock.current=false;if(alive.current)setBusy(false)}
   }
   const current=assets[index]
-  const chooseButton=<button type="button" className="secondary" disabled={busy||reserved||assets.length>=(kindState==='post'?10:1)} onClick={()=>input.current.click()}><ImagePlus size={18}/> Galeria</button>
-  return <section className={'prime-media-editor '+(overlay?'prime-media-overlay':'')} ref={editorRef} tabIndex={overlay?-1:undefined} onKeyDown={e=>{if(e.key==='Escape'){e.preventDefault();close()}}} role={overlay?'dialog':undefined} aria-modal={overlay?'true':undefined} aria-label={'Criar '+names[kindState]}>
-    <header className="prime-media-bar"><button type="button" className="icon" onClick={close} disabled={busy} aria-label="Fechar editor"><X/></button><div><h2>{names[kindState]}</h2><small><Lock size={12}/> Somente eu</small></div><button type="button" className="primary" disabled={busy||!assets.length} onClick={save}>{busy&&progress?'Enviando…':'Salvar'}</button></header>
+  const canAdd=!busy&&!reserved&&assets.length<(kindState==='post'?10:1)
+  const openCamera=()=>{if(canAdd)setCameraOpen(true)}
+  const chooseButton=<button type="button" className="secondary" disabled={!canAdd} onClick={()=>input.current.click()}><ImagePlus size={18}/> Galeria</button>
+  const editor=<section className={'prime-media-editor '+(overlay?'prime-media-overlay':'')} ref={editorRef} tabIndex={overlay?-1:undefined} onKeyDown={e=>{
+      if(e.key==='Escape'){e.preventDefault();cameraOpen?setCameraOpen(false):close()}
+      if(overlay&&e.key==='Tab'){
+        const items=[...editorRef.current.querySelectorAll('button:not(:disabled),textarea:not(:disabled),input:not([hidden]):not(:disabled),a[href]')].filter(x=>!x.hidden&&x.getClientRects().length)
+        if(items.length&&e.shiftKey&&(document.activeElement===items[0]||document.activeElement===editorRef.current)){e.preventDefault();items.at(-1).focus()}
+        else if(items.length&&!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus()}
+      }
+    }} role={overlay?'dialog':undefined} aria-modal={overlay?'true':undefined} aria-label={'Criar '+names[kindState]}>
+    <header className="prime-media-bar"><button type="button" className="icon" onClick={()=>{if(cameraOpen){setCameraOpen(false);return}close()}} disabled={busy} aria-label="Fechar editor"><X/></button><div><h2>{names[kindState]}</h2><small><Lock size={12}/> Somente eu</small></div><span aria-hidden='true' className='prime-editor-header-spacer'/></header>
     <input ref={input} type="file" hidden accept={kindState==='short'?'video/mp4,video/webm,video/quicktime':'image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime'} multiple={kindState==='post'} onChange={e=>{choose([...e.target.files]);e.target.value=''}}/>
-    <input ref={camera} type="file" hidden accept={kindState==='short'?'video/*':'image/*,video/*'} capture="environment" onChange={e=>{choose([...e.target.files]);e.target.value=''}}/>
-    <div className="prime-media-stage"><MediaCanvas asset={current} src={urls[index]} layout={layout} activeLayer={layer} onSelectLayer={setLayer} onLayerChange={mode==='text'?editLayer:undefined}/></div>
+    <input ref={cameraPhoto} type="file" hidden accept="image/*" capture="environment" onChange={e=>{choose([...e.target.files]);e.target.value=''}}/>
+    <input ref={cameraVideo} type="file" hidden accept="video/*" capture="environment" onChange={e=>{choose([...e.target.files]);e.target.value=''}}/>
+    <main className="prime-editor-workspace">
+     <div className={'prime-media-stage '+(!current&&!cameraOpen?'prime-media-source-stage':'')}>
+      {cameraOpen?<InlineMediaCamera kind={kindState} onClose={()=>setCameraOpen(false)} onGallery={()=>input.current.click()} onFallback={mode=>(mode==='video'?cameraVideo:cameraPhoto).current.click()} onFile={file=>{setCameraOpen(false);choose([file])}}/>:current?<MediaCanvas asset={current} src={urls[index]} layout={layout} activeLayer={layer} onSelectLayer={i=>{setLayer(i);setMode('text');setPanelOpen(true)}} onLayerChange={mode==='text'?editLayer:undefined}/>:<div className="prime-media-source-picker">
+       <span className="prime-source-mark"><ImagePlus size={32}/></span>
+       <h2>{kindState==='short'?'Seu próximo vídeo':kindState==='story'?'Crie seu story':'Crie seu conteúdo'}</h2>
+       <p>{kindState==='short'?'Abra um vídeo da galeria ou grave agora.':'Escolha uma mídia do aparelho ou use a câmera.'}</p>
+       <button type="button" className="primary" disabled={!canAdd} onClick={()=>input.current.click()}><ImagePlus size={21}/> Abrir galeria</button>
+       <button type="button" className="secondary" disabled={!canAdd} onClick={openCamera}><Camera size={21}/> Abrir câmera</button>
+       <small><Lock size={13}/> Somente eu · Salvo no seu diário</small>
+      </div>}
+     </div>
     {assets.length>1&&<div className="prime-media-reorder" aria-label="Ordem das mídias">{assets.map((a,i)=><button type="button" aria-pressed={i===index} onClick={()=>setIndex(i)} key={a.id}>{a.mime.startsWith('image/')?<img src={urls[i]} alt={'Mídia '+(i+1)}/>:<><Video size={18}/><span>Vídeo {i+1}</span></>}</button>)}</div>}
-    <nav className="prime-media-tools" aria-label="Ferramentas de edição">{[['media','Mídia',ImagePlus],['text','Texto',Type],['crop','Enquadrar',ZoomIn],['filters','Visual',RotateCcw]].map(([k,label,Icon])=><button key={k} type="button" aria-selected={mode===k} className={mode===k?'selected':''} onClick={()=>setMode(k)}><Icon size={20}/>{label}</button>)}<button type="button" onClick={undo} disabled={!back.length} aria-label="Desfazer"><Undo2 size={19}/></button><button type="button" onClick={redo} disabled={!forward.length} aria-label="Refazer"><Redo2 size={19}/></button></nav>
-    <fieldset disabled={busy&&reserved} className="prime-media-control">
-      {mode==='media'&&<><div className="wrap">{chooseButton}<button type="button" className="secondary" disabled={busy||reserved||assets.length>=(kindState==='post'?10:1)} onClick={()=>camera.current.click()}><Camera size={18}/> Câmera</button>{kindState!=='short'&&!reserved&&assets.length<(kindState==='post'?10:1)&&<PhotoPicker label="Tirar foto" onPhoto={f=>choose([f])} disabled={busy}/>}</div>
+    </main>
+    {current&&!cameraOpen&&<div className="prime-editor-dock">
+     <nav className="prime-media-tools" aria-label="Ferramentas de edição">{[['media','Mídia',ImagePlus],['text','Texto',Type],['crop','Enquadrar',ZoomIn],['filters','Visual',RotateCcw]].map(([k,label,Icon])=><button key={k} type="button" aria-pressed={panelOpen&&mode===k} className={panelOpen&&mode===k?'selected':''} onClick={()=>{setPanelOpen(mode!==k||!panelOpen);setMode(k)}}><Icon size={20}/>{label}</button>)}<button type="button" onClick={undo} disabled={!back.length} aria-label="Desfazer"><Undo2 size={19}/></button><button type="button" onClick={redo} disabled={!forward.length} aria-label="Refazer"><Redo2 size={19}/></button></nav>
+    {panelOpen&&<fieldset disabled={busy&&reserved} className="prime-media-control"><button type="button" className="link" onClick={()=>setPanelOpen(false)} aria-label="Fechar ferramentas"><Check size={17}/> Concluir edição</button>
+      {mode==='media'&&<><div className="wrap">{chooseButton}<button type="button" className="secondary" disabled={!canAdd} onClick={openCamera}><Camera size={18}/> Câmera</button></div>
         {current&&<div className="wrap"><button type="button" className="soft" disabled={reserved||index===0} onClick={()=>shift(-1)}><ChevronLeft size={16}/> Antes</button><button type="button" className="soft" disabled={reserved||index===assets.length-1} onClick={()=>shift(1)}>Depois <ChevronRight size={16}/></button><button type="button" className="link danger" disabled={reserved} onClick={()=>remove(index)}><Trash2 size={16}/> Remover</button></div>}
         <small>JPG, PNG e WebP são convertidos para JPEG sem EXIF. MP4 e WebM compatíveis, até 20 MB e {kindState==='story'?'30':'60'} s. Vídeos privados permanecem no formato original.</small></>}
       {mode==='text'&&<><div className="wrap"><button type="button" className="secondary" disabled={layout.layers.length>=12} onClick={()=>{changeLayout({...layout,layers:[...layout.layers,{...blankLayer(),text:'Seu texto'}]});setLayer(layout.layers.length)}}><Plus size={16}/> Texto</button>{['💪','🔥','✓','PRIME','Treino concluído'].map(text=><button className="soft" type="button" key={text} disabled={layout.layers.length>=12} onClick={()=>{changeLayout({...layout,layers:[...layout.layers,{...blankLayer(),text,style:'badge'}]});setLayer(layout.layers.length)}}>{text}</button>)}</div>
@@ -126,10 +155,15 @@ export function MediaCreator({kind='post',onClose=()=>{},onSaved=()=>{},initialF
         <div className="wrap"><button type="button" className="soft" onClick={()=>editLayer(layer,{style:'normal'})}>Simples</button><button type="button" className="soft" onClick={()=>editLayer(layer,{style:'bold'})}>Negrito</button><button type="button" className="soft" onClick={()=>editLayer(layer,{style:'badge'})}>Fundo</button><button type="button" className="link danger" onClick={()=>{changeLayout({...layout,layers:layout.layers.filter((_,i)=>i!==layer)});setLayer(-1)}}>Excluir camada</button></div><small>Arraste, use dois dedos para girar e redimensionar, ou ajuste os controles.</small></div>}</>}
       {mode==='crop'&&<div className="stack"><div className="wrap">{[['original','Original'],['square','1:1'],['portrait','4:5'],['story','9:16']].map(([ratio,label])=><button type="button" className="soft" aria-pressed={layout.ratio===ratio} onClick={()=>changeLayout({...layout,ratio})} key={ratio}>{label}</button>)}</div><div className="wrap"><button type="button" className="soft" aria-pressed={layout.fit==='contain'} onClick={()=>changeLayout({...layout,fit:'contain'})}>Mostrar tudo</button><button type="button" className="soft" aria-pressed={layout.fit==='cover'} onClick={()=>changeLayout({...layout,fit:'cover'})}>Preencher</button></div><label>Zoom<input type="range" min="1" max="2.5" step=".05" value={layout.zoom} onChange={e=>changeLayout({...layout,zoom:+e.target.value})}/></label><div className="grid2"><label>Horizontal<input type="range" min="0" max="100" value={layout.x} onChange={e=>changeLayout({...layout,x:+e.target.value})}/></label><label>Vertical<input type="range" min="0" max="100" value={layout.y} onChange={e=>changeLayout({...layout,y:+e.target.value})}/></label></div></div>}
       {mode==='filters'&&<div className="wrap">{[['none','Original'],['grayscale(1)','P&B'],['saturate(1.35)','Vivo'],['sepia(.25)','Quente'],['contrast(1.2)','Contraste']].map(([filter,label])=><button type="button" className="soft" aria-pressed={layout.filter===filter} key={filter} onClick={()=>changeLayout({...layout,filter})}>{label}</button>)}</div>}
-    </fieldset>
-    <label>Legenda ou nota privada<textarea maxLength={1000} rows={2} disabled={busy&&reserved} value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Escreva algo…"/></label>
+    </fieldset>}
+    <label className="prime-editor-caption">Legenda privada<textarea maxLength={1000} rows={1} disabled={busy&&reserved} value={caption} onChange={e=>setCaption(e.target.value)} placeholder="Escreva algo…"/></label>
+    </div>}
+    <div className="prime-editor-footer">
     {busy&&reserved&&<div role="status" className="stack"><progress value={progress} max={100}/><small>Envio: {progress}%</small><button type="button" className="secondary" onClick={()=>abort.current?.abort()}>Cancelar envio</button></div>}
     {error&&<p className="danger" role="alert">{error}</p>}
+    {current&&!busy&&<button className="primary prime-editor-bottom-save" type="button" onClick={save}>{kindState==='story'?'Salvar meu story':kindState==='short'?'Salvar meu vídeo':'Salvar na minha galeria'}</button>}
     <footer className="row spread"><small>{saved?'Rascunho salvo neste aparelho':'Sua criação permanece privada.'} {assets.length>0&&'• '+assets.length+' arquivo(s)'}</small>{!reserved&&assets.length>0&&<button type="button" className="link danger" onClick={discard}>Descartar</button>}</footer>
+    </div>
   </section>
+  return overlay?createPortal(editor,document.body):editor
 }

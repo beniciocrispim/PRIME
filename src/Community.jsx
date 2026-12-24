@@ -140,10 +140,16 @@ export function Support({ category = 'Suporte', body = '' }) {
     [mod],
   )
   const [busy, run] = useAction(reload)
+  const accountAccess = demo||hub.permissions?.social_ok===true
+  const accessRequest=result?.tickets?.find(t=>t.author===id&&t.category==='Privacidade'&&t.body===ACCESS_REQUEST&&!t.answer)
   return (
     <div className="stack slim">
       <Head back title={mod ? 'Moderação' : 'Suporte e privacidade'} />
       <Terms />
+      {!mod&&<section className="card stack" aria-label="Estado do acesso social">
+        <h2>Seu acesso à comunidade</h2>
+        {accountAccess?<><b>Acesso identificado ativo</b><small>Você não precisa pedir verificação novamente. A audiência de cada conteúdo depende de suas escolhas e dos vínculos.</small></>:!hub.loaded?<small>Consultando sua conta…</small>:<><b>Perfil e conteúdo pessoal reservados</b><p>O diário, a criação de mídia e o treino não exigem liberação social. A verificação, quando aplicável, é feita uma vez e o status fica na conta; não envie documentos pelo atendimento.</p>{accessRequest?<small role="status">Já existe uma solicitação registrada. Não é necessário reenviar.</small>:!demo&&result?<button className="secondary" disabled={busy} onClick={()=>run(()=>ask(table('support').insert({category:'Privacidade',body:ACCESS_REQUEST})),'Solicitação registrada. Acompanhe nesta tela.')}>Solicitar orientação de acesso</button>:null}</>}
+      </section>}
       {!result ? (
         fallback
       ) : (

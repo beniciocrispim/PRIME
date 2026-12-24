@@ -1,3 +1,4 @@
+import {isCardio,isTimed,activityTotals} from './cardio.js'
 import {
   norm,
   catalog,
@@ -96,7 +97,7 @@ function readPrescription(body, selected) {
   if(note.length>120)return {error:'Observação acima de 120 caracteres; encurte sem perder informação.'}
   if(sides && unit!=='rep')return {error:'Confira a indicação por lado da meta de tempo.'}
   const sets=Array.from({length:count},(_,i)=>({...vals[parts.length===1?0:i]}))
-  return {item:{...exercise(selected,count),unit,sides:sides||!!selected.sides,rest:explicitRest??90,sets},defaultRest:explicitRest===null}
+  return {item:{...exercise(selected,count),unit,sides:sides||!!selected.sides,rest:explicitRest??(isCardio(selected)?0:90),sets},defaultRest:explicitRest===null}
 }
 function dayTitle(line) {
   const t=stripMarkup(line.replace(/^#{1,6}\s+/, '')).replace(/:$/,'').trim()
@@ -177,7 +178,7 @@ export function progress(history, x) {
   const pair = history
     .flatMap((h) => h.items.filter((y) => identity(y) === identity(x)))
     .slice(0, 2)
-  if (pair.length < 2 || x.unit !== 'rep' || !x.mode) return ''
+  if (pair.length < 2 || isTimed(x) || !x.mode) return ''
   const work = (y) => y.sets.filter((t) => !isWarm(t))
   const a = work(pair[0]),
     b = work(pair[1])
@@ -210,6 +211,7 @@ export function compare(history, days, now = Date.now()) {
       for (const x of h.items)
         for (const s of performed(x))
           if (!isWarm(s)) {
+            if(isTimed(x)){stats['Atividades · segundos']=(stats['Atividades · segundos']||0)+activityTotals(x,s).seconds;continue}
             stats['Séries de trabalho']++
             if (x.unit === 'rep')
               stats[x.group + ' · kg'] = (stats[x.group + ' · kg'] || 0) + volume(x, s)

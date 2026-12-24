@@ -359,6 +359,7 @@ export function StoryEditor({ plan, text = '', close }) {
     }
   }
   if(!demo&&!hub.permissions?.social_ok)return <Modal title="Criar story" onClose={close}><p>O compartilhamento da rede exige acesso verificado. Você pode criar sua foto ou vídeo e salvar privadamente.</p><button className="primary" onClick={()=>{close();go('gallery',{create:true,kind:'story'})}}>Criar story privado</button></Modal>
+  if(studio)return <Studio story initialTab={studio} initialImage={image} initialMusic={music} onClose={()=>setStudio('')} onSave={v=>{photo(v.image);setMusic(v.music)}}/>
   return (
     <Modal title="Criar story" onClose={close}>
       <StoryArt story={story} compact />
@@ -420,7 +421,7 @@ export function StoryEditor({ plan, text = '', close }) {
         <Send />
         Publicar story
       </button>
-      {studio && <Studio story initialTab={studio} initialImage={image} initialMusic={music} onClose={()=>setStudio('')} onSave={v=>{photo(v.image);setMusic(v.music)}}/>}
+
     </Modal>
   )
 }
