@@ -1,0 +1,240 @@
+.editJournal,
+.shortSpace,
+.journalWatch {
+  width: min(100%, 500px);
+  margin: auto;
+  display: grid;
+  gap: 12px;
+}
+.editJournal {
+  padding-bottom: 24px;
+}
+.previewWrap {
+  height: clamp(270px, 47svh, 540px);
+  aspect-ratio: 9/16;
+  max-width: 100%;
+  justify-self: center;
+}
+.journalFrame,
+.journalPlayerWrap {
+  overflow: hidden;
+  isolation: isolate;
+  background: #050607;
+  color: white;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  container-type: inline-size;
+  border-radius: 14px;
+}
+.journalFrame > :is(video, img) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.journalLayer {
+  position: absolute;
+  z-index: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.1;
+  touch-action: none;
+  user-select: none;
+  max-width: 88%;
+  padding: 4px;
+  font-weight: 700;
+  text-shadow: 0 1px 5px #000;
+}
+.journalLayer.editing {
+  outline: 1px dashed white;
+  cursor: move;
+}
+.journalPlayer,
+.slideButtons {
+  position: absolute;
+  right: 10px;
+  bottom: 12px;
+  display: flex;
+  gap: 5px;
+  z-index: 4;
+}
+.journalFrame .icon,
+.slideButtons .icon {
+  background: #101010bb;
+  color: white;
+}
+.journalPlayer svg {
+  pointer-events: none;
+}
+.journalCaption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 50px 108px 18px 16px;
+  background: linear-gradient(transparent, #000c);
+  pointer-events: none;
+}
+.journalCaption p,
+.journalCaption small {
+  color: white !important;
+  overflow-wrap: anywhere;
+}
+.journalCaption p {
+  max-height: 6em;
+  overflow: auto;
+  pointer-events: auto;
+}
+.journalPlayerWrap progress {
+  position: absolute;
+  top: 4px;
+  left: 2%;
+  width: 96%;
+  height: 6px;
+  accent-color: var(--tone);
+}
+.slideButtons {
+  bottom: auto;
+  top: 12px;
+}
+.editTools {
+  display: grid;
+  gap: 12px;
+}
+.editTools label {
+  flex: 1;
+  min-width: 0;
+}
+.editTools input[type='range'] {
+  accent-color: var(--lime);
+  padding: 0;
+  min-height: 31px;
+}
+.editTools input[type='color'] {
+  width: 44px;
+  padding: 4px;
+}
+.editTools img {
+  height: 46px;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.sticker3 {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 23px;
+}
+.shortBlank {
+  display: grid;
+  gap: 14px;
+  text-align: center;
+  justify-items: center;
+  margin: 10svh auto;
+  max-width: 340px;
+}
+.shortTrack,
+.journalWatch {
+  height: calc(100dvh - 215px - env(safe-area-inset-bottom));
+  min-height: 320px;
+}
+.shortTrack {
+  position: relative;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.shortTrack article {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.shortTrack .journalPlayerWrap,
+.journalWatch .journalPlayerWrap {
+  max-width: 100%;
+  width: auto;
+  aspect-ratio: 9/16;
+}
+.journalWatch {
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-items: center;
+}
+.filterJournal {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  min-width: 0;
+  padding-bottom: 5px;
+}
+.filterJournal button {
+  flex: none;
+}
+.journalGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 5px;
+}
+.journalGrid article > button {
+  width: 100%;
+}
+.journalGrid img {
+  display: block;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  width: 100%;
+  border-radius: 6px;
+}
+.journalGrid summary {
+  font-size: 14px;
+  padding: 8px;
+  text-align: center;
+}
+.shortTrack article {
+  width: 100%;
+  position: relative;
+}
+.shortTrack .journalPlayerWrap {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.shortTrack .journalPlayerWrap,
+.journalWatch .journalPlayerWrap {
+  max-height: 100%;
+}
+.editJournal .previewWrap {
+  position: relative;
+}
+.editJournal .journalFrame {
+  border: 1px solid var(--edge);
+}
+.editTools > .row:last-child {
+  position: sticky;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  padding: 6px 0;
+  z-index: 6;
+}
+@media (min-width: 821px) {
+  .editTools > .row:last-child {
+    bottom: 0;
+  }
+}
+.journalGrid article > button {
+  display: grid;
+  text-align: left;
+  gap: 4px;
+  justify-content: stretch;
+}
+.journalGrid article > button small {
+  display: block;
+  font-size: 13px;
+  overflow-wrap: normal;
+}
+.journalGrid img {
+  min-width: 0;
+}

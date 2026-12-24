@@ -47,7 +47,7 @@ import {
   pad,
   duration,
   dateLabel,
-  worksets,
+  worksets, effectiveSets, workVolume,
   weight,
   total,
   complete,
@@ -197,9 +197,9 @@ export function Workout() {
       box.scrollLeft = el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2
     }
   }, [i, j])
-  const prev = performed({ ...x, sets: x.sets.slice(0, j) }).at(-1)
+  const prev = performed({ ...x, sets: x.sets.slice(0, j) }).filter(t=>isWarm(t)===isWarm(s)).at(-1)
   const past = findLast(data.history, x),
-    last = past?.sets[j]?.done ? past.sets[j] : performed(past || { sets: [] }).at(-1)
+    last = past?.sets[j]?.done && isWarm(past.sets[j])===isWarm(s) ? past.sets[j] : performed(past || { sets: [] }).filter(t=>isWarm(t)===isWarm(s)).at(-1)
   const set = (z) => patch({ active: z })
   const change = (v) => set({ ...a, ...v })
   const edit = (xv) => change({ items: items.map((y, k) => (i === k ? { ...x, ...xv } : y)) })
@@ -310,7 +310,7 @@ export function Workout() {
                       mode: '',
                       station: '',
                       setup: '',
-                      sets: x.sets.map((t) => ({ ...t, weight: '' })),
+                      sets: x.sets.map((t) => ({ ...t, weight: '', reps:'', manualWeight:false,manualReps:false })),
                     })
               }
             />
@@ -401,7 +401,7 @@ export function Workout() {
                   step={data.step}
                   value={s.weight}
                   decimal
-                  onChange={(weight) => log({ weight })}
+                  onChange={(weight) => log({ weight,manualWeight:true })}
                 />
                 <Stepper
                   label={
@@ -415,7 +415,7 @@ export function Workout() {
                   }
                   min={1}
                   value={s.reps}
-                  onChange={(reps) => log({ reps })}
+                  onChange={(reps) => log({ reps,manualReps:true })}
                 />
               </div>
             </fieldset>
@@ -426,7 +426,7 @@ export function Workout() {
                   Tipo de série
                   <Choice
                     value={isWarm(s) ? 'warm' : 'work'}
-                    onChange={(e) => log({ warm: e.target.value === 'warm' })}
+                    onChange={(e) => log({ warm: e.target.value === 'warm', ...(!s.done&&!s.manualWeight?{weight:''}:{}), ...(!s.done&&!s.manualReps?{reps:''}:{}) })}
                   >
                     <option value="work">Trabalho</option>
                     <option value="warm">Aquecimento</option>
@@ -737,9 +737,10 @@ export function Summary({ id, fresh }) {
           </div>
           <div>
             <h3>{num(weight(h))} kg</h3>
-            <small>Volume</small>
+            <small>Volume total</small>
           </div>
         </div>
+        <p>Trabalho · {effectiveSets(h).length} séries · {num(workVolume(h))} kg</p>
       </div>
       <div className="wrap even">
         <button

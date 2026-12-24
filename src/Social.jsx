@@ -97,6 +97,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     [music,setMusic] = useState(''),
     [studio,setStudio] = useState(''),
     [filter, setFilter] = useState('all')
+  const [visible,toggleComposer]=useState(!!(share||text))
   const composer = useRef(null),
     lock = useRef(false)
   const id = p.id
@@ -225,6 +226,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
       },
       null,
       () => {
+        toggleComposer(false)
         compose('')
         photo('')
         setMusic('')
@@ -467,14 +469,14 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
     <div className={'slim stack ' + (chat ? 'inChat' : '')}>
       {!chat && (
         <Head
-          title={tab === 'chat' ? 'Chat' : postID ? 'Publicação' : 'Social'}
+          title={tab === 'chat' ? 'Chat' : postID ? 'Publicação' : tab==='people'?'Pessoas':'Feed'}
           back={!!postID}
           kicker={
             tab === 'chat'
               ? hub.chats
                 ? hub.chats + ' por ler'
                 : 'Mensagens privadas'
-              : 'Comunidade'
+              : ''
           }
           action={
             tab === 'chat' ? (
@@ -496,26 +498,18 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
           }
         />
       )}
-      {tab === 'feed' && !postID && <button className="secondary" onClick={()=>go('protected')}>Conquistas da comunidade <ChevronRight/></button>}
-      {tab !== 'chat' && !postID && (
-        <Segments
-          options={[
-            ['feed', 'Feed'],
-            ['people', 'Pessoas' + (invitations.length ? ' (' + invitations.length + ')' : '')],
-            ['health', 'Saúde'],
-          ]}
-          value={tab}
-          onChange={(t) => (t === 'health' ? go('health') : switchTab(t))}
-        />
-      )}
-      {tab === 'feed' && !postID && (
-        <>
-          <button className="secondary" onClick={() => go('clubs')}>
-            Grupos, desafios e academias
-          </button>
-          <StoryRail />
-        </>
-      )}
+      {tab === 'feed' && !postID && <StoryRail/>}
+      {tab !== 'chat' && !postID && <div className="row spread feedTools">
+        {tab==='feed'?<button className="link" onClick={()=>toggleComposer(!visible)}>{visible?'Fechar':'Escrever post'}</button>:<button className="link" onClick={()=>switchTab('feed')}>Feed</button>}
+        <button className="link" onClick={()=>switchTab('people')}>Pessoas{invitations.length?' ('+invitations.length+')':''}</button>
+        <button className="link" onClick={()=>setModal('explore')}>Explorar</button>
+      </div>}
+      {modal==='explore'&&<Modal title="Explorar" onClose={()=>setModal('')}><div className="createList">
+       <button onClick={()=>go('clubs')}>Grupos, desafios e academias</button>
+       <button onClick={()=>go('protected')}>Conquistas</button>
+       <button onClick={()=>go('health')}>Saúde</button>
+       <button onClick={()=>go('diary')}>Meu diário</button>
+      </div></Modal>}
       {error && (
         <div className="card stack">
           <p>{error}</p>
@@ -526,7 +520,7 @@ export function Social({ share, text, tab: initial, peerID = '', postID = '', in
       )}
       {tab === 'feed' && (
         <>
-          {!postID && (
+          {visible&&!postID && (
             <div className="card stack feed-composer">
               <div className="row">
                 <Avatar p={p} />

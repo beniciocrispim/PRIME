@@ -1,6 +1,8 @@
+import {clearJournal} from './journalStore.js'
+import {TrainingLinks} from './Appearance.jsx'
 import { PhotoPicker } from './PhotoPicker.jsx'
 import { Choice } from './Choice.jsx'
-import { Terms, Benefits, PublicLinks } from './Community.jsx'
+import { termsVersion, Terms, Benefits, PublicLinks } from './Community.jsx'
 import hero from './art/welcome.webp'
 import React, { useEffect, useRef, useState } from 'react'
 import {
@@ -30,7 +32,7 @@ export function Welcome({ children }) {
       <section>
         <img className="auth-cover-photo" src={hero} alt=""/>
         <Brand />
-        <div className="auth-intro"><h1>Seu treino.<br/><span className="lime">Sua evolução.</span></h1><p>Continue sua rotina no PRIME.</p></div>
+
       </section>
       <div className="card stack">{children}</div>
     </div>
@@ -72,7 +74,7 @@ export function Login({ recovery, initialMode, onRecover, close }) {
       const creds={email:email.trim(),password},address=location.origin+'/'
       if(mode==='login')await ask(sb.auth.signInWithPassword(creds))
       if(mode==='criar'){
-        const res=await ask(sb.auth.signUp({...creds,options:{emailRedirectTo:address,data:{terms_version:'2.0.0'}}}))
+        const res=await ask(sb.auth.signUp({...creds,options:{emailRedirectTo:address,data:{terms_version:termsVersion}}}))
         if(!res.session){change('confirmar');cooldown()}
       }
       if(mode==='reset'){
@@ -223,21 +225,21 @@ export function EditProfile({ close, initial }) {
           <header className="profile-intro"><Brand/><h1>Seu perfil</h1><p>Personalize sua conta para começar a treinar.</p></header>
         </>
       )}
-      <div className="profile-photo row">
+      {initial&&<details><summary>Adicionar foto (opcional)</summary><PhotoPicker label="Escolher foto" front onError={say} onPhoto={async f=>change("photo",await shrink(f))}/>{a.photo&&<button type="button" onClick={()=>change("photo","")}>Remover</button>}</details>}
+      {!initial&&<div className="profile-photo row">
         <Avatar p={a} size={82} />
         <PhotoPicker label={a.photo?'Alterar foto':'Adicionar foto'} className="secondary" front max={10000000} onError={say} onPhoto={async f => {
           try { change('photo', await shrink(f)); say('') }
           catch { say('Escolha uma foto JPG, PNG ou WebP de até 10 MB.') }
         }} />
         {a.photo && <Icon label="Remover foto" icon={Trash2} onClick={() => change('photo', '')} />}
-      </div>
-      <h2 className="field-section">Sobre você</h2>
+      </div>}
       {fields('Nome ou apelido', 'name', 48, 'Seu nome')}
       {fields('Nome de usuário', 'handle', 25, 'ex. meu_treino')}
-      <label>
+      {!initial&&<label>
         Bio
         <textarea maxLength={180} value={a.bio} onChange={(e) => change('bio', e.target.value)} />
-      </label>
+      </label>}
       <h2 className="field-section">Seu treino</h2>
       <div className="grid2">
         <label>
@@ -280,7 +282,7 @@ export function EditProfile({ close, initial }) {
           </label>
         ))}
       </div>
-      <h2 className="field-section">Detalhes do perfil</h2>
+      {!initial&&<><h2 className="field-section">Detalhes do perfil</h2>
       {fields('Interesses (opcional)', 'interests', 100, 'O que você gosta de treinar?')}
       {fields('Conquista (opcional)', 'achievement', 90)}
       {allowed ? (
@@ -303,6 +305,7 @@ export function EditProfile({ close, initial }) {
           sub="Exibe esses dois campos para quem vê seu perfil. Evite endereço e horários."
         />
       )}
+      </>}
       {msg && <p className="danger">{msg}</p>}
       <button className="primary" disabled={busy}>
         <Check />
@@ -395,6 +398,8 @@ export function Profile() {
           </div>
         </div>
         {p.bio && <p>{p.bio}</p>}
+        <div className="choice3"><button onClick={()=>go('diary')}>Meu diário</button><button onClick={()=>go('appearance')}>Aparência</button></div>
+        <TrainingLinks/>
         <small>
           {[data.experience, data.equipment, p.interests, p.achievement]
             .filter(Boolean)
@@ -449,7 +454,7 @@ export function Profile() {
         <button className="secondary" onClick={() => go('support')}>
           {hub.permissions?.moderator ? 'Moderação e indicadores' : 'Suporte e privacidade'}
         </button>
-        <small>PRIME 2.1.4 · Treino essencial gratuito</small>
+        <small>PRIME 3.0 prévia · Treino essencial gratuito</small>
         <div className="profileNav">
           {[
             ['alerts', 'Notificações'],
@@ -603,6 +608,7 @@ export function Profile() {
               type('')
               try {
                 await erase(id)
+                await clearJournal(id).catch(()=>notify('Apague os dados locais deste site para limpar o diário.'))
                 await logout(true)
               } catch (e) {
                 close()

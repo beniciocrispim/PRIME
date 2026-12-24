@@ -9,7 +9,6 @@ const files = [
   ...readdirSync('dist')
     .filter((s) => s.endsWith('.woff'))
     .map((s) => '/' + s),
-  ...readdirSync('dist/audio').filter(s => s.endsWith('.mp3')).map(s => '/audio/' + s),
   ...readdirSync('dist/assets').map((s) => '/assets/' + s),
 ]
 const version = createHash('sha256')

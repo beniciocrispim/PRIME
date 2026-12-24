@@ -305,9 +305,9 @@ export function ExerciseInfo({ x, close }) {
     </Modal>
   )
 }
-function NewExercise({ onSave, back }) {
+export function NewExercise({ onSave, back, initialName="" }) {
   const { data, patch } = useApp()
-  const [name, setName] = useState(''),
+  const [name, setName] = useState(initialName),
     [group, setGroup] = useState('Peito'),
     [gear, setGear] = useState(''),
     [u, setUnit] = useState('rep'),
@@ -325,7 +325,7 @@ function NewExercise({ onSave, back }) {
         onSave(x)
       }}
     >
-      <small>Exercícios novos ficam na sua biblioteca pessoal.</small>
+      <small>Só você verá este exercício. Ele sincroniza com sua conta e não altera a biblioteca dos outros membros.</small>
       <label>
         Nome do exercício
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required />

@@ -203,6 +203,8 @@ export const volume = (x, s) =>
     : 0
 export const weight = (p) =>
   p.items.reduce((sum, x) => sum + performed(x).reduce((a, s) => a + volume(x, s), 0), 0)
+export const effectiveSets = p => worksets(p).filter(s=>!isWarm(s))
+export const workVolume = p => p.items.reduce((sum,x)=>sum+performed(x).reduce((v,s)=>v+(isWarm(s)?0:volume(x,s)),0),0)
 export const identity = (x) =>
   [
     x.name,
@@ -276,10 +278,10 @@ export function nextOpen(a, i = a.i, j = a.j) {
 export function seedSet(a, i=a.i, j=a.j) {
   const x=a.items[i],s=x?.sets[j]
   if(!s||s.done||x.skipped)return a
-  const previous=x.sets.slice(0,j).filter(t=>t.done).at(-1)
+  const previous=x.sets.slice(0,j).filter(t=>t.done&&!t.skipped&&isWarm(t)===isWarm(s)&&(!t.unit||t.unit===x.unit)&&(!t.variant||t.variant===x.variant)).at(-1)
   if(!previous)return a
-  const weight=s.weight===''||s.weight==null?previous.weight:s.weight
-  const reps=s.reps===''||s.reps==null?previous.reps:s.reps
+  const weight=!s.manualWeight&&(s.weight===''||s.weight==null)?previous.weight:s.weight
+  const reps=!s.manualReps&&(s.reps===''||s.reps==null)?previous.reps:s.reps
   if(weight===s.weight&&reps===s.reps)return a
   return {...a,items:a.items.map((t,idx)=>idx===i?{...t,sets:t.sets.map((v,k)=>k===j?{...v,weight,reps}:v)}:t)}
 }

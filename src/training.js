@@ -13,7 +13,15 @@ import {
 // silenciosamente quando há mais de uma variante possível.
 const normalizedName = (s) => norm(s).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 const stripMarkup = (s) => s.replace(/\*\*|__|`/g, '').trim()
+const reviewVariants = {
+ 'desenvolvimento articulado':['Desenvolvimento articulado aberto'],
+ 'elevacao lateral na maquina':['Elevação lateral articulada'],
+ 'rosca scott na maquina':['Rosca Scott máquina','Bíceps Scott máquina','Bíceps máquina Scott']
+}
 const aliases = {
+ 'abdomen na maquina':'Abdômen máquina',
+ 'crucifixo invertido na maquina':'Crucifixo invertido máquina',
+ 'panturrilha sentada':'Panturrilha sentado',
   'cadeira extensora': 'Cadeira extensora', 'leg horizontal': 'Leg press horizontal',
   'triceps barra polia': 'Tríceps na polia com barra',
   'triceps testa corda': 'Tríceps testa com corda', 'panturrilha smith': 'Panturrilha Smith',
@@ -30,6 +38,7 @@ function findExercise(name, all) {
     const matches=all.filter(x=>normalizedName(x.name)===normalizedName(alias))
     if(matches.length===1)return {x:matches[0], alias:true}
   }
+  if(Object.hasOwn(reviewVariants,key))return {suggestions:reviewVariants[key].filter(n=>all.some(x=>x.name===n))}
   if(key.length<4)return {suggestions:[]}
   const words=key.split(' ').filter(w=>!['no','na','de','com','em'].includes(w))
   const candidates=all.filter(x=>words.every(w=>normalizedName(x.name).split(' ').some(t=>t===w)))
@@ -53,6 +62,8 @@ function readPrescription(body, selected) {
   if(tail){note=tail[1].trim();t=t.slice(0,tail.index).trim()}
   const rest=t.match(/(?:\(?\s*(?:descanso|intervalo|pausa)\s*:?\s*([^()]+?)\s*\)?$|\(\s*(\d+\s*(?:min(?:utos?)?|m|seg(?:undos?)?|s)(?:\s*\d+\s*s)?)\s*\)$)/i)
   if(rest){explicitRest=seconds(rest[1]||rest[2]);if(explicitRest===null||explicitRest<0||explicitRest>600)return {error:'Descanso inválido (0 a 600 s).'};t=t.slice(0,rest.index).trim().replace(/[,;:-]$/,'').trim()}
+  const effort=t.match(/\s+(at[eé]\s+a\s+falha)$/i)
+  if(effort){note=[effort[1],note].filter(Boolean).join('; ');t=t.slice(0,effort.index).trim()}
   // Accept 3 x 12, 3 séries de 12, 3 séries: 15/12/8, and a single explicit time.
   let m=t.match(/^(\d+)\s*(?:[x×✕]|s[eé]ries?\s*(?:de|:|x)?)\s*(.+)$/i)
   let count=m?Number(m[1]):1, target=m?m[2].trim():t
@@ -99,7 +110,7 @@ const cellKind=(x)=>{
   return ''
 }
 export function parseWorkout(text, extra = []) {
-  const errors=[],rows=[],plans=[]
+  const errors=[],rows=[],plans=[],recovery=[]
   const all=[...catalog,...extra]
   let current={name:'Treino importado',items:[],rows:[]},header=null,columns=[]
   const finish=()=>{if(current.rows.length)plans.push(current)}
@@ -107,13 +118,17 @@ export function parseWorkout(text, extra = []) {
     const line=raw.trim()
     if(!line||/^`{3}/.test(line)||/^[-*_]{3,}$/.test(line))continue
     const day=dayTitle(line) || (/^#{1,6}\s+[^|]+$/.test(line) && !/\d+\s*[x×]\s*\d+/.test(line) ? stripMarkup(line.replace(/^#{1,6}\s+/,'')) : null)
-    if(day){finish();current={name:day.slice(0,60),items:[],rows:[]};header=null;continue}
+    if(day){finish();current={name:day.slice(0,60),items:[],rows:[]};header=null;
+      if(/\b(recuperacao|descanso|folga)\b/.test(norm(day))){current.rest=true;recovery.push({name:day,notes:[]})}
+      continue}
+    if(current.rest&&!line.includes('|')&&!/\d+\s*(?:x|×|s[eé]ries?|min|seg)/i.test(line)&&/^(descanso|recupera|sono|alimenta|sem treino|folga|repouso)/i.test(line)){recovery.at(-1).notes.push(line);continue}
     const fail=(message,suggestions=[],nameColumn=null)=>{errors.push(raw);const row={index,raw,error:message,suggestions,nameColumn};rows.push(row);current.rows.push(row)}
     let name='',body=''
     if(line.includes('|')){
       const cells=line.replace(/^\||\|$/g,'').split('|').map(stripMarkup)
       if(cells.every(c=>/^:?-{2,}:?$/.test(c)))continue
       const kind=cells.map(cellKind)
+      if(kind.includes('sets')&&!kind.includes('target'))kind[kind.indexOf('sets')]='combined'
       if(kind.includes('name')&&(kind.includes('combined')||kind.includes('target'))){header=kind;columns=cells;continue}
       if(header){
         if(cells.length!==header.length){fail('A linha tem mais ou menos colunas do que o cabeçalho.');continue}
@@ -132,7 +147,7 @@ export function parseWorkout(text, extra = []) {
       name=m[1].trim().replace(/[:–—-]$/,'').trim();body=m[2].trim()
     }
     const match=findExercise(name,all)
-    if(!match.x){fail('Escolha o nome exato da variante na biblioteca.',match.suggestions,line.includes('|')&&header?header.indexOf('name'):null);continue}
+    if(!match.x){fail('Escolha o nome exato da variante na biblioteca.',match.suggestions,line.includes('|')&&header?header.indexOf('name'):null);rows.at(-1).unknown=name;continue}
     const result=readPrescription(body,match.x)
     if(result.error){fail(result.error);continue}
     if(current.items.length>=35){fail('Limite de 35 exercícios por ficha. Divida em mais dias.');continue}
@@ -140,7 +155,7 @@ export function parseWorkout(text, extra = []) {
     current.items.push(result.item);current.rows.push(row);rows.push(row)
   }
   finish()
-  return {items:plans.flatMap(x=>x.items),errors,plans,rows}
+  return {items:plans.flatMap(x=>x.items),errors,plans,rows,recovery}
 }
 export function progress(history, x) {
   const pair = history

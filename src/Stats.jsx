@@ -1,6 +1,7 @@
 import { Choice } from './Choice.jsx'
 import { Comparison } from './Extras.jsx'
 import { isWarm } from './core.js'
+import {workVolume} from './core.js'
 import React, { useState } from 'react'
 import { TrendingUp, ArrowDownToLine, ChevronLeft, ChevronRight, Trophy } from 'lucide-react'
 import { useApp, Head, Segments, Empty, Icon, download } from './ui.jsx'
@@ -293,7 +294,7 @@ export function Stats() {
               </div>
               <div className="row spread">
                 <b>{monthly.length} treinos</b>
-                <b>{num(monthly.reduce((s, h) => s + weight(h), 0))} kg</b>
+                <b>{num(monthly.reduce((s, h) => s + workVolume(h), 0))} kg de trabalho</b>
               </div>
             </div>
             <div className="row spread">
