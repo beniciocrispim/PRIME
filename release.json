@@ -1,5 +1,5 @@
 {
-  "version": "4.0.2",
+  "version": "4.1.0",
   "projectRef": "roajvrqssxckykuvbbnq",
   "evidence": {
     "authAndRecovery": "",
@@ -14,10 +14,10 @@
   },
   "observations": {
     "date": "2026-12-24",
-    "scope": "Comunidade por assuntos, navegação enxuta, audiência de story explícita, contatos elegíveis por convite de uso único.",
+    "scope": "Curtos privados e rede elegível separados. Validação técnica de arquivos reais, revisão independente, reprodução autorizada por bytes verificados, denúncia e revogação.",
     "auth": "Modelos personalizados de confirmação, recuperação, magic link e mudança de e-mail salvos no painel real. Convite falhou na validação do servidor; envio após alteração ainda não verificado.",
-    "social": "Comunidade protegida disponível sem aprovação individual, mídia privada; rede identificável e mensagens limitadas às permissões existentes.",
-    "database": "015 a 018 incrementais aplicadas ao PRIME existente, sem alteração de concessões.",
+    "social": "Mídia submetida só para conexões adultas mútuas após revisão autorizada. Zero moderadores adultos ativos em produção; publicação externa ainda não verificada e permanece condicionada.",
+    "database": "019 revisões de vídeos incremental aplicada ao projeto PRIME existente, funções Edge implantadas; nenhuma conta recebeu privilégios sociais.",
     "release": "Não preencher os gates de lançamento amplo sem evidência de produção."
   },
   "historicalObservations": {

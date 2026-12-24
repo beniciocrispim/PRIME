@@ -7,6 +7,8 @@ import { Studio } from './Studio.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
 import { Choice } from './Choice.jsx'
 import { PrivateShortPlayer } from './MediaPlayback.jsx'
+import { NetworkVideos } from './NetworkVideos.jsx'
+import { VideoPublicationStatus } from './VideoReview.jsx'
 import { MediaCreator } from './MediaCreator.jsx'
 import { PrivateMediaGrid, useMediaItems, MediaDisplay } from './MediaLibrary.jsx'
 import { hashtags,topicNormalize,topicList,topicFeed } from './topics.js'
@@ -366,17 +368,18 @@ export function SocialProfile({profileID,own=false}){
  </main>
 }
 function Shorts(){
- const {go}=useApp()
+ const {go,hub}=useApp()
  const {items,loading,error,reload,hasMore,more}=useMediaItems({kind:'short'})
- const [view,setView]=useState(0),[create,setCreate]=useState(false)
+ const [view,setView]=useState(0),[create,setCreate]=useState(false),[mode,setMode]=useState(eligible(hub)?'network':'mine')
  const current=items[Math.min(view,items.length-1)]
- if(create)return <main className="net-shell"><MediaCreator overlay kind="short" onSaved={reload} onClose={()=>{setCreate(false);reload()}}/></main>
+ if(create)return <main className="net-shell"><MediaCreator overlay kind="short" onSaved={()=>{reload();setMode('mine')}} onClose={()=>{setCreate(false);reload()}}/></main>
  return <main className="net-shell"><Head title="Curtos" action={<Icon icon={Plus} label="Criar vídeo" onClick={()=>setCreate(true)}/>}/>
- <small><Lock size={13}/> Vídeos privados, acessíveis apenas na sua conta. Publicação externa de vídeo depende da validação de mídia no servidor.</small>
+ <div className="net-feed-tabs" role="group" aria-label="Curtos"><button aria-pressed={mode==='network'} className={mode==='network'?'active':''} onClick={()=>setMode('network')}>Da rede</button><button aria-pressed={mode==='mine'} className={mode==='mine'?'active':''} onClick={()=>setMode('mine')}>Meus vídeos</button></div>
+ {mode==='network'?<NetworkVideos/>:<>
  {loading&&!items.length?<div className="net-skeleton tall" role="status" aria-label="Carregando vídeos"/>:error?<p role="alert">{error}<button className="link" onClick={reload}> Tentar novamente</button></p>:current?
- <PrivateShortPlayer items={items} index={view} onIndex={setView} hasMore={hasMore} onMore={more} loadingMore={loading}/>: 
+ <><PrivateShortPlayer items={items} index={view} onIndex={setView} hasMore={hasMore} onMore={more} loadingMore={loading}/><VideoPublicationStatus key={current.id} item={current}/></>: 
  <div className="net-short-empty"><Film size={36}/><h2>Seus vídeos começam aqui.</h2><p>Escolha um vídeo do aparelho. Assista e revise o resultado no seu espaço privado.</p><button className="primary" onClick={()=>setCreate(true)}>Criar vídeo</button></div>}
- <button className="link" onClick={()=>go('gallery',{kind:'short'})}>Gerenciar meus vídeos</button>
+ <button className="link" onClick={()=>go('gallery',{kind:'short'})}>Gerenciar meus vídeos</button></>}
  </main>
 }
 function InboxGate(){
