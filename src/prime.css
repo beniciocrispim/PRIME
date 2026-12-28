@@ -125,3 +125,13 @@ body .auth-login .auth-content{border:0;box-shadow:none;background:transparent;p
 .prime-shell .card.weekcard .line{background:var(--edge)}
 [data-theme=light] .prime-shell .chart path[stroke-dasharray]{stroke:#aab0ab}
 [data-density=compact] .prime-shell .stack{gap:10px}
+/* Keep accent controls legible under the account's light palette. */
+html body .prime-shell .top .tools button.quickCreate,
+html body .prime-shell .count{color:var(--on-accent);background:var(--lime)}
+html body .prime-shell .top .bell .count{right:0;top:0;font-size:10px;min-width:17px;height:17px;line-height:15px}
+html body .prime-shell .top .quickCreate{margin-left:5px}
+html[data-theme=light] body .prime-shell .workArt{background:#191c1f;color:#fff}
+html[data-theme=light] body .prime-shell .workArt :is(h2,h3,p,small){color:#fff}
+html[data-theme=light] body .prime-shell .workArt .eyebrow{color:#c0fa49}
+html[data-theme=light] body .prime-shell .week button[aria-pressed=true] :is(b,small){color:var(--on-accent)}
+@media(max-width:360px){.prime-shell .top .tools .icon{max-width:44px}.prime-shell .top .brand{gap:3px}}
