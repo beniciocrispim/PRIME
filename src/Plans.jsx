@@ -1,3 +1,4 @@
+import { replacement, refreshSession } from './sessionPlan.js'
 import { ExportPlans } from './PlanFiles.jsx'
 import { rotation } from './rotation.js'
 import { Repeat2 } from 'lucide-react'
@@ -612,6 +613,7 @@ export function Editor({ plan }) {
   const [name, setName] = useState(draft?.name ?? plan?.name ?? ''),
     [items, set] = useState(draft?.items ?? plan?.items ?? []),
     [picker, pick] = useState(false),
+    [swap, setSwap] = useState(null),
     [idx, expand] = useState(plan?.items.length === 1 ? 0 : -1),
     [dragging,setDragging]=useState(-1)
   useEffect(()=>{try{sessionStorage.setItem(key,JSON.stringify({name,items}))}catch{}},[name,items,key])
@@ -638,9 +640,11 @@ export function Editor({ plan }) {
     p.id = mine ? plan.id : uid()
     if(mine && plan.archived)p.archived=true
     forgetDraft()
-    patch({ plans: [p, ...data.plans.filter((t) => t.id !== p.id)] })
+    const current=mine && data.active?.planId===p.id
+    const active=current?refreshSession(data.active,p):null
+    patch({ plans: [p, ...data.plans.filter((t) => t.id !== p.id)], ...(active?{active}:{}) })
     root('detail', { plan: p })
-    notify('Ficha salva em Meus treinos')
+    notify(active?'Ficha e treino em andamento atualizados':current?'Ficha salva. Há dados em edição no treino aberto. Use Atualizar treino de hoje após concluir a série.':'Ficha salva em Meus treinos')
   }
   return (
     <div className="slim stack">
@@ -697,6 +701,7 @@ export function Editor({ plan }) {
               />
             </div>
           </div>
+          {idx===i&&<button className="secondary" onClick={()=>setSwap(i)}><Repeat2/> Trocar exercício</button>}
           {idx === i && (
             <EditItem
               x={x}
@@ -721,6 +726,13 @@ export function Editor({ plan }) {
           Salvar treino
         </button>
       )}
+      {swap!==null&&<Modal big title="Trocar exercício" onClose={()=>setSwap(null)}>
+        <p>Substituir {items[swap].name}. Confira as metas antes de salvar.</p>
+        <Library onPick={item=>{
+          set(items.map((x,k)=>k===swap?replacement(x,item):x))
+          setSwap(null)
+        }}/>
+      </Modal>}
       {picker && (
         <Modal big title="Adicionar exercício" onClose={() => pick(false)}>
           <Library

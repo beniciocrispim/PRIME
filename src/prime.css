@@ -147,3 +147,5 @@ html[data-theme=light] body .prime-shell .week button[aria-pressed=true] :is(b,s
 .cycle-strip small{text-align:center;line-height:1.25;overflow-wrap:anywhere}
 .cycle-strip [aria-current=step] b{background:var(--lime);color:var(--on-accent)}
 .cycle-strip [aria-current=step] small{color:var(--lime)}
+body .toast[role=status]{pointer-events:none}
+.prime-shell.with-nav .editCard,.prime-shell.with-nav .slim button.primary{scroll-margin-block:100px}

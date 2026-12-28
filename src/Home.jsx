@@ -156,7 +156,7 @@ export function PlanCard({ p, onClick }) {
   )
 }
 export function Home() {
-  const { data, plans, p, go, show, start, confirm, patch } = useApp()
+  const { data, plans, p, go, show, start, confirm, patch, restart, updateToday } = useApp()
   const today = dayIndex(Date.now())
   const [day, setDay] = useState(today)
   const [cal, setCal] = useState(false)
@@ -176,6 +176,7 @@ export function Home() {
   const a = active && active.planId === selectedId && (cycle || keyDay(active.start) === keyDay(date))
     ? active : null
   const preview = active && !a
+  const visibleItems=(a||plan)?.items.filter(x=>!x.replacedBy)
   const open = (x) => show('exercise', { x })
   return (
     <>
@@ -281,6 +282,11 @@ export function Home() {
               </button>
             </div>
           )}
+          {a&&<div className="wrap">
+            {plan&&data.plans.some(t=>t.id===a.planId)&&<button className="secondary" onClick={()=>go('editor',{plan})}>Editar ficha</button>}
+            {plan&&<button className="secondary" onClick={()=>confirm('Atualizar treino de hoje?', 'Aplicar a ficha salva aos exercícios pendentes? As trocas temporárias podem ser substituídas. Séries concluídas ficam no resumo.',()=>updateToday(plan),'Atualizar treino')}>Atualizar treino de hoje</button>}
+            <button className="link" onClick={restart}>Reiniciar treino</button>
+          </div>}
           {preview && (
             <div className="card stack">
               <small>Outra sessão aberta · {worksets(active).length}/{total(active)} séries</small>
@@ -307,7 +313,7 @@ export function Home() {
             <section>
               <div className="row spread sectionTitle">
                 <h2>
-                  Exercícios <span className="muted">{(a || plan).items.length}</span>
+                  Exercícios <span className="muted">{visibleItems.length}</span>
                 </h2>
                 <button
                   className="link"
@@ -318,7 +324,7 @@ export function Home() {
                 </button>
               </div>
               <div className="card rows">
-                {(a || plan).items.map((x, i) => (
+                {visibleItems.map((x, i) => (
                   <ExerciseRow
                     x={x}
                     key={i}

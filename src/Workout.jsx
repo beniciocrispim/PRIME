@@ -1,3 +1,4 @@
+import { replacement, hasProgress } from './sessionPlan.js'
 import { rotation } from './rotation.js'
 import {ActivityPanel} from './Activity.jsx'
 import {isTimed,measure,activityLabel,activityDetails,activityTotals} from './cardio.js'
@@ -183,9 +184,10 @@ function Rest({ a, set, now }) {
   )
 }
 export function Workout() {
-  const { data, patch, root, notify, confirm } = useApp()
+  const { data, patch, root, notify, confirm, restart } = useApp()
   const a = data.active,
     [modal, open] = useState(''),
+    [saveSwap, setSaveSwap] = useState(false),
     now = useNow(400)
 
   const { items, i, j } = a,
@@ -257,16 +259,25 @@ export function Workout() {
       'Finalizar',
     )
   }
+  const saved=data.plans.find(p=>p.id===a.planId)
+  const slot=items.slice(0,i).filter(t=>!t.replacedBy).length
+  const canSave=!!saved&&!x.replacedBy&&saved.items[slot]?.name===x.name
   function replace(item) {
-    if (items.length >= 35) return notify('Limite de 35 exercícios na sessão.')
-    const next = begin({
-      items: [exercise(item, Math.max(1, x.sets.length - performed(x).length))],
-    }).items[0]
-    next.replaces = x.name
-    const updated = items.slice()
-    updated.splice(i, 1, { ...x, skipped: true, replacedBy: item.name }, next)
-    change({ items: updated, i: i + 1, j: 0 })
+    if(x.sets.some(t=>t.activityDraft?.startedAt))return notify('Pause o cronômetro da atividade antes de trocar.')
+    const keep=hasProgress(x)
+    if (keep&&items.length>=35) return notify('Limite de 35 exercícios na sessão.')
+    const target=replacement(x,item)
+    const next=begin({items:[target]}).items[0]
+    if(keep)next.sets=next.sets.slice(Math.min(performed(x).length,next.sets.length-1))
+    next.replaces=x.name
+    const updated=items.slice()
+    if(keep)updated.splice(i,1,{...x,skipped:true,replacedBy:item.name},next)
+    else updated.splice(i,1,next)
+    const persist=canSave&&saveSwap
+    patch({active:{...a,items:updated,i:keep?i+1:i,j:0,rest:null},
+      ...(persist?{plans:data.plans.map(p=>p===saved?{...p,items:p.items.map((old,k)=>k===slot?replacement(old,item):old)}:p)}:{})})
     open('')
+    notify(persist?'Exercício trocado na sessão e na ficha':'Exercício trocado nesta sessão')
   }
   const resume = () =>
     change({ pausedAt: null, pauseMs: (a.pauseMs || 0) + Date.now() - a.pausedAt })
@@ -338,7 +349,7 @@ export function Workout() {
             <button className="soft" onClick={() => open('settings')}>
               {timed?'Aparelho':modes[x.mode] || 'Tipo de carga'} · Ajuste
             </button>
-            <button className="soft" onClick={() => open('swap')}>
+            <button className="soft" onClick={() => {setSaveSwap(false);open('swap')}}>
               Trocar exercício
             </button>
           </div>
@@ -550,8 +561,9 @@ export function Workout() {
       {modal === 'swap' && (
         <Modal big title="Substituir exercício" onClose={() => open('')}>
           <small>
-            O original e suas séries continuam no resumo. Confira as metas do novo exercício.
+            As séries concluídas ficam no resumo. Confira as metas do novo exercício.
           </small>
+          {canSave?<label className="prime-check"><input type="checkbox" checked={saveSwap} onChange={e=>setSaveSwap(e.target.checked)}/>Salvar troca também na ficha {saved.name}</label>:<small>Troca apenas para esta sessão.</small>}
           <Library initialGroup={x.group} onPick={replace} />
         </Modal>
       )}
@@ -653,6 +665,9 @@ export function Workout() {
           >
             <Flag />
             Finalizar treino
+          </button>
+          <button className="secondary" onClick={()=>{open('');restart()}}>
+            <RotateCcw/> Reiniciar treino
           </button>
           <button
             className="link danger"

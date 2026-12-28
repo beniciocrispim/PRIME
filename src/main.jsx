@@ -1,3 +1,4 @@
+import { restartSource, refreshSession } from './sessionPlan.js'
 import { CommunityChat } from './CommunityChannels.jsx'
 import { ProtectedCommunity } from './ProtectedCommunity.jsx'
 
@@ -433,6 +434,25 @@ function App({ id, switchUser, initial }) {
       'Descartar anterior e iniciar',
     )
   }
+  function restart() {
+    const previous=r.data.active
+    if(!previous)return
+    const plan=restartSource(previous,plans)
+    if(!plan)return notify('Não foi possível preparar a ficha. A sessão foi mantida.')
+    confirm('Reiniciar treino?', 'Você vai começar “'+plan.name+'” do zero. As séries, as trocas temporárias e o tempo desta sessão serão apagados. O histórico e a sequência ABC serão mantidos.',()=>{
+      if(r.data.active!==previous || r.data.plans!==data.plans || r.conflict)
+        return notify('A sessão mudou. Confira os dados antes de reiniciar.')
+      startSession(plan)
+      notify('Treino reiniciado')
+    },'Reiniciar treino')
+  }
+  function updateToday(plan) {
+    if(r.conflict||data.active!==r.data.active)return notify('Confira a sincronização antes de atualizar.')
+    const active=refreshSession(r.data.active,plan)
+    if(!active)return notify('Há dados pendentes. Conclua as séries em edição ou reinicie o treino.')
+    patch({active})
+    notify('Sessão atualizada com a ficha salva')
+  }
   function startSession(plan) {
     const active = begin(plan)
     active.items.forEach((x) => {
@@ -479,6 +499,8 @@ function App({ id, switchUser, initial }) {
     pop,
     plans,
     start,
+    restart,
+    updateToday,
     logout,
   }
   const selected = ['people','search','shorts','socialprofile','saved'].includes(page) ? (page==='socialprofile'?'profile':page==='search'||page==='people'?'people':page==='shorts'?'shorts':'social') : ['library', 'editor', 'detail'].includes(page)
