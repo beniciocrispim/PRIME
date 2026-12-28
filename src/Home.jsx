@@ -168,13 +168,16 @@ export function Home() {
   const volume = records.flat().reduce((a, h) => a + workVolume(h), 0)
   const count = records.flat().length
   const h = !cycle && records[day].find((h) => h.planId === plan?.id)
-  const a = data.active
+  const active = data.active
+  const a = active && (cycle || (active.planId === plan?.id && keyDay(active.start) === keyDay(date)))
+    ? active : null
+  const preview = active && !a
   const open = (x) => show('exercise', { x })
   return (
     <>
       <Head
         title={'Olá, ' + p.name.trim().split(' ')[0]}
-        kicker={(demo ? 'Prévia local · ' : '') + dateLabel(Date.now(), true)}
+        kicker={(demo ? 'Prévia local · ' : '') + dateLabel(cycle ? Date.now() : date, true)}
         action={
           <button className="secondary" onClick={() => setCal(true)}>
             {cycle?<Repeat2/>:<CalendarDays/>}
@@ -207,6 +210,14 @@ export function Home() {
               </button>
             ))}
           </div>}
+          {preview && (
+            <button className="shortcut row" onClick={() => go('active')}>
+              <Play size={18} />
+              <span className="grow">Retomar · {active.name}</span>
+              <span>{worksets(active).length}/{total(active)}</span>
+              <ChevronRight size={18} />
+            </button>
+          )}
           {a ? (
             <Hero p={a} label="Em andamento">
               <div className="line">
@@ -231,10 +242,10 @@ export function Home() {
               <div className="row">
                 <button
                   className="primary"
-                  onClick={() => (h ? go('summary', { id: h.id }) : start(plan))}
+                  onClick={() => (h ? go('summary', { id: h.id }) : preview ? go('detail', { plan }) : start(plan))}
                 >
-                  {h ? <ListChecks /> : <Play fill="currentColor" />}
-                  {h ? 'Ver resumo' : 'Iniciar treino'}
+                  {h || preview ? <ListChecks /> : <Play fill="currentColor" />}
+                  {h ? 'Ver resumo' : preview ? 'Ver ficha' : 'Iniciar treino'}
                 </button>
                 <Icon
                   icon={Repeat2}
