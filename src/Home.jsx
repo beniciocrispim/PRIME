@@ -1,3 +1,5 @@
+import { letters, rotation, validOrder } from './rotation.js'
+import { Segments } from './ui.jsx'
 import { TimePicker } from './TimePicker.jsx'
 import { Choice } from './Choice.jsx'
 import { demo } from './store.js'
@@ -56,12 +58,49 @@ export function Hero({ p, label, children }) {
     </section>
   )
 }
-export function Schedule({ day, onClose, initial }) {
+export function Schedule({ day, onClose, initial, abc=false }) {
   const { data, patch, plans, notify } = useApp()
+  const cycle=rotation(data)
+  const [mode, switchMode]=useState(!initial && (abc||cycle)?'abc':'week')
+  const [ids, assign]=useState(()=>letters.map((letter,i)=>{
+    const saved=data.rotation?.ids?.[i]
+    if(saved) return plans.some(p=>p.id===saved)?saved:''
+    const matches=plans.filter(p=>p.name.trim().toUpperCase().match(/^(?:TREINO |FICHA )?([ABC])(?:$|[ :–—-])/u)?.[1]===letter)
+    return matches.length===1?matches[0].id:''
+  }))
+  const [first, selectFirst]=useState(cycle?.index??0)
+  const ready=validOrder(ids)&&ids.every(id=>plans.some(p=>p.id===id))
   const [week, set] = useState(data.week.map((v, i) => (i === day && initial ? initial : plans.some(p=>p.id===v)?v:'')))
   const [times, slots] = useState(data.times || Array(7).fill(''))
   return (
-    <Modal title="Minha semana" onClose={onClose}>
+    <Modal title="Minha rotina" onClose={onClose}>
+      <Segments options={[[ 'week','Dias fixos'],['abc','Sequência ABC']]} value={mode} onChange={switchMode}/>
+      {mode==='abc'?<>
+        <p>Ao finalizar A, o próximo será B. Depois de C, você volta ao A. Dias de descanso e treinos fora da ordem não avançam a sequência.</p>
+        {letters.map((letter,i)=><div className="row cycle-slot" key={letter}>
+          <b>{letter}</b>
+          <Choice className="grow" aria-label={'Treino '+letter} value={ids[i]}
+            onChange={e=>assign(ids.map((v,k)=>k===i?e.target.value:v))}>
+            <option value="">Escolher ficha</option>
+            {plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+          </Choice>
+        </div>)}
+        {plans.length<3?<p role="status">Crie ou importe três fichas em Treinos para ativar o ABC.</p>:
+          new Set(ids.filter(Boolean)).size<ids.filter(Boolean).length&&<p role="status">Escolha uma ficha diferente para cada letra.</p>}
+        <div role="group" aria-label="Próximo treino">
+          <h3>Qual é o próximo treino?</h3>
+          <Segments options={letters.map((letter,i)=>[i,letter])} value={first} onChange={selectFirst}/>
+        </div>
+        <small>Os horários semanais ficam pausados. Seus compromissos marcados continuam na agenda.</small>
+        <button className="primary" disabled={!ready} onClick={()=>{
+          if(!ready)return
+          if(first!==cycle?.index || ids.some((id,i)=>id!==cycle.ids[i]))
+            patch({rotation:{ids,first,since:Date.now(),enabled:true}})
+          onClose()
+          notify('Próximo treino · '+letters[first])
+        }}><Check/>{cycle?'Salvar sequência':'Ativar sequência ABC'}</button>
+      </>:<>
+      {cycle&&<small>Salvar a semana desativa o ABC e mantém as três fichas salvas.</small>}
       <p>
         A programação se repete toda semana. Defina os horários que quer ver na sua agenda privada.
       </p>
@@ -90,13 +129,14 @@ export function Schedule({ day, onClose, initial }) {
       <button
         className="primary"
         onClick={() => {
-          patch({ week, times: times.map((t, i) => (week[i] ? t : '')) })
+          patch({ ...(cycle?{rotation:{...data.rotation,enabled:false}}:{}), week, times: times.map((t, i) => (week[i] ? t : '')) })
           onClose()
           notify('Semana atualizada')
         }}
       >
         <Check /> Salvar semana
       </button>
+      </>}
     </Modal>
   )
 }
@@ -121,12 +161,13 @@ export function Home() {
   const [day, setDay] = useState(today)
   const [cal, setCal] = useState(false)
   const date = dateAt(day - today)
-  const plan = plans.find((t) => t.id === data.week[day])
+  const cycle=rotation(data)
+  const plan = plans.find(t=>t.id===(cycle?cycle.id:data.week[day]))
   const week = days.map((v, i) => dateAt(i - today))
   const records = week.map((d) => data.history.filter((h) => keyDay(h.end) === keyDay(d)))
   const volume = records.flat().reduce((a, h) => a + workVolume(h), 0)
   const count = records.flat().length
-  const h = records[day].find((h) => h.planId === plan?.id)
+  const h = !cycle && records[day].find((h) => h.planId === plan?.id)
   const a = data.active
   const open = (x) => show('exercise', { x })
   return (
@@ -136,14 +177,18 @@ export function Home() {
         kicker={(demo ? 'Prévia local · ' : '') + dateLabel(Date.now(), true)}
         action={
           <button className="secondary" onClick={() => setCal(true)}>
-            <CalendarDays />
-            <span className="wide">Organizar </span>Semana
+            {cycle?<Repeat2/>:<CalendarDays/>}
+            {cycle?'Editar ABC':'Minha rotina'}
           </button>
         }
       />
       <div className="homeGrid">
         <main className="stack homeMain">
-          <div className="week">
+          {cycle?<button className="cycle-strip" onClick={()=>setCal(true)} aria-label={'Editar sequência ABC. Próximo treino '+cycle.letter}>
+            {letters.map((letter,i)=><span key={letter} aria-current={cycle.index===i?'step':undefined}>
+              <b>{letter}</b><small>{plans.find(p=>p.id===cycle.ids[i])?.name||'Escolher ficha'}</small>
+            </span>)}
+          </button>:<div className="week">
             {week.map((d, i) => (
               <button
                 key={i}
@@ -161,7 +206,7 @@ export function Home() {
                 )}
               </button>
             ))}
-          </div>
+          </div>}
           {a ? (
             <Hero p={a} label="Em andamento">
               <div className="line">
@@ -176,7 +221,7 @@ export function Home() {
             <Hero
               p={plan}
               label={
-                h
+                cycle ? 'Próximo treino · '+cycle.letter : h
                   ? 'Registrado · ' + dateLabel(h.end)
                   : day === today
                     ? 'Treino de hoje' + (data.times?.[day] ? ' · ' + data.times[day] : '')
@@ -199,6 +244,12 @@ export function Home() {
                 />
               </div>
             </Hero>
+          ) : cycle ? (
+            <div className="card stack">
+              <h2>Escolha a ficha {cycle.letter}</h2>
+              <p>A ficha anterior foi arquivada ou excluída.</p>
+              <button className="primary" onClick={()=>setCal(true)}>Ajustar sequência</button>
+            </div>
           ) : (
             <div className="card stack">
               <Coffee className="lime" size={34} />

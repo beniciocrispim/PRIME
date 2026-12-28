@@ -1,3 +1,4 @@
+import { rotation } from './rotation.js'
 import {ActivityPanel} from './Activity.jsx'
 import {isTimed,measure,activityLabel,activityDetails,activityTotals} from './cardio.js'
 import { Choice } from './Choice.jsx'
@@ -700,6 +701,7 @@ export function Summary({ id, fresh }) {
         Treino indisponível · Voltar
       </button>
     )
+  const cycle=fresh && rotation(data)
   const old = data.history.filter((t) => t.end < h.end)
   const plan = {
     ...(cleanPlan({ ...h, items: h.items.filter((t) => !t.replacedBy) },{privateTargets:true}) || cleanPlan(h)),
@@ -761,6 +763,9 @@ export function Summary({ id, fresh }) {
           </div>
         </div>
       </div>
+      {cycle&&<button className="cycle-entry row left" onClick={()=>root('home')}>
+        <b>Próximo treino · {cycle.letter}</b><ArrowRight/>
+      </button>}
       {!!activities.length&&<div className="card row spread"><b>Atividades por tempo</b><strong>{clock(activitySeconds)}</strong></div>}
       <small>{completedWorksets(h).length} séries de trabalho · {completedWarmsets(h).length} de aquecimento · {num(weight(h))} kg total registrado</small>
       <div className="wrap even">

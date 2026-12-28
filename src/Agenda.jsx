@@ -605,7 +605,7 @@ export function Agenda({ create = false, selected = '', partner = '', plan = nul
         </div>
         <button className="link" onClick={() => change('week')}>
           <Repeat2 />
-          Definir horários fixos da semana
+          {data.rotation?.enabled?'Editar sequência ABC':'Definir horários fixos da semana'}
         </button>
       </div>
       <Segments

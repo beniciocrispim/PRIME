@@ -1,3 +1,4 @@
+import { rotation } from './rotation.js'
 import { cleanPlan, presets, dayIndex, dateAt, keyDay, estimates, uid, pad } from './core.js'
 export const dayMs = 86400000
 export const isLive = (story, now = Date.now()) => Date.parse(story.created_at) > now - dayMs
@@ -13,6 +14,7 @@ export const collision = (events, draft) =>
     (e) => e.id !== draft.id && future(e) && startOf(e) < endOf(draft) && startOf(draft) < endOf(e),
   )
 export function routine(data, plans, owner, from = new Date(), days = 28) {
+  if (rotation(data)) return []
   const events = []
   for (let i = 0; i < days; i++) {
     const date = dateAt(i, from),

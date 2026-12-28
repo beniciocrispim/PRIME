@@ -1,3 +1,5 @@
+import { rotation } from './rotation.js'
+import { Repeat2 } from 'lucide-react'
 import {isTimed,activityLabel} from './cardio.js'
 import {MetricInputs} from './Activity.jsx'
 import { Choice } from './Choice.jsx'
@@ -58,6 +60,8 @@ import {
 } from './core.js'
 export function Plans({ tab: initial }) {
   const { data, go, plans } = useApp()
+  const [editingCycle,editCycle]=useState(false)
+  const cycle=rotation(data)
   const [tab, set] = useState(['favorites','archived'].includes(initial)?initial:reviewed&&initial==='presets'?'presets':'mine'),
     [q, filter] = useState(''),
     [tag, category] = useState('')
@@ -81,6 +85,12 @@ export function Plans({ tab: initial }) {
           </button>
         }
       />
+      <button className="cycle-entry row left" onClick={()=>editCycle(true)}>
+        <Repeat2 className="lime"/><span className="grow"><b>Sequência ABC</b>
+        <small>{cycle?'Próximo · '+cycle.letter+' · '+(plans.find(p=>p.id===cycle.id)?.name||'Escolher ficha'):'A → B → C → A, sem dias fixos'}</small></span>
+        <span className="lime">{cycle?'Editar':'Configurar'}</span>
+      </button>
+      {editingCycle&&<Schedule abc day={dayIndex(Date.now())} onClose={()=>editCycle(false)}/>}
       <div className="wrap controls">
         <Segments options={[['mine','Minhas fichas'],['favorites','Favoritas'],['archived','Arquivo'],...(reviewed?[['presets','Prontas']]:[])]} value={tab} onChange={set}/>
         <Import />

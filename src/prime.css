@@ -135,3 +135,15 @@ html[data-theme=light] body .prime-shell .workArt :is(h2,h3,p,small){color:#fff}
 html[data-theme=light] body .prime-shell .workArt .eyebrow{color:#c0fa49}
 html[data-theme=light] body .prime-shell .week button[aria-pressed=true] :is(b,small){color:var(--on-accent)}
 @media(max-width:360px){.prime-shell .top .tools .icon{max-width:44px}.prime-shell .top .brand{gap:3px}}
+
+/* Flexible ABC schedule */
+.cycle-entry,.cycle-strip{background:var(--card);color:var(--text);border-radius:16px;width:100%;padding:14px;display:flex;align-items:center;gap:12px}
+.cycle-entry small{display:block;color:var(--muted);margin-top:4px}
+.cycle-entry>span:last-child{font-size:14px}
+.cycle-slot .prime-choice{min-width:0;width:auto;flex:1}
+.cycle-slot>b,.cycle-strip b{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font:700 24px var(--number);background:var(--field);color:var(--text)}
+.cycle-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;gap:6px}
+.cycle-strip span{display:grid;justify-items:center;gap:6px;min-width:0}
+.cycle-strip small{text-align:center;line-height:1.25;overflow-wrap:anywhere}
+.cycle-strip [aria-current=step] b{background:var(--lime);color:var(--on-accent)}
+.cycle-strip [aria-current=step] small{color:var(--lime)}
