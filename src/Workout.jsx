@@ -68,7 +68,7 @@ import {
   afterRest,
   nextOpen,
   variants,
-  target,
+  freeReps, setNote, target,
   cleanPlan,
   goalPoints,
 } from './core.js'
@@ -392,7 +392,7 @@ export function Workout() {
                 <b>{v.done ? (timed?activityLabel(x,v):num(v.weight)+' kg') : target(v)}</b>
                 <small>
                   {v.done&&!timed ? v.reps + ' ' : ''}
-                  {!v.done||!timed?unit(x):''}
+                  {!v.done&&freeReps(v)?'sem meta':!v.done||!timed?unit(x):''}
                 </small>
               </button>
             ))}
@@ -400,8 +400,8 @@ export function Workout() {
           <div className="guidance">
             <Target size={20} />
             <b>
-              {target(s)} {unit(x)}
-              {s.note ? ' · ' + s.note : ''}
+              {freeReps(s) ? 'Repetições livres' : target(s)+' '+unit(x)}
+              {setNote(s) ? ' · ' + setNote(s) : ''}
             </b>
           </div>
           {/até (?:a )?falha/i.test(s.note || '') && (

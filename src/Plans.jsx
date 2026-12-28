@@ -59,7 +59,7 @@ import {
   num,
   performed,
   unit,
-  target,
+  freeReps, setNote,
   duration,
   isWarm,
 } from './core.js'
@@ -521,7 +521,9 @@ function EditItem({ x, change, remove }) {
       {x.sets.map((v, i) => (
         <React.Fragment key={i}><div className="editSet">
           <b>{i + 1}</b>
-          {['min', 'max'].map((k) => (
+          {freeReps(v) ? <button type="button" className="link" style={{gridColumn:'span 2'}}
+            aria-label={'Livre · definir meta da série '+(i+1)}
+            onClick={()=>set(i,{min:'',max:'',note:setNote(v)})}>Livre ✎</button> : ['min', 'max'].map((k) => (
             <input
               key={k}
               aria-label={(k === 'min' ? 'Mínimo' : 'Máximo') + ' série ' + (i + 1)}
@@ -544,9 +546,9 @@ function EditItem({ x, change, remove }) {
           <input
             aria-label={'Observação da série ' + (i + 1)}
             placeholder="Opcional"
-            value={v.note}
-            maxLength={120}
-            onChange={(e) => set(i, { note: e.target.value })}
+            value={setNote(v)}
+            maxLength={freeReps(v)?112:120}
+            onChange={(e) => set(i, { note: (freeReps(v)?'[Livre] ':'')+e.target.value })}
           />
           <Icon
             icon={X}
@@ -554,7 +556,7 @@ function EditItem({ x, change, remove }) {
             disabled={x.sets.length === 1}
             onClick={() => change({ sets: x.sets.filter((_, k) => k !== i) })}
           />
-        </div>{isTimed(x)?<MetricInputs x={x} value={v.metrics||{}} onChange={metrics=>set(i,{metrics})}/>:<label className="prime-check"><input type="checkbox" checked={isWarm(v)} onChange={e=>set(i,{warm:e.target.checked})}/><span>Série {i+1} de aquecimento</span></label>}</React.Fragment>
+        </div>{isTimed(x)?<MetricInputs x={x} value={v.metrics||{}} onChange={metrics=>set(i,{metrics})}/>:<label className="prime-check"><input type="checkbox" checked={isWarm(v)} disabled={freeReps(v)} onChange={e=>set(i,{warm:e.target.checked})}/><span>Série {i+1} de aquecimento</span></label>}</React.Fragment>
       ))}
       <button
         className="secondary"

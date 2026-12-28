@@ -180,7 +180,12 @@ export const defaults = () => ({
   sound: true,
   step: 1,
 })
-export const target = (s) => (s.min === s.max ? String(s.min) : s.min + ' a ' + s.max)
+// The existing plan schema requires positive bounds. Reserve the full input
+// range only when the plan also carries an explicit free-repetition marker.
+export const freeReps = s => s.min===1 && s.max===9999 && /^\[Livre\]/i.test(s.note || '')
+export const freeSet = note => ({min:1,max:9999,note:('[Livre] '+note).trim()})
+export const setNote = s => freeReps(s) ? s.note.slice(7).trim() : s.note
+export const target = (s) => freeReps(s) ? 'Livre' : (s.min === s.max ? String(s.min) : s.min + ' a ' + s.max)
 export const unit = (x) =>
   x.unit === 'min' ? 'min' : x.unit === 's' ? 's' : x.sides ? 'reps por lado' : 'reps'
 export const setLabel = (x) => {
@@ -295,7 +300,7 @@ export function seedSet(a, i=a.i, j=a.j) {
   const oldWeight=stale&&s.autoWeight?'':s.weight
   const oldReps=stale&&s.autoReps?'':s.reps
   const autoWeight=!!previous&&(oldWeight===''||oldWeight==null)
-  const autoReps=!!previous&&(oldReps===''||oldReps==null)
+  const autoReps=!freeReps(s)&&!!previous&&(oldReps===''||oldReps==null)
   const weight=autoWeight?previous.weight:oldWeight
   const reps=autoReps?previous.reps:oldReps
   if(weight===s.weight&&reps===s.reps&&!stale)return a

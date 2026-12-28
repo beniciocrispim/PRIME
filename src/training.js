@@ -1,5 +1,6 @@
 import {isCardio,isTimed,activityTotals} from './cardio.js'
 import {
+  freeSet, freeReps,
   norm,
   catalog,
   exercise,
@@ -88,6 +89,10 @@ function readPrescription(body, selected) {
     const setNote=[note,annotation?.[1]?.trim()].filter(Boolean).join('; ')
     if(setNote.length>120)return null
     if(annotation)v=v.slice(0,annotation.index).trim()
+    if(unit==='rep' && !isTimed(selected) && /^livre$/i.test(v)){
+      const free=freeSet(setNote.replace(/^\[Livre\]\s*/i,''))
+      return free.note.length<=120?free:null
+    }
     const r=v.match(/^(\d+)\s*(?:[-]|a|até)?\s*(\d+)?$/i);if(!r)return null
     // A separated number without a range separator is ambiguous.
     if(r[2]&&!/[-]|\ba\b|até/i.test(v))return null
@@ -159,7 +164,7 @@ export function parseWorkout(text, extra = []) {
       } else {fail('Inclua cabeçalho Exercício, Séries e Repetições na tabela.');continue}
     } else{
       const t=stripMarkup(line.replace(/^\s*(?:[-*•▪]|\d+[.)])\s+/, ''))
-      const m=t.match(/^(.+?)(?:\s*[:–—-]\s*|\s+)(\d+\s*(?:[x×✕]\s*\d|s[eé]ries?\s*(?:de|:|x)?\s*\d|min(?:utos?)?\b|m\b|seg(?:undos?)?\b|s\b).*)$/i)
+      const m=t.match(/^(.+?)(?:\s*[:–—-]\s*|\s+)(\d+\s*(?:[x×✕]\s*(?:\d|livre)|s[eé]ries?\s*(?:de|:|x)?\s*\d|min(?:utos?)?\b|m\b|seg(?:undos?)?\b|s\b).*)$/i)
       if(!m){fail('Não reconheci a estrutura. Informe exercício, séries e meta.');continue}
       name=m[1].trim().replace(/[:–—-]$/,'').trim();body=m[2].trim()
     }
@@ -179,7 +184,7 @@ export function progress(history, x) {
     .flatMap((h) => h.items.filter((y) => identity(y) === identity(x)))
     .slice(0, 2)
   if (pair.length < 2 || isTimed(x) || !x.mode) return ''
-  const work = (y) => y.sets.filter((t) => !isWarm(t))
+  const work = (y) => y.sets.filter((t) => !isWarm(t) && !freeReps(t))
   const a = work(pair[0]),
     b = work(pair[1])
   const ready =
