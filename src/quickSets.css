@@ -1,0 +1,55 @@
+.quickSets,
+.quickSets > div:first-child {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.quickSets > div:first-child {
+  gap: 4px;
+}
+.quickSets .progressionRows {
+  display: grid;
+  gap: 6px;
+}
+.quickSets .progressionRows label {
+  display: grid;
+  grid-template-columns: 26px 1fr minmax(80px, 34%);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #84979e13;
+  border-radius: 14px;
+}
+.quickSets .progressionRows span {
+  border-radius: 50%;
+  background: #99ba5633;
+  color: inherit;
+  text-align: center;
+  line-height: 26px;
+  font-weight: 700;
+}
+.quickSets .progressionRows input {
+  text-align: center;
+  font-weight: 700;
+  min-height: 42px;
+  padding: 5px;
+  font-size: 16px;
+}
+.quickSets .prime-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin: 0;
+}
+.quickSets .quickChoices {
+  max-height: 22dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.quickSets .quickChoices span {
+  overflow-wrap: anywhere;
+}
+.quickSets small {
+  line-height: 1.4;
+}

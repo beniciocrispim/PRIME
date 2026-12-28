@@ -1,3 +1,5 @@
+import QuickSets from './QuickSets.jsx'
+import {supportsProgression,applyProgression} from './quickSets.js'
 import { Execution } from './Execution.jsx'
 import { replacement, refreshSession } from './sessionPlan.js'
 import { ExportPlans } from './PlanFiles.jsx'
@@ -605,6 +607,9 @@ function EditItem({ x, change, remove }) {
 }
 export function Editor({ plan }) {
   const { data, patch, notify, root, confirm, pop,id } = useApp()
+  const [quick,openQuick]=useState(null)
+  const [template,remember]=useState({targets:['15','8–10','6–8'],warm:true,note:''})
+  const [undo,keep]=useState(null)
   const mine = data.plans.some((p) => p.id === plan?.id)
   // Local drafts are account-specific and never overwrite the saved ficha by themselves.
   const key='prime.plan-draft.v1.'+id+'.'+(plan?.id||plan?.name||'new')
@@ -676,6 +681,17 @@ export function Editor({ plan }) {
           Adicionar
         </button>
       </div>
+      {items.filter(supportsProgression).length>1 && <button type="button" className="secondary" onClick={()=>openQuick(-1)}>Preencher séries em grupo</button>}
+      {undo?.after===items && <div className="row spread" role="status"><small>Séries preenchidas</small><button type="button" className="link" onClick={()=>{set(undo.before);keep(null)}}>Desfazer</button></div>}
+      {quick!==null&&<QuickSets items={items} index={quick} template={template} onClose={()=>openQuick(null)} onApply={(indices,sets,next)=>{
+        const after=applyProgression(items,indices,sets)
+        keep({before:items,after})
+        remember(next)
+        set(after)
+        openQuick(null)
+        if(indices.length===1)expand(indices[0])
+        notify('Séries preenchidas. Salve o treino para confirmar.')
+      }}/>}
       {items.map((x, i) => (
         <div key={i} id={'item-' + i} className="card editCard" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();reorder(dragging,i);setDragging(-1)}}>
           <div className="row">
@@ -700,6 +716,7 @@ export function Editor({ plan }) {
               />
             </div>
           </div>
+          {idx===i&&supportsProgression(x)&&<button type="button" className="secondary" onClick={()=>openQuick(i)}>Preencher séries · Leve, moderada e pesada</button>}
           {idx===i&&<button className="secondary" onClick={()=>setSwap(i)}><Repeat2/> Trocar exercício</button>}
           {idx === i && (
             <EditItem
