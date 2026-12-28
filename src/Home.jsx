@@ -156,20 +156,24 @@ export function PlanCard({ p, onClick }) {
   )
 }
 export function Home() {
-  const { data, plans, p, go, show, start, hub } = useApp()
+  const { data, plans, p, go, show, start, confirm, patch } = useApp()
   const today = dayIndex(Date.now())
   const [day, setDay] = useState(today)
   const [cal, setCal] = useState(false)
   const date = dateAt(day - today)
   const cycle=rotation(data)
-  const plan = plans.find(t=>t.id===(cycle?cycle.id:data.week[day]))
+  const [selection, select] = useState(null)
+  const index = cycle && selection && selection.rotation === data.rotation && selection.next === cycle.id
+    ? selection.index : cycle?.index
+  const selectedId = cycle ? cycle.ids[index] : data.week[day]
+  const plan = plans.find(t=>t.id===selectedId)
   const week = days.map((v, i) => dateAt(i - today))
   const records = week.map((d) => data.history.filter((h) => keyDay(h.end) === keyDay(d)))
   const volume = records.flat().reduce((a, h) => a + workVolume(h), 0)
   const count = records.flat().length
   const h = !cycle && records[day].find((h) => h.planId === plan?.id)
   const active = data.active
-  const a = active && (cycle || (active.planId === plan?.id && keyDay(active.start) === keyDay(date)))
+  const a = active && active.planId === selectedId && (cycle || keyDay(active.start) === keyDay(date))
     ? active : null
   const preview = active && !a
   const open = (x) => show('exercise', { x })
@@ -187,11 +191,16 @@ export function Home() {
       />
       <div className="homeGrid">
         <main className="stack homeMain">
-          {cycle?<button className="cycle-strip" onClick={()=>setCal(true)} aria-label={'Editar sequência ABC. Próximo treino '+cycle.letter}>
-            {letters.map((letter,i)=><span key={letter} aria-current={cycle.index===i?'step':undefined}>
-              <b>{letter}</b><small>{plans.find(p=>p.id===cycle.ids[i])?.name||'Escolher ficha'}</small>
-            </span>)}
-          </button>:<div className="week">
+          {cycle?<div className="cycle-strip" role="group" aria-label={'Sequência ABC. Próximo treino '+cycle.letter}>
+            {letters.map((letter,i)=><button key={letter} type="button"
+              style={{background:'transparent',color:'inherit',padding:0,minWidth:0}}
+              aria-pressed={index===i}
+              onClick={()=>select({rotation:data.rotation,next:cycle.id,index:i})}>
+              <span aria-current={index===i?'step':undefined}>
+                <b>{letter}</b><small>{plans.find(p=>p.id===cycle.ids[i])?.name||'Escolher ficha'}</small>
+              </span>
+            </button>)}
+          </div>:<div className="week">
             {week.map((d, i) => (
               <button
                 key={i}
@@ -210,14 +219,6 @@ export function Home() {
               </button>
             ))}
           </div>}
-          {preview && (
-            <button className="shortcut row" onClick={() => go('active')}>
-              <Play size={18} />
-              <span className="grow">Retomar · {active.name}</span>
-              <span>{worksets(active).length}/{total(active)}</span>
-              <ChevronRight size={18} />
-            </button>
-          )}
           {a ? (
             <Hero p={a} label="Em andamento">
               <div className="line">
@@ -232,7 +233,7 @@ export function Home() {
             <Hero
               p={plan}
               label={
-                cycle ? 'Próximo treino · '+cycle.letter : h
+                cycle ? (index===cycle.index ? 'Próximo treino · '+cycle.letter : 'Ficha '+letters[index]+' · Próximo: '+cycle.letter) : h
                   ? 'Registrado · ' + dateLabel(h.end)
                   : day === today
                     ? 'Treino de hoje' + (data.times?.[day] ? ' · ' + data.times[day] : '')
@@ -257,7 +258,7 @@ export function Home() {
             </Hero>
           ) : cycle ? (
             <div className="card stack">
-              <h2>Escolha a ficha {cycle.letter}</h2>
+              <h2>Escolha a ficha {letters[index]}</h2>
               <p>A ficha anterior foi arquivada ou excluída.</p>
               <button className="primary" onClick={()=>setCal(true)}>Ajustar sequência</button>
             </div>
@@ -278,6 +279,20 @@ export function Home() {
               <button className="secondary" onClick={() => go('plans',{tab:'mine'})}>
                 {plans.length?'Escolher treino':'Importar ou abrir biblioteca'} <ArrowRight />
               </button>
+            </div>
+          )}
+          {preview && (
+            <div className="card stack">
+              <small>Outra sessão aberta · {worksets(active).length}/{total(active)} séries</small>
+              <strong>{active.name}</strong>
+              <div className="row spread">
+                <button className="secondary" onClick={() => go('active')}>Retomar</button>
+                <button className="link" onClick={() => confirm(
+                  'Descartar sessão anterior?',
+                  'As séries de “' + active.name + '” serão apagadas. A ficha e o histórico serão mantidos.',
+                  () => patch({active:null}), 'Descartar sessão'
+                )}>Descartar sessão</button>
+              </div>
             </div>
           )}
           <div className="mobileOnly">
