@@ -7,7 +7,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "vite build && node tools/cache.mjs",
+    "build": "vite build && node tools/cache.mjs && node tools/demos.mjs",
     "preview": "vite preview",
     "test": "node --test test/*.test.mjs",
     "deploy": "node tools/deploy.mjs",
@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
+    "fflate": "0.8.2",
     "jpeg-js": "0.4.4",
     "vite": "8.4.5"
   }

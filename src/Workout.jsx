@@ -1,3 +1,4 @@
+import { Execution } from './Execution.jsx'
 import { replacement, hasProgress } from './sessionPlan.js'
 import { rotation } from './rotation.js'
 import {ActivityPanel} from './Activity.jsx'
@@ -345,6 +346,7 @@ export function Workout() {
               }
             />
           )}
+          <Execution key={x.name} x={x} />
           <div className="wrap">
             <button className="soft" onClick={() => open('settings')}>
               {timed?'Aparelho':modes[x.mode] || 'Tipo de carga'} · Ajuste

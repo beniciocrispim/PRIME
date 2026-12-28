@@ -1,3 +1,4 @@
+import { Execution } from './Execution.jsx'
 import { replacement, refreshSession } from './sessionPlan.js'
 import { ExportPlans } from './PlanFiles.jsx'
 import { rotation } from './rotation.js'
@@ -216,6 +217,7 @@ export function ExerciseInfo({ x, close }) {
     { active } = data
   return (
     <Modal title={x.name} onClose={close}>
+      <Execution key={x.name} x={x} library />
       <div className="mapBox">
         <MapPic x={x} />
         <span className="pill">{x.group}</span>
