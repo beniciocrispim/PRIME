@@ -1,4 +1,4 @@
-import { begin, cleanPlan, exercise, variants } from './core.js'
+import { begin, cleanPlan, exercise, variants, isWarm } from './core.js'
 import { isTimed } from './cardio.js'
 
 export function replacement(original, item) {
@@ -25,10 +25,47 @@ export function restartSource(active,plans) {
   return clean && {...clean,id:active.planId,eventId:active.eventId}
 }
 
+// Only the ABC progression has one shared warm-up per muscle group.
+function progression(x) {
+  if (x.unit !== 'rep' || isTimed(x) || x.replacedBy) return false
+  const work = x.sets.slice(isWarm(x.sets[0]) ? 1 : 0)
+  return work.length === 3 && work[0].min === 10 && work[1].min === 8 && !work.some(isWarm)
+}
+
+export function reorderExercises(items, from, to) {
+  const next = items.slice()
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  if (!progression(moved)) return next
+  const group = next.filter(x => x.group === moved.group && progression(x))
+  const warm = group.filter(x => isWarm(x.sets[0]))
+  const first = group[0]
+  if (warm.length !== 1 || first === warm[0]) return next
+  const source = warm[0]
+  const set = source.sets[0]
+  if (set.min !== 15 || set.max !== 15 || !/^(?:\[Aquecimento\] )?Leve$/i.test(set.note)) return next
+  next[next.indexOf(source)] = {...source, sets:source.sets.slice(1)}
+  next[next.indexOf(first)] = {...first, sets:[set, ...first.sets]}
+  return next
+}
+
+// Keep a started group's warm-up on the original exercise for this session.
+function preserveStartedWarmups(active, fresh) {
+  for (const prior of active.items) {
+    if (!progression(prior) || !isWarm(prior.sets[0])) continue
+    const source = fresh.find(x => key(x) === key(prior) && progression(x))
+    if (!source || isWarm(source.sets[0])) continue
+    const target = fresh.find(x => x.group === prior.group && progression(x) && isWarm(x.sets[0]))
+    if (!target || !active.items.some(x => (key(x) === key(prior) || key(x) === key(target)) && hasProgress(x))) continue
+    source.sets.unshift(target.sets.shift())
+  }
+}
+
 // Reconcile by exercise, not its position. Never relabel a completed set.
 export function refreshSession(active,plan) {
   if(!active || active.planId!==plan.id)return null
   const fresh=begin(plan).items
+  preserveStartedWarmups(active,fresh)
   const used=new Set()
   let i=-1
   const items=fresh.map((next,index)=>{
@@ -53,6 +90,7 @@ export function refreshSession(active,plan) {
     if(x.sets.some(s=>!s.done&&entered(s))||items.length>=35)return null
     items.push({...x,skipped:true,replacedBy:x.replacedBy||'Ficha atualizada'})
   }
+  if (!active.items.some(hasProgress) && !active.rest && active.i===0 && active.j===0) i=0
   const same=i>=0
   if(!same)i=Math.min(active.i,fresh.length-1)
   return {...active,name:plan.name,items,i,j:same?Math.min(active.j,items[i].sets.length-1):0,

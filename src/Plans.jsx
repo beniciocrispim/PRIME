@@ -1,7 +1,7 @@
 import QuickSets from './QuickSets.jsx'
 import {supportsProgression,applyProgression} from './quickSets.js'
 import { Execution } from './Execution.jsx'
-import { replacement, refreshSession } from './sessionPlan.js'
+import { replacement, refreshSession, reorderExercises } from './sessionPlan.js'
 import { ExportPlans } from './PlanFiles.jsx'
 import { rotation } from './rotation.js'
 import { Repeat2 } from 'lucide-react'
@@ -625,15 +625,13 @@ export function Editor({ plan }) {
   useEffect(()=>{try{sessionStorage.setItem(key,JSON.stringify({name,items}))}catch{}},[name,items,key])
   function forgetDraft(){try{sessionStorage.removeItem(key)}catch{}}
   const edit = (i, v) => set(items.map((x, k) => (i === k ? { ...x, ...v } : x)))
-  const move = (i, d) => {
-    const a = [...items]
-    ;[a[i], a[i + d]] = [a[i + d], a[i]]
-    set(a)
-    expand(i + d)
-  }
+  const move = (i, d) => reorder(i, i+d)
   function reorder(from,to) {
     if(from<0||to<0||from>=items.length||to>=items.length||from===to)return
-    const next=[...items], [x]=next.splice(from,1);next.splice(to,0,x);set(next);expand(to)
+    const next = reorderExercises(items,from,to)
+    set(next)
+    expand(to)
+    if (next.some(x => !items.includes(x))) notify('Aquecimento transferido para o primeiro exercício de '+items[from].group)
   }
   function store() {
     if (!name.trim()) return notify('Dê um nome ao treino.')
