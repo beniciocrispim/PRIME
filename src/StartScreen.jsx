@@ -49,7 +49,7 @@ export function StartScreen({ onSignIn, onSignUp, onDemo, signedIn=false }) {
     </section>
     <section className="questions" aria-label="Dúvidas frequentes">
       <h2>Dúvidas frequentes</h2>
-      <details><summary>Posso usar a ficha do meu professor?</summary><p>Sim. Em Treinos, escolha Importar texto, cole a ficha e confira exercícios e séries antes de salvar.</p></details>
+      <details><summary>Posso usar a ficha do meu professor?</summary><p>Sim. Em Treinos, escolha Importar e depois Já tenho um treino, cole a ficha e confira exercícios e séries antes de salvar.</p></details>
       <details><summary>Como comparo minhas cargas?</summary><p>Abra Evolução e selecione o exercício. Toque nos pontos do gráfico para consultar cada registro.</p></details>
       <details><summary>Meu diário aparece no feed?</summary><p>Seu diário é privado. Para compartilhar algo, use a opção de publicação e confira quem poderá ver o conteúdo.</p></details>
     </section>

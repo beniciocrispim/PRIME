@@ -1,3 +1,4 @@
+import { ExportPlans } from './PlanFiles.jsx'
 import { rotation } from './rotation.js'
 import { Repeat2 } from 'lucide-react'
 import {isTimed,activityLabel} from './cardio.js'
@@ -94,6 +95,7 @@ export function Plans({ tab: initial }) {
       <div className="wrap controls">
         <Segments options={[['mine','Minhas fichas'],['favorites','Favoritas'],['archived','Arquivo'],...(reviewed?[['presets','Prontas']]:[])]} value={tab} onChange={set}/>
         <Import />
+        <ExportPlans />
         <button className="secondary" onClick={() => go('library')}>
           <BookOpen />
           Biblioteca
@@ -143,6 +145,7 @@ export function Detail({ plan }) {
       </Hero>
       {p.tag && <small>{traits(p).join(' · ')}</small>}
       <div className="wrap even planTools">
+        <ExportPlans plan={p} />
         <button className="secondary" onClick={() => go('editor', { plan: p })}>
           <PenLine />
           {mine ? 'Editar' : 'Personalizar'}

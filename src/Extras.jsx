@@ -1,3 +1,4 @@
+import { ImportPlansFile } from './PlanFiles.jsx'
 import React, { useEffect, useState } from 'react'
 import { PromptBuilder } from './PromptBuilder.jsx'
 import { Choice } from './Choice.jsx'
@@ -132,13 +133,14 @@ export function Import() {
     })
   }
   return <>
-      <button className="secondary" onClick={() => {setMode(text.trim()?'paste':'choose');set(true)}}><ClipboardList/> Importar texto</button>
+      <button className="secondary" onClick={() => {setMode(text.trim()?'paste':'choose');set(true)}}><ClipboardList/> Importar</button>
       {open && <Modal big title="Importar treino" onClose={() => set(false)}>
           {mode==='choose'?<div className="stack importChoices">
+            <ImportPlansFile onClose={()=>set(false)}/>
             <button className="importOption" onClick={()=>setMode('prompt')}><Plus/><span><b>Criar treino com o ChatGPT</b><small>Informe seu objetivo e sua rotina. Copie um prompt compatível com o PRIME.</small></span></button>
             <button className="importOption" onClick={()=>setMode('paste')}><ClipboardList/><span><b>Já tenho um treino</b><small>Cole e revise a ficha antes de salvar.</small></span></button>
           </div>:mode==='prompt'?<PromptBuilder onBack={()=>setMode('paste')}/>:<>
-          <div className="row spread"><b>Colar ficha</b><button className="link" onClick={()=>setMode('prompt')}>Criar prompt</button></div>
+          <button className="link" onClick={()=>setMode('choose')}>Opções de importação</button><div className="row spread"><b>Colar ficha</b><button className="link" onClick={()=>setMode('prompt')}>Criar prompt</button></div>
           <p>Cole uma ficha ou vários dias. Confira os exercícios e as metas antes de salvar.</p>
           <label>Texto do treino<textarea maxLength={18000} rows={7}
             placeholder={'Segunda: Peito\n- Supino reto 3×12 (90 s)\nTerça: Pernas\n| Exercício | Séries | Reps | Descanso |\n| Leg press horizontal | 3 | 8–12 | 2 min |'}

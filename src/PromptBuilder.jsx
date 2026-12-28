@@ -38,7 +38,7 @@ export function PromptBuilder({onBack}){
   {prompt&&<section className="stack promptResult"><h3>Seu prompt</h3><textarea ref={output} readOnly rows={8} aria-label="Prompt gerado" value={prompt} onFocus={e=>e.target.select()}/>
    <button className="primary" onClick={copy}>{copied?<Check/>:<Copy/>}{copied?'Copiado':'Copiar prompt'}</button>
    <a className="secondary googleCalendarButton" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer"><ExternalLink/> Abrir ChatGPT</a>
-   <p>Envie o prompt ao ChatGPT. Depois volte aqui, cole a resposta em Importar texto e revise a ficha antes de salvar.</p>
+   <p>Envie o prompt ao ChatGPT. Depois volte aqui, cole a resposta em Importar → Já tenho um treino e revise a ficha antes de salvar.</p>
    <button className="secondary" onClick={onBack}>Colar resposta do ChatGPT</button></section>}
  </div>
 }
