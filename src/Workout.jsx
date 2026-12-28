@@ -1,3 +1,4 @@
+import { planSlot, removeExercise } from './removeExercise.js'
 import { Execution } from './Execution.jsx'
 import { replacement, hasProgress } from './sessionPlan.js'
 import { rotation } from './rotation.js'
@@ -261,8 +262,23 @@ export function Workout() {
     )
   }
   const saved=data.plans.find(p=>p.id===a.planId)
-  const slot=items.slice(0,i).filter(t=>!t.replacedBy).length
-  const canSave=!!saved&&!x.replacedBy&&saved.items[slot]?.name===x.name
+  const slot=planSlot(a,saved)
+  const canSave=slot>=0
+  function requestRemoval(permanent) {
+    open('')
+    const count=performed(x).length
+    const loss=count ? 'Você perderá '+count+(count===1?' série registrada':' séries registradas')+' deste exercício hoje. ' :
+      hasProgress(x)?'Os dados digitados neste exercício serão apagados. ':''
+    confirm(permanent?'Excluir também da ficha?':'Excluir só de hoje?',
+      'Remover “'+x.name+'” '+(permanent?'desta sessão e da ficha “'+saved.name+'” para os próximos treinos? ':'somente desta sessão? A ficha será mantida. ')+
+      loss+'Treinos anteriores serão preservados.',
+      ()=>{
+        try {
+          patch(removeExercise(a,data.plans,permanent))
+          notify(permanent?'Excluído de hoje e da ficha':'Excluído só de hoje')
+        } catch(error){notify(error.message)}
+      },permanent?'Excluir de hoje e da ficha':'Excluir só de hoje')
+  }
   function replace(item) {
     if(x.sets.some(t=>t.activityDraft?.startedAt))return notify('Pause o cronômetro da atividade antes de trocar.')
     const keep=hasProgress(x)
@@ -358,6 +374,9 @@ export function Workout() {
               Trocar exercício
             </button>
           </div>
+          <button type="button" className="link danger" onClick={()=>open('removeExercise')}>
+            <Trash2 size={16}/> Excluir exercício
+          </button>
           {x.replaces && <small>No lugar de {x.replaces}</small>}
           {(x.setup || x.station) && (
             <small>{[x.station, x.setup].filter(Boolean).join(' · ')}</small>
@@ -561,6 +580,20 @@ export function Workout() {
           <button className="secondary" onClick={() => root('home')}>
             Guardar e sair
           </button>
+        </Modal>
+      )}
+      {modal === 'removeExercise' && (
+        <Modal title="Excluir exercício" onClose={()=>open('')}>
+          <b>{i+1}. {x.name}</b>
+          <small>{performed(x).length} de {x.sets.length} séries registradas hoje</small>
+          {items.length===1 ? <p>Este é o último exercício. Para descartar a sessão, use o menu do treino.</p> : <>
+            <button className="secondary" onClick={()=>requestRemoval(false)}>Excluir só de hoje</button>
+            {canSave && saved.items.length>1 ? <>
+              <button className="secondary danger" onClick={()=>requestRemoval(true)}>Excluir de hoje e da ficha</button>
+              <small>A exclusão definitiva também altera a ficha {saved.name}. O histórico anterior será preservado.</small>
+            </> : <small>{canSave?'A ficha precisa de pelo menos um exercício.':'Sem correspondência segura na ficha. Você pode excluir só de hoje.'}</small>}
+          </>}
+          <button className="link" onClick={()=>open('')}>Cancelar</button>
         </Modal>
       )}
       {modal === 'swap' && (
