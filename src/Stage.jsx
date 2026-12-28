@@ -5,22 +5,22 @@ import { pose, plus, mul } from './pose.js'
 const palette = {
   platform: 0x40536b,
   padRoll: 0x162231,
-  gripSleeve: 0x9dc83e,
+  gripSleeve: 0x60748d,
   jersey: 0xffffff,
-  skin: 0xd7a482,
+  skin: 0xd69371,
   hair: 0x241e22,
-  shirt: 0x354865,
+  shirt: 0xd69371,
   frame: 0x52667d,
   grip: 0x132034,
-  accent: 0x9dc83e,
+  accent: 0x60748d,
   body: 0x76899f,
   joint: 0x5d7186,
-  lime: 0xc2ff50,
+  lime: 0xd52a1c,
   active: 0x87b735,
-  dark: 0x23364c,
+  dark: 0x202127,
   steel: 0x8096ab,
   pad: 0x1a2533,
-  weight: 0x44556d,
+  weight: 0x292932,
   white: 0xedf5ff,
 }
 const V = (a) => new T.Vector3(...a)
@@ -57,31 +57,45 @@ function model({ H, P, S, head, legs, arms, parts }, { focus }, draw) {
     link(P(side * 2.2, 74.8, 9.4), P(side * 4.6, 75, 8.6), 0.39, 'hair')
     oval(P(side * 8, 74, -1), P(side * 8, 81, 0), 1.15, 'hair', 3)
     oval(P(0, 58, 0), P(side * 23, 51, 0), 5.9, color('shirt', 'trap'), 6)
-    ball(shoulder, 7.9, color('shirt', 'press'))
+    oval(
+      V(shoulder).lerp(V(elbow), -0.24).toArray(),
+      V(shoulder).lerp(V(elbow), 0.38).toArray(),
+      8.1,
+      color('shirt', 'press'),
+      8.1,
+    )
     if (['front', 'side', 'rear'].includes(focus)) {
       const offset = focus === 'side' ? [side * 5, 0, 0] : [0, 0, focus === 'front' ? 5 : -5]
       ball(plus(shoulder, offset), 5.8, 'lime')
     }
-    draw('upperArm', shoulder, elbow, 6.65, color('skin', 'tri', 'trilong', 'biceps', 'long', 'hammer'), 6.65)
     const at = (a, b, t) => V(a).lerp(V(b), t).toArray()
-    draw('upperArm', at(shoulder, elbow, -0.12), at(shoulder, elbow, 0.36), 7.7, color('shirt', 'press'), 7.7)
-    ball(elbow, 4.55, 'skin')
+    const upper = V(elbow).sub(V(shoulder)).normalize()
+    const forward = V(P(0, 0, 1)).sub(V(H))
+    const axis = upper.clone().cross(forward)
+    if (axis.lengthSq() < 0.01) axis.copy(upper).cross(V(P(0, 1, 0)).sub(V(H)))
+    draw('upperArm', shoulder, elbow, 6.65, 'jersey', 6.65, axis.normalize().add(V(shoulder)).toArray())
+    oval(at(shoulder, elbow, 0.82), at(shoulder, elbow, 1.14), 4.55, 'skin')
     draw('forearm', elbow, hand, 5.55, color('skin', 'fore', 'carry'), 5.55)
-    link(at(elbow, hand, 0.79), at(elbow, hand, 0.89), 3.7, 'dark')
+
     if (peck) {
       oval(plus(hand, [side * 1.65, -4, 0]), plus(hand, [side * 1.65, 5, 0]), 3, 'skin', 3.6)
       for (let j = -3; j <= 3; j += 2)
         link(plus(hand, [side * 2, j, 2]), plus(hand, [-side * 1.65, j, 1.7]), 1, 'skin')
       link(plus(hand, [side * 2, 4, 1]), plus(hand, [-side * 1, 1, -2]), 1.4, 'skin')
-    } else ball(hand, 4.2, 'skin')
+    } else {
+      oval(at(elbow, hand, 0.87), at(elbow, hand, 1.14), 4.45, 'skin', 4.2)
+      if (parts.some((p) => p[3] === 'weight' && p[2] >= 7 && p[2] <= 9)) {
+        for (const x of [-3, -1, 1, 3]) link(plus(hand, [x, -1, 3]), plus(hand, [x, 2, 2]), 1, 'skin')
+      }
+    }
     draw('thigh', hip, knee, 9.8, 'skin', 9.8)
     draw(
       'shorts',
       at(hip, knee, -0.22),
-      at(hip, knee, 0.55),
-      11,
+      at(hip, knee, 0.34),
+      11.5,
       color('dark', 'glute', 'chain', 'abduct', 'split'),
-      11,
+      11.5,
     )
     const offset = ['inner', 'hip'].includes(focus)
       ? [-side * 6, 0, 0]
@@ -97,10 +111,11 @@ function model({ H, P, S, head, legs, arms, parts }, { focus }, draw) {
       oval(point(0.2), point(0.95), 5.6, 'lime')
     }
 
-    ball(knee, 6.4, 'skin')
+    const jointAxis = V(ankle).sub(V(hip)).normalize().multiplyScalar(8).toArray()
+    oval(plus(knee, mul(jointAxis, -1)), plus(knee, jointAxis), 6.15, 'skin', 6.3)
     draw('calf', knee, ankle, 6.6, color('skin', 'soleus', 'calf', 'shin'), 6.6)
-    link(at(knee, ankle, 0.73), ankle, 4.3, 'white')
-    ball(ankle, 4, 'dark')
+    link(at(knee, ankle, 0.85), ankle, 3.8, 'dark')
+    ball(ankle, 4.4, 'dark')
     link(ankle, toe, 4.7, 'dark')
     ball(toe, 4.5, 'dark')
     const sole = V(toe).sub(V(ankle)).normalize()
@@ -110,7 +125,7 @@ function model({ H, P, S, head, legs, arms, parts }, { focus }, draw) {
     const back = flat ? [heel[0], 1.65, heel[2]] : plus(heel, down)
     const tip = flat ? [toe[0], 1.65, toe[2] + 2] : plus(toe, down)
     if (flat) link(plus(back, [0, 3, 0]), at(ankle, toe, 0.64), 4, 'dark')
-    draw('box', back, tip, 4.4, 'white', 1.15, plus(back, [1, 0, 0]))
+    draw('box', back, tip, 4.4, 'joint', 1.15, plus(back, [1, 0, 0]))
     link(at(ankle, toe, 0.38), at(ankle, toe, 0.46), 4.85, 'steel')
   }
 }
@@ -168,7 +183,7 @@ export default function Stage({ data, clock, view, zoom, onFail }) {
         m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(x, y, x.clone().cross(y)))
       } else m.quaternion.setFromUnitVectors(yAxis, dir.normalize())
     }
-    scene.add(new T.HemisphereLight(0xf0f7ff, 0x8799ae, 1.55))
+    scene.add(new T.HemisphereLight(0xfff7f2, 0xb4a19a, 1.65))
     for (const [x, y, z, power] of [
       [120, 240, 170, 2.2],
       [-120, 145, -190, 2.35],
@@ -177,10 +192,7 @@ export default function Stage({ data, clock, view, zoom, onFail }) {
       light.position.set(x, y, z)
       scene.add(light)
     }
-    const grid = new T.GridHelper(500, 20, 0x52657a, 0x394959)
-    grid.material.transparent = true
-    grid.material.opacity = 0.16
-    scene.add(grid)
+
     const samples = Array.from({ length: 17 }, (_, i) => pose(data, i / 16))
     let oldView,
       oldZoom,
@@ -200,7 +212,9 @@ export default function Stage({ data, clock, view, zoom, onFail }) {
             ? 0.15
             : ['press', 'fly', 'skull', 'bridge', 'push', 'crunch', 'tuck', 'legraise'].includes(data.kind)
               ? 0.48
-              : 0.21
+              : data.kind === 'curl'
+                ? 0.085
+                : 0.19
       const dir = new T.Vector3(Math.sin(yaw), up, Math.cos(yaw)).normalize()
       camera.position.copy(dir).multiplyScalar(650)
       camera.lookAt(0, 0, 0)
@@ -243,7 +257,7 @@ export default function Stage({ data, clock, view, zoom, onFail }) {
       const center = bounds.getCenter(new T.Vector3()),
         size = bounds.getSize(new T.Vector3()),
         aspect = width / height
-      const h = Math.max(size.y + 49, (size.x + 51) / aspect) / 2
+      const h = Math.max(size.y + 40, (size.x + 51) / aspect) / 2
       Object.assign(camera, {
         left: center.x - h * aspect,
         right: center.x + h * aspect,
@@ -274,7 +288,6 @@ export default function Stage({ data, clock, view, zoom, onFail }) {
     return () => {
       cancelAnimationFrame(frame)
       watcher.disconnect()
-      grid.dispose()
       ;[...Object.values(geo), ...Object.values(mats)].forEach((g) => g.dispose())
       renderer.dispose()
     }

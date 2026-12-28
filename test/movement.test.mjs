@@ -102,3 +102,20 @@ test('A plataforma mantém a distância dos pés e as guias do Smith ficam fixas
     }
   }
 })
+
+test('Rosca direta com halteres mantém pegada transversal e flexão simultânea', () => {
+  const data = movement({ name: 'Rosca direta halter' })
+  const initial = pose(data, 0)
+  for (let i = 0; i <= 32; i++) {
+    const { arms, parts } = pose(data, i / 32)
+    const plates = parts.filter((p) => p[3] === 'weight')
+    assert.equal(plates.length, 4)
+    for (const [a, b] of plates) assert.equal(a[2], b[2])
+    assert.equal(arms[0].hand[1], arms[1].hand[1])
+    for (const [index, { elbow, hand }] of arms.entries()) {
+      assert.deepEqual(elbow, initial.arms[index].elbow)
+      assert.ok(Math.abs(dist(elbow, hand) - 30) < 1e-6)
+    }
+  }
+  assert.ok(pose(data, 0.5).arms[0].hand[1] > initial.arms[0].hand[1] + 45)
+})

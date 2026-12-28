@@ -55,7 +55,9 @@ function Player({ data }) {
         ? 14
         : ['row', 'pull', 'chin', 'reverse', 'kick', 'donkey'].includes(data.kind)
           ? 135
-          : 35,
+          : data.kind === 'curl'
+            ? 320
+            : 35,
   )
   const [close, enlarge] = useState(false)
   const view = useRef(angle),

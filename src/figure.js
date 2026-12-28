@@ -61,10 +61,10 @@ export function anatomy(focus) {
       [0.94, 0.42, 0.46],
       [1, 0.02, 0.01],
     ]),
-    upperArm: surface([
+    upperArm: arm(focus, [
       [0, 0.06, 0.06],
-      [0.08, 0.89, 0.89],
-      [0.21, 1.07, 1.07],
+      [0.08, 0.82, 0.82],
+      [0.21, 1.02, 1.02],
       [0.36, 0.94, 0.94],
       [0.51, 0.97, 0.97],
       [0.66, 0.96, 0.96],
@@ -73,7 +73,7 @@ export function anatomy(focus) {
       [1, 0.49, 0.49],
     ]),
     forearm: surface([
-      [0, 0.67, 0.67],
+      [0, 0.75, 0.75],
       [0.13, 0.98, 0.98],
       [0.25, 1, 1],
       [0.46, 0.85, 0.85],
@@ -87,11 +87,11 @@ export function anatomy(focus) {
       [0.38, 1, 1],
       [0.6, 0.92, 0.92],
       [0.8, 0.77, 0.77],
-      [0.98, 0.62, 0.62],
+      [0.98, 0.61, 0.61],
       [1, 0.25, 0.25],
     ]),
     calf: surface([
-      [0, 0.72, 0.72],
+      [0, 0.87, 0.87],
       [0.15, 0.87, 0.87],
       [0.33, 1, 1],
       [0.49, 0.89, 0.89],
@@ -110,21 +110,21 @@ export function anatomy(focus) {
   }
 }
 
-// Paint the shirt mesh itself. No offset patches floating above the torso.
+// Shape and color the same surface so highlights follow the torso.
 function jersey(profile, focus) {
   const dense = profile.flatMap((ring, i) => {
     if (!i) return [ring]
     const prev = profile[i - 1]
-    const count = Math.ceil((ring[0] - prev[0]) * 70)
+    const count = Math.ceil((ring[0] - prev[0]) * 112)
     return Array.from({ length: count }, (_, k) =>
       ring.map((v, j) => prev[j] + ((v - prev[j]) * (k + 1)) / count),
     )
   })
-  const geo = surface(dense, 72)
+  const geo = surface(dense, 112)
   const points = geo.getAttribute('position'),
     colors = []
-  const base = new T.Color(0x354865),
-    active = new T.Color(0xb4ed50)
+  const base = new T.Color(0xd69371),
+    active = new T.Color(0xd62c21)
   for (let i = 0; i < points.count; i++) {
     const x = Math.abs(points.getX(i)),
       y = points.getY(i) + 0.5,
@@ -145,8 +145,58 @@ function jersey(profile, focus) {
       (chest && band) ||
       (core && (focus === 'core' || (focus === 'supra' && y > 0.39) || (focus === 'infra' && y < 0.39))) ||
       (focus === 'oblique' && z > 0 && x > 0.46 && y > 0.21 && y < 0.57)
-    colors.push(...(lit ? active : base).toArray())
+    const bump = (a, b, w, h) => Math.exp(-(((x - a) / w) ** 2 + ((y - b) / h) ** 2))
+    const pec = bump(0.43, 0.73, 0.41, 0.124) * (1 - Math.exp(-((x / 0.08) ** 2)))
+    const abs = [0.24, 0.35, 0.46, 0.56].reduce((v, y) => v + bump(0.19, y, 0.17, 0.059), 0)
+    const depth =
+      z > 0
+        ? 0.205 * pec + 0.092 * abs + 0.055 * bump(0.55, 0.4, 0.15, 0.22)
+        : -0.095 * bump(0.38, 0.65, 0.3, 0.2) - 0.065 * bump(0.16, 0.34, 0.13, 0.27)
+    points.setZ(i, z + depth * Math.min(1, Math.abs(z) * 2))
+    const groove =
+      z > 0
+        ? 0.16 * bump(0, 0.55, 0.032, 0.34) + 0.13 * bump(0.37, 0.62, 0.34, 0.02)
+        : 0.2 * bump(0, 0.48, 0.04, 0.35)
+    colors.push(
+      ...(lit ? active : base)
+        .clone()
+        .multiplyScalar(1 - groove)
+        .toArray(),
+    )
   }
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
+function arm(focus, profile) {
+  const geo = surface(
+    profile.flatMap((ring, i) => {
+      if (!i) return [ring]
+      return Array.from({ length: 5 }, (_, j) =>
+        ring.map((x, k) => profile[i - 1][k] + ((x - profile[i - 1][k]) * (j + 1)) / 5),
+      )
+    }),
+    48,
+  )
+  const points = geo.getAttribute('position'),
+    colors = []
+  const tri = ['tri', 'trilong'].includes(focus)
+  const bi = ['biceps', 'long', 'hammer'].includes(focus)
+  for (let i = 0; i < points.count; i++) {
+    const y = points.getY(i) + 0.5,
+      z = points.getZ(i),
+      x = points.getX(i)
+    const muscle = Math.exp(-(((y - 0.53) / 0.29) ** 2 + (x / 0.74) ** 2))
+    points.setZ(i, z * (1 + 0.19 * muscle))
+    const lit = (tri && z < -0.12 && y > 0.17 && y < 0.94) || (bi && z > 0.1 && muscle > 0.28)
+    const color = new T.Color(0xd69371).lerp(
+      new T.Color(0xd52a1c),
+      lit ? Math.min(1, tri ? (-z - 0.12) * 4 : (muscle - 0.28) * 7) : 0,
+    )
+    colors.push(...color.multiplyScalar(0.9 + 0.14 * muscle).toArray())
+  }
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
   return geo
 }

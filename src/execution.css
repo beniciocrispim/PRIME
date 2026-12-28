@@ -39,7 +39,7 @@
   border-radius: 16px;
   aspect-ratio: 1.55;
   width: 100%;
-  max-height: 44vh;
+  max-height: 50vh;
   background: #12191f;
 }
 .motionStage :is(img, video, svg) {
@@ -54,7 +54,7 @@
   top: 40%;
   width: 100%;
   text-align: center;
-  color: white;
+  color: #364253;
   pointer-events: none;
 }
 .execution b {
@@ -62,8 +62,8 @@
   line-height: 1.4;
 }
 .motionStage {
-  aspect-ratio: 1.15;
-  background: radial-gradient(ellipse at 46% 44%, #293848, #0d141d);
+  aspect-ratio: 1;
+  background: #fff;
   touch-action: pan-y;
   cursor: grab;
 }
@@ -168,7 +168,8 @@
   cursor: grabbing;
 }
 .motionStage span {
-  background: #08101bba;
+  background: #e9edf1;
+  color: #364253;
   padding: 4px 8px;
   border-radius: 12px;
   font-weight: 500;

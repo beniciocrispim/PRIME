@@ -565,6 +565,15 @@ export function pose({ name, kind: k, focus }, phase) {
       if (is('curl')) {
         elbow = plus(shoulder, [0, -31, has(/Scott|concentrada|unilateral no banco/) ? 18 : 3])
         hand = plus(elbow, [0, -29 * cos(a), 29 * sin(a) + 5])
+        if (name === 'Rosca direta halter') {
+          const angle = 0.2 + 2.2 * q
+          elbow = plus(shoulder, [side * 4, -Math.sqrt(32 ** 2 - 4 ** 2 - 2 ** 2), 2])
+          hand = plus(elbow, [
+            side * (4 - 8 * q),
+            -Math.sqrt(900 - (4 - 8 * q) ** 2) * cos(angle),
+            Math.sqrt(900 - (4 - 8 * q) ** 2) * sin(angle),
+          ])
+        }
         if (has(/Scott|unilateral no banco/))
           pad(fixed(23, elbow[1] - 6, elbow[2]), fixed(23, elbow[1] - 21, elbow[2] + 19), 6)
         if (has(/Hércules/)) {
@@ -765,7 +774,7 @@ export function pose({ name, kind: k, focus }, phase) {
       if (!inactive) rod(hand, plus(hand, neutral ? [0, 5, 0] : [-side * 4, palm ? 4 : -4, 2]), 2.1, 'body')
     }
     if (!inactive && db && !is('squat') && !(is('overhead', 'pullover') && l)) {
-      const neutral = has(/neutra|martelo|crucifixo|rosca direta halter|fazendeiro/i)
+      const neutral = has(/neutra|martelo|crucifixo|fazendeiro/i)
       const a = has(/Arnold/)
         ? PI * t
         : has(/Zottman/)
@@ -773,9 +782,10 @@ export function pose({ name, kind: k, focus }, phase) {
           : neutral
             ? PI / 2
             : 0
-      const d = [12 * cos(a), 0, 12 * sin(a)]
+      const size = name === 'Rosca direta halter' ? 15 : 12
+      const d = [size * cos(a), 0, size * sin(a)]
       rod(minus(hand, d), plus(hand, d), 1.6)
-      for (const s of [-1, 1]) rod(plus(hand, mul(d, s * 0.63)), plus(hand, mul(d, s)), 7, 'weight')
+      for (const s of [-1, 1]) rod(plus(hand, mul(d, s * 0.63)), plus(hand, mul(d, s)), size * 0.59, 'weight')
     }
   }
   if (
