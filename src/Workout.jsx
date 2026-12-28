@@ -346,8 +346,10 @@ export function Workout() {
               }
             />
           )}
-          <MuscleDetail key={x.name} x={x} compact/>
-          <Execution key={x.name} x={x} />
+          <React.Fragment key={i + ':' + x.name}>
+            <MuscleDetail x={x} compact />
+            <Execution x={x} />
+          </React.Fragment>
           <div className="wrap">
             <button className="soft" onClick={() => open('settings')}>
               {timed?'Aparelho':modes[x.mode] || 'Tipo de carga'} · Ajuste
@@ -502,7 +504,7 @@ export function Workout() {
             </details>
             {x.unit !== 'rep' && !s.done && (
               <Stopwatch
-                key={i + '-' + j}
+                key={'stopwatch-' + i + '-' + j}
                 onUse={(t) => log({ reps: x.unit === 'min' ? Math.max(1, Math.round(t / 60)) : t })}
               />
             )}
