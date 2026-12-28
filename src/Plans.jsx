@@ -37,7 +37,7 @@ import {
   Segments,
   Empty,
   ExerciseRow,
-  MapPic,
+  MapPic, MuscleDetail,
   Finder,
   Toggle,
 } from './ui.jsx'
@@ -218,10 +218,7 @@ export function ExerciseInfo({ x, close }) {
   return (
     <Modal title={x.name} onClose={close}>
       <Execution key={x.name} x={x} library />
-      <div className="mapBox">
-        <MapPic x={x} />
-        <span className="pill">{x.group}</span>
-      </div>
+      {catalog.some(item=>item.name===x.name)?<MuscleDetail x={x}/>:<div className="mapBox"><MapPic x={x}/></div>}
       <div className="row spread">
         <div>
           <b>{x.group}</b>
@@ -249,10 +246,10 @@ export function ExerciseInfo({ x, close }) {
             : 'Equipamento sem confirmação na unidade. Veja outras opções para a região.'}
         </small>
       )}
-      <small>Ilustração da região principal · {x.group}</small>
+
       {reviewed && (
         <>
-          <small>Participação secundária · {guidance(x).secondary}</small>
+          {!catalog.some(item=>item.name===x.name)&&<small>Participação secundária · {guidance(x).secondary}</small>}
           <p>{guidance(x).note}</p>
           <details>
             <summary>Outras opções para a região</summary>

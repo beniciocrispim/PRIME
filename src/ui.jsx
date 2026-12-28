@@ -1,3 +1,4 @@
+import { movement, regions } from './movement.js'
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react'
 import {
   ChevronLeft,
@@ -37,30 +38,61 @@ const highlights = {
   Cardio: '',
 }
 const cache = new Map()
-function muscle(group) {
+function muscle(group, focus) {
+  if (focus) group = focus
+
   if (cache.has(group)) return cache.get(group)
-  const lower = [
-    'Glúteos',
-    'Quadríceps',
-    'Posterior',
-    'Panturrilha',
-    'Adutores',
-    'Abdução',
-    'Afundo',
-    'Cadeia',
-  ].includes(group)
-  const rear = [
-    'Glúteos',
-    'Panturrilha',
-    'Posterior',
-    'Cadeia',
-    'Tríceps',
-    'Costas',
-    'Trapézio',
-    'Ombros posteriores',
-  ].includes(group)
+  const lower =
+    ['Glúteos', 'Quadríceps', 'Posterior', 'Panturrilha', 'Adutores', 'Abdução', 'Afundo', 'Cadeia'].includes(
+      group,
+    ) ||
+    [
+      'hip',
+      'glute',
+      'split',
+      'sumo',
+      'chain',
+      'abduct',
+      'calf',
+      'soleus',
+      'shin',
+      'ham',
+      'quad',
+      'inner',
+      'squat',
+    ].includes(focus)
+  const rear =
+    [
+      'Glúteos',
+      'Panturrilha',
+      'Posterior',
+      'Cadeia',
+      'Tríceps',
+      'Costas',
+      'Trapézio',
+      'Ombros posteriores',
+    ].includes(group) ||
+    [
+      'row',
+      'lat',
+      'scap',
+      'spine',
+      'lumbar',
+      'tri',
+      'trilong',
+      'rear',
+      'trap',
+      'cuff',
+      'glute',
+      'chain',
+      'abduct',
+      'calf',
+      'soleus',
+      'ham',
+    ].includes(focus)
   const hide = lower ? (rear ? 'frontLegs' : 'rearLegs') : rear ? 'frontside' : 'backside'
-  const cols = (highlights[group] || '').split(' ')
+  const cols = (focus === 'medial' ? 'medial' : regions[focus]?.[0] || highlights[group] || '').split(' ')
+  if (cols.includes('abs')) cols.push('absTop', 'absBase')
   const src = (lower ? legs : torso)
     .replace('class="' + hide + '"', 'display="none"')
     .replace(/var\(--(\w+),(url\(#[a-zA-Z]+\)|#\w+)\)/g, (_, k, value) =>
@@ -78,7 +110,8 @@ export function MapPic({ x, group = x?.group, cls = '' }) {
   if (/Crucifixo inv/.test(name)) group = 'Ombros posteriores'
   if (name === 'Lombar paraquedas') group = 'Costas'
   if (name.startsWith('Bom dia')) group = 'Cadeia'
-  return group === 'Cardio' ? (
+  const focus = movement(x || {})?.focus
+  return (focus ? focus === 'cardio' : group === 'Cardio') ? (
     <svg className={'map ' + cls} viewBox="0 0 360 280" aria-label="Cardio">
       <path
         fill="#364131"
@@ -86,24 +119,20 @@ export function MapPic({ x, group = x?.group, cls = '' }) {
         strokeWidth="4"
         d="M180 245 Q10 140 50 72 Q100 0 180 71Q260 0 310 72Q350 140 180 245Z"
       />
-      <path
-        d="M20 132H124L150 94L184 170L210 125H340"
-        fill="none"
-        stroke="#c0fa49"
-        strokeWidth="11"
-      />
+      <path d="M20 132H124L150 94L184 170L210 125H340" fill="none" stroke="#c0fa49" strokeWidth="11" />
     </svg>
   ) : (
-    <img className={'map ' + cls} src={muscle(group)} alt={'Destaque muscular de ' + group} />
+    <img
+      className={'map ' + cls}
+      src={muscle(group, focus)}
+      alt={regions[focus]?.[1] || 'Destaque muscular de ' + group}
+    />
   )
 }
 export const Brand = () => (
   <span className="brand">
     <svg viewBox="0 0 49 35">
-      <path
-        fill="currentColor"
-        d="M0 31 14 3H24L10 31ZM15 31 29 3H39L25 31ZM30 31 39.5 12H49L39.5 31Z"
-      />
+      <path fill="currentColor" d="M0 31 14 3H24L10 31ZM15 31 29 3H39L25 31ZM30 31 39.5 12H49L39.5 31Z" />
     </svg>
     PRIME
   </span>
@@ -310,4 +339,67 @@ export function download(name, content, type = 'application/json') {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(href), 5000)
+}
+
+export function MuscleDetail({ x, compact = false }) {
+  const [inside, showInside] = useState(false)
+  const m = movement(x)
+  if (!m) return null
+  const [, primary, other] = regions[m.focus]
+  const chest = ['pec', 'upper', 'lower'].includes(m.focus)
+  const body = (
+    <>
+      <div className="mapBox">
+        {inside && chest ? (
+          <img
+            className="map"
+            src={muscle('Peito', 'medial')}
+            alt="Borda medial do peitoral, junto ao esterno"
+          />
+        ) : (
+          <MapPic x={x} />
+        )}
+        <span className="pill">
+          {inside && chest ? 'Referência anatômica' : chest ? 'Peitoral maior' : x.group}
+        </span>
+      </div>
+      <div className="regionInfo">
+        <b>{inside && chest ? 'Borda interna • junto ao esterno' : primary}</b>
+        <small>
+          {other}
+          {chest && ['press', 'push'].includes(m.kind) ? ' • Tríceps' : ''}
+        </small>
+        {chest && (
+          <>
+            <div className="pecKey">
+              {['Superior', 'Esternocostal', 'Inferior'].map((label, i) => (
+                <span
+                  key={i}
+                  className={!inside && ['upper', 'pec', 'lower'][i] === m.focus ? 'selected' : ''}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+            <button type="button" className="soft" aria-pressed={inside} onClick={() => showInside(!inside)}>
+              {inside ? 'Voltar à ênfase do exercício' : 'Localizar a borda interna'}
+            </button>
+            <small>
+              Na borda interna, as fibras se prendem ao esterno. Aproximar os braços trabalha o peitoral maior
+              em conjunto. Não há um músculo “interno” separado.
+            </small>
+          </>
+        )}
+        {!inside && <small>O destaque indica a região de ênfase. A participação varia com a execução.</small>}
+      </div>
+    </>
+  )
+  return compact ? (
+    <details className="focusDetails">
+      <summary>{primary}</summary>
+      {body}
+    </details>
+  ) : (
+    body
+  )
 }

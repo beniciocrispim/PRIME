@@ -7,7 +7,7 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "build": "vite build && node tools/cache.mjs && node tools/demos.mjs",
+    "build": "vite build && node tools/cache.mjs",
     "preview": "vite preview",
     "test": "node --test test/*.test.mjs",
     "deploy": "node tools/deploy.mjs",
@@ -21,11 +21,11 @@
     "lucide-react": "1.96.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
+    "three": "0.180.0",
     "web-push": "4.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.4",
-    "fflate": "0.8.2",
     "jpeg-js": "0.4.4",
     "vite": "8.4.5"
   }

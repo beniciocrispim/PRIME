@@ -36,7 +36,7 @@
 <path d="M44 104L48 137M59 60L55 142M65 72L61 118M85 79L81 133M36 133L34 163" opacity=".45" fill="none"/>
 <path fill="url(#steel)" d="M27 182L48 168L66 184L66 204L51 224L35 217Z"/>
 <path fill="url(#steel)" d="M23 204L35 225L54 233L41 266L32 310Q9 282 23 204Z"/>
-<path fill="url(#steel)" d="M53 237L70 203Q86 267 60 314L49 352L44 285Z"/>
+<path style="fill:var(--shin,url(#steel))" d="M53 237L70 203Q86 267 60 314L49 352L44 285Z"/>
 <path fill="#21252a" d="M68 239L62 275L51 343L54 276Z"/>
 </g>
 </defs>

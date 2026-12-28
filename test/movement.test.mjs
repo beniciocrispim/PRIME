@@ -1,35 +1,57 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { catalog, variants } from '../src/core.js'
-import { movement } from '../src/movement.js'
-import manifest from '../tools/media.json' with { type: 'json' }
+import { movement, regions } from '../src/movement.js'
+import { pose } from '../src/pose.js'
 import { readFileSync } from 'node:fs'
-
-test('Catálogo e variantes possuem referência explícita e arquivos verificados', () => {
-  const diagrams = readFileSync('src/Diagram.jsx', 'utf8')
-  const used = new Set()
+const dist = (a, b) => Math.hypot(...a.map((x, i) => x - b[i]))
+test('Catálogo e variantes com trajetórias contínuas e coordenadas válidas', () => {
+  const code = readFileSync('src/pose.js', 'utf8')
   for (const { name } of catalog) {
-    const options = variants[name] || ['']
     const ids = new Set()
-    for (const variant of options) {
+    for (const variant of variants[name] || ['']) {
       const m = movement({ name, variant })
       assert.ok(m, name)
-      ids.add(JSON.stringify(m.media))
-      if (m.type === 'Esquema') assert.ok(diagrams.includes("'" + m.media + "'"), m.media)
-      else
-        for (const file of m.media) {
-          assert.match(file, /^[a-z0-9-]+\.(mp4|svg)$/)
-          assert.match(manifest[file][1], /^[a-f0-9]{64}$/)
-          used.add(file)
+      assert.ok(regions[m.focus]?.[1], name)
+      assert.ok(code.includes("'" + m.kind + "'"), m.kind)
+      ids.add(m.name)
+      const start = pose(m, 0)
+      let motion = 0
+      for (let j = 0; j <= 24; j++) {
+        const v = pose(m, j / 24)
+        const points = (a) => [
+          a.head,
+          a.H,
+          ...a.arms.flatMap((o) => Object.values(o)),
+          ...a.legs.flatMap((o) => Object.values(o)),
+        ]
+        const lengths = points(v).map((p, i) => dist(p, points(start)[i]))
+        assert.ok(lengths.every(Number.isFinite), name)
+        if (j === 24) assert.ok(Math.max(...lengths) < 0.01, name)
+        motion = Math.max(motion, ...lengths)
+        for (const { elbow, hand, shoulder } of v.arms) {
+          assert.ok(dist(elbow, hand) < 36 && dist(elbow, shoulder) < 37, name)
         }
+        for (const { hip, knee, ankle } of v.legs)
+          assert.ok(dist(hip, knee) < 49 && dist(knee, ankle) < 49, name)
+        for (const [a, b] of v.parts) assert.ok([...a, ...b].every(Number.isFinite), name)
+      }
+      if (!['pallof', 'hollow', 'sideplank'].includes(m.kind) && !name.includes('Prancha isométrica'))
+        assert.ok(motion > 1, name)
     }
-    assert.equal(ids.size, options.length)
+    assert.equal(ids.size, (variants[name] || ['']).length)
   }
-  assert.equal(used.size, Object.keys(manifest).length)
 })
-test('Sem sugestões por aproximação para exercícios pessoais ou variantes desconhecidas', () => {
-  assert.equal(movement({ name: 'Supino reto', variant: 'Exclusivo' }), null)
-  assert.equal(movement({ name: 'Supino reto adaptado' }), null)
-  assert.equal(movement({ name: 'Leg press horizontal' }).media, 'horizontal')
-  assert.equal(movement({ name: 'Supino reto', variant: 'Halter' }).media[0], 'dumbbell-bench-press.mp4')
+test('Ênfase do peitoral e variações de aparelho', () => {
+  const get = (name, variant) => movement({ name, variant })
+  assert.equal(get('Supino reto', 'Exclusivo'), null)
+  assert.equal(get('Supino reto adaptado'), null)
+  assert.equal(get('Supino reto', 'Halter').name, 'Supino reto com halteres')
+  assert.equal(get('Supino inclinado no Smith').focus, 'upper')
+  assert.equal(get('Banco supino declinado barra').focus, 'lower')
+  assert.equal(get('Supino reto').focus, 'pec')
+  assert.ok(
+    pose(get('Leg press 45 graus'), 0.5).legs[0].ankle[1] >
+      pose(get('Leg press horizontal'), 0.5).legs[0].ankle[1] + 20,
+  )
 })

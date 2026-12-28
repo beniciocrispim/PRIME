@@ -38,7 +38,7 @@ import {
   Icon,
   Modal,
   Segments,
-  MapPic,
+  MapPic, MuscleDetail,
   useNow,
   Stopwatch,
   ExerciseRow,
@@ -346,6 +346,7 @@ export function Workout() {
               }
             />
           )}
+          <MuscleDetail key={x.name} x={x} compact/>
           <Execution key={x.name} x={x} />
           <div className="wrap">
             <button className="soft" onClick={() => open('settings')}>
