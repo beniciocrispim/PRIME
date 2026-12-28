@@ -243,10 +243,10 @@ export function Home() {
               <div className="row">
                 <button
                   className="primary"
-                  onClick={() => (h ? go('summary', { id: h.id }) : preview ? go('detail', { plan }) : start(plan))}
+                  onClick={() => (h ? go('summary', { id: h.id }) : start(plan))}
                 >
-                  {h || preview ? <ListChecks /> : <Play fill="currentColor" />}
-                  {h ? 'Ver resumo' : preview ? 'Ver ficha' : 'Iniciar treino'}
+                  {h ? <ListChecks /> : <Play fill="currentColor" />}
+                  {h ? 'Ver resumo' : 'Iniciar treino'}
                 </button>
                 <Icon
                   icon={Repeat2}

@@ -415,16 +415,28 @@ function App({ id, switchUser, initial }) {
   const confirm = (title, msg, ok, label = 'Confirmar') =>
     show('confirm', { title, msg, ok, label })
   function start(plan) {
-    if (data.active)
-      return confirm(
-        'Treino em andamento',
-        'Você já começou ' + data.active.name + '. Volte ao treino para concluir ou descartar.',
-        () => root('active'),
-        'Continuar',
-      )
+    const previous = r.data.active
+    if (!previous) return startSession(plan)
+    if (plan.id && previous.planId === plan.id && previous.eventId === plan.eventId)
+      return root('active')
+    const done = previous.items.flatMap(x => x.sets).filter(s => s.done).length
+    return confirm(
+      'Iniciar ' + plan.name + '?',
+      'Isso descarta a sessão aberta “' + previous.name + '” e os dados dela (' +
+        done + (done === 1 ? ' série concluída' : ' séries concluídas') +
+        '). A ficha e o histórico serão mantidos.',
+      () => {
+        if (r.data.active !== previous || r.conflict)
+          return notify('A sessão mudou ou há conflito de sincronização. Confira antes de trocar.')
+        startSession(plan)
+      },
+      'Descartar anterior e iniciar',
+    )
+  }
+  function startSession(plan) {
     const active = begin(plan)
     active.items.forEach((x) => {
-      const old = data.history
+      const old = r.data.history
         .flatMap((h) => h.items)
         .find((t) => t.name === x.name && (t.variant || t.gear) === (x.variant || x.gear))
       if (old) {
