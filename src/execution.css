@@ -101,7 +101,10 @@
   display: flex;
   gap: 4px;
 }
-.pecKey span {
+.pecKey button {
+  color: inherit;
+  border: 0;
+  min-height: 42px;
   flex: 1;
   text-align: center;
   padding: 6px 4px;
@@ -119,4 +122,54 @@
   font-weight: 600;
   font-size: 14px;
   padding: 8px 0;
+}
+.execution .cameraViews {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 40px;
+  gap: 4px;
+}
+.execution .cameraViews button {
+  font-size: 12px;
+  min-width: 0;
+  padding: 4px 1px;
+}
+.execution .transport button:first-child {
+  flex: 2;
+}
+.execution .transport button:last-child {
+  flex: 0 0 44px;
+}
+.execution .cycle {
+  display: grid;
+  gap: 0;
+}
+.execution .moments {
+  display: flex;
+  justify-content: space-between;
+}
+.execution .moments button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  min-height: 36px;
+  min-width: 40px;
+  padding: 2px;
+  font-size: 12px;
+}
+.execution .moments button:active {
+  color: var(--lime);
+}
+.execution button:focus-visible,
+.pecKey button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.motionStage:active {
+  cursor: grabbing;
+}
+.motionStage span {
+  background: #08101bba;
+  padding: 4px 8px;
+  border-radius: 12px;
+  font-weight: 500;
 }

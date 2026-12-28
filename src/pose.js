@@ -58,16 +58,50 @@ export function pose({ name, kind: k, focus }, phase) {
   const base = (h, z = 0) => {
     pad([0, h - 12, z - 8], [0, h - 12, z + 19], 11)
     rod([0, 0, z], [0, h - 10, z], 4)
+    rod([-26, 3, z], [26, 3, z], 3, 'frame')
+    rod([0, 3, z - 21], [0, 3, z + 18], 3, 'frame')
+    rod([0, h - 25, z], [0, h - 22, z], 4.5, 'accent')
   }
   let H = [0, 94, 0],
     tilt = 0,
     twist = 0,
     roll = 0
   const squat = is('squat', 'split', 'sideStep', 'step')
+  const peck = is('fly', 'reverse') && machine
+  if (peck) {
+    // Rigid frame and two independent levers above shoulder level.
+    const back = is('reverse') ? 1 : -1
+    const z = back < 0 ? -39 : 82
+    rod([-37, 3, z], [37, 3, z], 3, 'frame')
+    rod([-26, 3, 22], [26, 3, 22], 3, 'frame')
+    rod([0, 3, z], [0, 3, 22], 3, 'frame')
+    rod([0, 3, 0], [0, 40, 0], 4, 'steel')
+    rod([0, 38, 0], [0, 46, 0], 4, 'accent')
+    rod([0, 40, z], [0, 40, 0], 3, 'frame')
+    rod([0, 43, -9], [0, 43, 22], 12, 'pad')
+    rod([0, 54, back * 17], [0, 117, back * 17], 13, 'pad')
+    rod([0, 50, back * 24], [0, 115, back * 24], 3, 'frame')
+    rod([0, 76, z], [0, 76, back * 24], 3, 'frame')
+    rod([0, 3, z], [0, 160, z], 5, 'frame')
+    rod([0, 157, z], [0, 157, 0], 4, 'frame')
+    rod([-22, 157, 0], [22, 157, 0], 3, 'frame')
+    for (const side of [-1, 1]) {
+      const x = side * 21
+      rod([x, 154, 0], [x, 163, 0], 5, 'steel')
+      rod([x, 163, 0], [x, 165, 0], 4, 'accent')
+      rod([side * 14, 6, z], [side * 14, 150, z], 1.2)
+    }
+    for (let j = 0; j < 13; j++) {
+      const y = 10 + j * 4 + (j > 7 ? 13 * (is('reverse') ? 1 - t : t) : 0)
+      rod([-12, y, z], [12, y, z], 1.7, j === 8 ? 'accent' : 'frame')
+    }
+  }
   if (seat || vertical) {
     H = [0, 54, 0]
-    base(54)
-    if (!is('row', 'curl')) pad([0, 52, -14], [0, 104, -14], 10)
+    if (!(machine && is('fly', 'reverse'))) {
+      base(54)
+      if (!is('row', 'curl')) pad([0, 52, -14], [0, 104, -14], 10)
+    }
   }
   if (lying) {
     const slope = has(/inclinado/) ? 0.52 : has(/declinado/) ? -0.24 : 0
@@ -75,7 +109,11 @@ export function pose({ name, kind: k, focus }, phase) {
     H = [0, slope < 0 ? 66 : 52, 0]
     pad([0, H[1] - 14, 21], [0, H[1] - 14, -5], 12)
     pad([0, H[1] - 14, 0], [0, H[1] - 14 + 83 * sin(slope), -83 * cos(slope)], 12)
-    for (const z of [12, -57]) rod([0, 0, z], [0, H[1] - 15 - z * Math.tan(slope), z], 3)
+    rod([0, 4, 12], [0, 4, -57], 3, 'frame')
+    for (const z of [12, -57]) {
+      rod([-23, 3, z], [23, 3, z], 3, 'frame')
+      rod([0, 0, z], [0, H[1] - 15 - z * Math.tan(slope), z], 3)
+    }
   }
   if (is('curl') && has(/inclinado|45 graus/) && seat) {
     tilt = -0.62
@@ -103,7 +141,7 @@ export function pose({ name, kind: k, focus }, phase) {
     rod([-20, 104, 56], [20, 104, 56])
     rod([0, 104, 56], [0, 0, 40], 4)
   }
-  if (is('row') && has(/triângulo/)) {
+  if (is('row') && (has(/triângulo|Remo/) || cable)) {
     rod([0, 72, 108], [0, 0, 108], 3)
   }
   if (is('row') && seat) {
@@ -111,6 +149,7 @@ export function pose({ name, kind: k, focus }, phase) {
   }
   if (has(/graviton/)) {
     pad([-21, H[1] - 43, 3], [21, H[1] - 43, 3], 4)
+    rod([-46, H[1] - 43, 0], [-20, H[1] - 43, 3], 3, 'frame')
     rod([-46, 0, 0], [-46, 223, 0], 3)
   }
   if (has(/panturrilha em pé/i)) {
@@ -122,6 +161,10 @@ export function pose({ name, kind: k, focus }, phase) {
   if (has(/corda naval/i)) tilt = 0.18
   if (is('flex', 'extend') && seat) rod([-35, 0, 0], [35, 0, 0], 3)
   if (is('pull')) {
+    rod([0, 3, -56], [0, 3, 0], 3, 'frame')
+    rod([-24, 3, -56], [24, 3, -56], 3, 'frame')
+    rod([0, 69, 25], [0, 37, 25], 2)
+    rod([0, 37, 25], [0, 37, 0], 2)
     rod([0, 200, 21], [0, 200, -56], 3)
     rod([0, 200, -56], [0, 0, -56], 3)
     pad([-24, 69, 25], [24, 69, 25], 5)
@@ -131,7 +174,7 @@ export function pose({ name, kind: k, focus }, phase) {
   }
   if (is('legpress') || (is('calf') && has(/leg press/)))
     for (const u of [-1, 1]) rod([u * 23, 37, -7], [u * 23, 37, 21], 2)
-  if (is('squat') && machine) for (const u of [-1, 1]) rod([u * 49, 0, 0], [u * 49, 168, 0], 2)
+  if (is('squat') && machine && !smith) for (const u of [-1, 1]) rod([u * 49, 0, 0], [u * 49, 168, 0], 2)
 
   if (is('hang') && has(/paralela/)) {
     H = [0, 108, 0]
@@ -148,11 +191,18 @@ export function pose({ name, kind: k, focus }, phase) {
   if (squat) {
     H = [is('sideStep') ? 37 * t : 0, 92 - 38 * t, -(is('split') ? 3 : 28) * t]
     tilt = 0.12 + 0.47 * t
+    if (smith) H[2] = -5 - 54 * sin(tilt) + 11 * cos(tilt)
     if (is('step')) {
       H = [0, 89 + 31 * t, -26 + 44 * t]
       pad([-30, 28, 28], [30, 28, 28], 6)
     }
     if (has(/banco/)) base(53, -44)
+    if (is('step') || has(/búlgaro/))
+      for (const x of [-19, 19]) {
+        const z = is('step') ? 28 : -65
+        rod([x, 2, z], [x, is('step') ? 28 : 36, z], 3, 'frame')
+        rod([x, 2, z - 12], [x, 2, z + 12], 2, 'frame')
+      }
     if (has(/búlgaro/)) pad([-25, 36, -65], [25, 36, -65], 5)
   }
   if (is('legpress') || (is('calf') && has(/leg press/))) {
@@ -330,7 +380,17 @@ export function pose({ name, kind: k, focus }, phase) {
     if (is('extend') || (is('flex') && seat)) {
       const a = (one && l ? 0 : is('extend') ? t : 1 - t) * 1.47
       ankle = [side * 12, 53 - 43 * cos(a), 44 + 43 * sin(a)]
-      pad(plus(ankle, [-6, 3, is('extend') ? 6 : -6]), plus(ankle, [6, 3, is('extend') ? 6 : -6]), 4)
+      if (!one || !l) {
+        const pivot = [side * 26, 53, 44],
+          shift = is('extend') ? 8 : -8
+        const y = 53 - 38 * cos(a) + shift * sin(a),
+          z = 44 + 38 * sin(a) + shift * cos(a)
+        rod([side * 4, y, z], [side * 21, y, z], 5, 'padRoll')
+        rod([side * 21, y, z], [side * 26, y, z], 2)
+        rod(pivot, [side * 26, y, z], 2.6, 'frame')
+        rod([side * 26, 3, 0], pivot, 3, 'frame')
+        rod([side * 23, 53, 44], [side * 29, 53, 44], 4, 'accent')
+      }
     }
     if (is('flex') && !seat) {
       const prone = has(/Mesa/),
@@ -352,8 +412,17 @@ export function pose({ name, kind: k, focus }, phase) {
         kp = [0, 1, -0.3]
         toe = [0, 13 * cos(a), -13 * sin(a)]
         const end = [0, 50 + (d + 8) * sin(a), (d + 8) * cos(a)]
-        pad(plus(end, [-23, 0, 0]), plus(end, [23, 0, 0]), 7)
-        rod([side * 33, 19, 12], [side * 33, 19 + 110 * sin(a), 12 + 110 * cos(a)])
+        const normal = [0, cos(a), -sin(a)]
+        if (l) rod(plus(end, mul(normal, -16)), plus(end, mul(normal, 24)), 34, 'platform')
+        const rail = (d) => [side * 32, 50 + d * sin(a) - 24 * cos(a), d * cos(a) + 24 * sin(a)]
+        const far = rail(108),
+          near = rail(15)
+        rod(near, far, 2)
+        rod([side * 32, 3, far[2]], far, 3, 'frame')
+        rod([side * 32, 3, near[2]], near, 3, 'frame')
+        rod([side * 32, 3, far[2]], [side * 32, 3, 0], 3, 'frame')
+        rod(rail(d + 3), rail(d + 13), 3.5, 'gripSleeve')
+        rod(rail(d + 8), plus(end, [side * 32, 0, 0]), 2.3, 'frame')
       }
     }
     if (is('calf') && !has(/leg press/)) {
@@ -386,6 +455,15 @@ export function pose({ name, kind: k, focus }, phase) {
     const axis = (x, y, z) => P(side * x, y, z)
     const fixed = (x, y, z) => [side * x, y, z]
     const inactive = one && l
+    function lever(x, y, z) {
+      const hinge = fixed(x, y, z),
+        end = fixed(x, hand[1], hand[2])
+      rod(fixed(x, 3, z), hinge, 3, 'frame')
+      rod(fixed(x, 3, z), fixed(0, 3, 0), 3, 'frame')
+      rod(hinge, end, 2.7, 'frame')
+      rod(fixed(x - 4, y, z), fixed(x + 4, y, z), 4, 'accent')
+      rod(end, hand, 2)
+    }
     if (is('press')) {
       const span = bar ? 36 : 36 - 20 * t
       hand = vertical
@@ -397,12 +475,28 @@ export function pose({ name, kind: k, focus }, phase) {
           ])
       if (cable) rod(hand, fixed(86, 5, -67), 1)
       pole = minus(axis(47, 22, -5), shoulder)
-      if (machine) {
+      if (machine && vertical && !smith) {
+        const a = -0.28 + 0.55 * t
+        hand = fixed(32, 28 + 74 * cos(a), 42 + 74 * sin(a))
+      }
+      if (machine && !smith) {
         rod(plus(hand, [-7, 0, 0]), plus(hand, [7, 0, 0]), 2)
       }
-      if (machine) rod(hand, fixed(52, 27, vertical ? 0 : -40), 2)
+      if (machine && !smith) lever(44, 28, vertical ? 42 : -40)
     }
-    if (is('fly', 'reverse')) {
+    if (peck) {
+      const open = is('reverse') ? t : 1 - t
+      const theta = -0.245 + 1.49 * open
+      const x = 21 + 59 * sin(theta),
+        z = 59 * cos(theta)
+      hand = fixed(x, 104, z)
+      pole = [side * cos(theta), -0.45, -sin(theta)]
+      // The handle rotates with the lever, around a fixed vertical axis.
+      rod(fixed(21, 161, 0), fixed(x, 161, z), 2.5, 'frame')
+      rod(fixed(x, 161, z), fixed(x, 117, z), 2, 'steel')
+      rod(fixed(x, 117, z), fixed(x, 91, z), 1.9, 'grip')
+      for (const y of [91, 117]) rod(fixed(x, y - 1, z), fixed(x, y + 1, z), 2.4, 'accent')
+    } else if (is('fly', 'reverse')) {
       const a = 1.48 * (is('reverse') ? t : 1 - t),
         x = 7 + 68 * sin(a),
         z = 58 * cos(a)
@@ -412,7 +506,6 @@ export function pose({ name, kind: k, focus }, phase) {
       pole = minus(axis(50, 22, 0), shoulder)
       if (cable && is('fly')) hand[1] = shoulder[1] + (high ? 1 : low ? -1 : 0) * (21 - 46 * t)
       if (cable) rod(hand, [is('reverse') ? -99 : side * 110, high ? 202 : low ? 5 : 140, 0], 0.9)
-      if (machine) rod(hand, fixed(61, 142, 7), 2)
     }
     if (is('push', 'plank', 'sideplank')) {
       hand = fixed(34, 5, 53)
@@ -436,7 +529,11 @@ export function pose({ name, kind: k, focus }, phase) {
         if (has(/triângulo|neutra/)) rod(hand, plus(hand, [0, 0, 12]), 1.7)
         pole = bent ? [side * 0.3, 0.2, -1] : [side * 0.35, -0.85, -1]
         if (cable || has(/Remo|triângulo/)) rod(hand, [0, bent ? 6 : 72, 108], 0.9)
-        if (machine && !smith) rod(hand, fixed(40, 23, 84), 2)
+        if (machine && !smith && !has(/Remo/)) {
+          const a = 0.28 - 0.56 * t
+          hand = fixed(has(/neutra/) ? 11 : 27, 20 + 71 * cos(a), 39 + 71 * sin(a))
+          lever(41, 20, 39)
+        }
         if (has(/cavalinho/)) rod(hand, [0, 0, -96], 2)
       }
     }
@@ -522,7 +619,7 @@ export function pose({ name, kind: k, focus }, phase) {
         has(/Arnold/) ? 29 - 26 * q : 6,
       )
       pole = [side * 0.75, -1, 0]
-      if (machine) rod(hand, fixed(50, 81, -28), 2)
+      if (machine) lever(50, 81, -28)
     }
     if (is('front', 'lateral', 'upright', 'butterfly')) {
       const a = 1.4 * q + 0.14
@@ -691,8 +788,34 @@ export function pose({ name, kind: k, focus }, phase) {
     if (!cable)
       for (const s of [-1, 1]) {
         rod([s * 54, a[1], a[2]], [s * 62, a[1], a[2]], is('curl', 'skull') ? 10 : 16, 'weight')
-        if (smith) rod([s * 48, 0, a[2]], [s * 48, 197, a[2]], 2)
+        if (smith) {
+          const x = s * 48,
+            z = a[2]
+          rod([x, 0, z], [x, 197, z], 2)
+          rod([x, 3, z - 37], [x, 3, z + 37], 3, 'frame')
+          rod([x, a[1] - 6, z], [x, a[1] + 6, z], 3.5, 'frame')
+          if (s === 1) rod([-48, 197, z], [48, 197, z], 3, 'frame')
+        }
       }
+  }
+  const anchors = new Set()
+  for (const [a, b, r, c] of [...parts]) {
+    if (c === 'weight' && r >= 7 && r <= 16) {
+      const u = unit(minus(b, a))
+      rod(b, plus(b, mul(u, 1)), r * 0.74, 'dark')
+      rod(b, plus(b, mul(u, 1.5)), r * 0.3, 'steel')
+    }
+    if (c !== 'steel' || r > 1 || anchors.has(String(b))) continue
+    anchors.add(String(b))
+    const [x, y, z] = b
+    const dz = z < 0 ? -10 : 10
+    if (!is('pull', 'row') && Math.abs(x) + Math.abs(z) > 45) {
+      rod([x, 3, z + dz], [x, Math.max(y, 42), z + dz], 2.7, 'frame')
+      rod([x, 3, z + dz - 13], [x, 3, z + dz + 13], 3, 'frame')
+      rod([x, y, z + dz], b, 2.5, 'frame')
+    }
+    rod([x - 2, y, z], [x + 2, y, z], 4.3, 'padRoll')
+    rod([x - 3, y, z], [x + 3, y, z], 1.6, 'accent')
   }
   return { H, P, S, head, legs, arms, parts }
 }

@@ -49,7 +49,13 @@ function Player({ data }) {
   const [slow, speed] = useState(false),
     [failed, fail] = useState(false)
   const [angle, turn] = useState(
-    ['row', 'pull', 'chin', 'reverse', 'kick', 'donkey'].includes(data.kind) ? 135 : 35,
+    data.kind === 'legpress' || /leg press/i.test(data.name)
+      ? 76
+      : data.name.startsWith('Peck deck')
+        ? 14
+        : ['row', 'pull', 'chin', 'reverse', 'kick', 'donkey'].includes(data.kind)
+          ? 135
+          : 35,
   )
   const [close, enlarge] = useState(false)
   const view = useRef(angle),
@@ -64,7 +70,7 @@ function Player({ data }) {
     let id,
       prev = performance.now()
     const step = (now) => {
-      clock.current = (clock.current + Math.min(60, now - prev) / (slow ? 9600 : 4800)) % 1
+      clock.current = (clock.current + Math.max(0, Math.min(100, now - prev)) / (slow ? 9600 : 4800)) % 1
       if (slider.current) slider.current.value = clock.current * 1000
       prev = now
       id = requestAnimationFrame(step)
@@ -111,11 +117,12 @@ function Player({ data }) {
         </Suspense>
         <span>3D • {still ? 'Posição estática' : 'Arraste para girar'}</span>
       </div>
-      <div className="wrap">
+      <div className="wrap cameraViews">
         {[
           ['Frente', 0],
           ['Lado', 90],
           ['Costas', 180],
+          ['Alta', 360],
         ].map(([label, a]) => (
           <button type="button" className="soft" key={a} aria-pressed={angle === a} onClick={() => turn(a)}>
             {label}
@@ -133,16 +140,30 @@ function Player({ data }) {
       </div>
       {!still && (
         <>
-          <input
-            ref={slider}
-            type="range"
-            min="0"
-            max="1000"
-            defaultValue="0"
-            aria-label="Posição na repetição"
-            onChange={(e) => seek(Number(e.target.value) / 1000)}
-          />
-          <div className="wrap">
+          <div className="cycle">
+            <input
+              ref={slider}
+              type="range"
+              min="0"
+              max="1000"
+              defaultValue="0"
+              aria-label="Posição na repetição"
+              onChange={(e) => seek(Number(e.target.value) / 1000)}
+            />
+            <div className="moments">
+              {['Início', '¼', 'Meio', '¾', 'Fim'].map((label, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={'Ir para ' + i * 25 + '% da repetição'}
+                  onClick={() => seek(i / 4)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="wrap transport">
             <button type="button" className="soft" onClick={() => play(!playing)}>
               {playing ? <Pause size={15} /> : <Play size={15} />}
               {playing ? 'Pausar' : 'Reproduzir'}

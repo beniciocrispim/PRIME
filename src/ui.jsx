@@ -342,7 +342,10 @@ export function download(name, content, type = 'application/json') {
 }
 
 export function MuscleDetail({ x, compact = false }) {
-  const [inside, showInside] = useState(false)
+  const [region, setRegion] = useState(null)
+  const selected = region?.name === x.name && region.variant === x.variant ? region.focus : null
+  const select = (focus) => setRegion({ name: x.name, variant: x.variant, focus })
+  const inside = selected === 'medial'
   const m = movement(x)
   if (!m) return null
   const [, primary, other] = regions[m.focus]
@@ -350,38 +353,54 @@ export function MuscleDetail({ x, compact = false }) {
   const body = (
     <>
       <div className="mapBox">
-        {inside && chest ? (
+        {selected && chest ? (
           <img
             className="map"
-            src={muscle('Peito', 'medial')}
-            alt="Borda medial do peitoral, junto ao esterno"
+            src={muscle('Peito', selected)}
+            alt={inside ? 'Borda medial do peitoral, junto ao esterno' : regions[selected][1]}
           />
         ) : (
           <MapPic x={x} />
         )}
         <span className="pill">
-          {inside && chest ? 'Referência anatômica' : chest ? 'Peitoral maior' : x.group}
+          {selected && chest ? 'Referência anatômica' : chest ? 'Peitoral maior' : x.group}
         </span>
       </div>
       <div className="regionInfo">
-        <b>{inside && chest ? 'Borda interna • junto ao esterno' : primary}</b>
+        <b>
+          {inside && chest
+            ? 'Borda interna • junto ao esterno'
+            : selected && chest
+              ? regions[selected][1]
+              : primary}
+        </b>
         <small>
-          {other}
+          {selected && chest ? 'Ênfase do exercício • ' + primary : other}
           {chest && ['press', 'push'].includes(m.kind) ? ' • Tríceps' : ''}
         </small>
         {chest && (
           <>
             <div className="pecKey">
               {['Superior', 'Esternocostal', 'Inferior'].map((label, i) => (
-                <span
+                <button
+                  type="button"
                   key={i}
-                  className={!inside && ['upper', 'pec', 'lower'][i] === m.focus ? 'selected' : ''}
+                  aria-pressed={['upper', 'pec', 'lower'][i] === (selected || m.focus)}
+                  onClick={() => {
+                    const f = ['upper', 'pec', 'lower'][i]
+                    select(f === m.focus ? null : f)
+                  }}
                 >
                   {label}
-                </span>
+                </button>
               ))}
             </div>
-            <button type="button" className="soft" aria-pressed={inside} onClick={() => showInside(!inside)}>
+            <button
+              type="button"
+              className="soft"
+              aria-pressed={inside}
+              onClick={() => select(inside ? null : 'medial')}
+            >
               {inside ? 'Voltar à ênfase do exercício' : 'Localizar a borda interna'}
             </button>
             <small>
@@ -390,7 +409,9 @@ export function MuscleDetail({ x, compact = false }) {
             </small>
           </>
         )}
-        {!inside && <small>O destaque indica a região de ênfase. A participação varia com a execução.</small>}
+        {!selected && (
+          <small>O destaque indica a região de ênfase. A participação varia com a execução.</small>
+        )}
       </div>
     </>
   )

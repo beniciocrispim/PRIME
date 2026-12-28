@@ -81,7 +81,16 @@ export function details({ name, kind, focus }) {
   if (/barra W/.test(name)) labels.push('Barra W')
   const cue = {
     press: 'Compare o ângulo do banco com o caminho das mãos. De lado, observe os punhos sobre os cotovelos.',
-    fly: 'Observe o arco dos braços e a pequena flexão dos cotovelos quando as mãos se aproximam.',
+    reverse:
+      'Na vista alta, acompanhe a abertura dos braços. De costas, compare o movimento dos dois ombros.',
+    dip: 'Observe de lado a flexão dos cotovelos e a distância entre as mãos e o tronco.',
+    overhead: 'De lado, acompanhe o arco das mãos atrás da cabeça e o movimento dos antebraços.',
+    abduct: 'Observe de frente como as pernas se afastam da linha central do corpo.',
+    adduct: 'Observe de frente o retorno das pernas em direção ao centro.',
+    crunch: 'De lado, compare a posição dos ombros e da pelve ao longo do movimento.',
+    fly: /Peck deck/.test(name)
+      ? 'Use a vista alta para seguir o arco das manoplas. De frente, compare a altura das mãos com a dos ombros.'
+      : 'Observe o arco dos braços e a pequena flexão dos cotovelos quando as mãos se aproximam.',
     push: 'Na vista lateral, acompanhe o alinhamento do tronco e a flexão dos cotovelos.',
     row: 'Veja como os cotovelos se deslocam para trás em relação ao tronco.',
     pull: 'Observe os cotovelos descendo em direção às laterais do tronco.',

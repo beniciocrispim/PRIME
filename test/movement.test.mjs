@@ -55,3 +55,50 @@ test('Ênfase do peitoral e variações de aparelho', () => {
       pose(get('Leg press horizontal'), 0.5).legs[0].ankle[1] + 20,
   )
 })
+
+test('Manoplas permanecem nas mãos e as alavancas giram sem mudar de tamanho', () => {
+  for (const name of ['Peck deck', 'Peck deck na máquina', 'Crucifixo invertido máquina']) {
+    for (let i = 0; i <= 48; i++) {
+      const { parts, arms } = pose(movement({ name }), i / 48)
+      const grips = parts.filter((p) => p[3] === 'grip')
+      assert.equal(grips.length, 2)
+      for (const [j, [a, b]] of grips.entries()) {
+        const { hand, shoulder, elbow } = arms[j]
+        assert.ok(
+          dist(
+            hand,
+            a.map((x, k) => (x + b[k]) / 2),
+          ) < 1e-6,
+        )
+        assert.ok(Math.abs(dist(hand, elbow) - 30) < 1e-6)
+        assert.ok(Math.abs(dist(shoulder, elbow) - 32) < 1e-6)
+        const pivot = [j ? 21 : -21, 161, 0]
+        const top = [a[0], 161, a[2]]
+        assert.ok(parts.some(([u, v]) => dist(u, pivot) < 1e-6 && dist(v, top) < 1e-6))
+        assert.ok(Math.abs(dist(pivot, top) - 59) < 1e-6)
+      }
+    }
+  }
+})
+test('A plataforma mantém a distância dos pés e as guias do Smith ficam fixas', () => {
+  for (const name of [
+    'Leg press horizontal',
+    'Leg press 45 graus',
+    'Agachamento no Smith',
+    'Agachamento búlgaro no Smith',
+  ]) {
+    for (let i = 0; i <= 24; i++) {
+      const { parts, legs, arms } = pose(movement({ name }), i / 24)
+      if (name.includes('Smith')) {
+        for (const arm of arms) assert.ok(Math.abs(arm.hand[2] + 5) < 1e-6)
+      } else {
+        const [a, b] = parts.find((p) => p[3] === 'platform')
+        assert.ok(Math.abs(dist(a, b) - 40) < 1e-6)
+        for (const { ankle } of legs)
+          assert.ok(
+            Math.abs(((ankle[1] - a[1]) * (b[2] - a[2]) - (ankle[2] - a[2]) * (b[1] - a[1])) / 40 - 8) < 1e-6,
+          )
+      }
+    }
+  }
+})
