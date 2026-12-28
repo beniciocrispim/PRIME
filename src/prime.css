@@ -1,0 +1,127 @@
+/* Shared rhythm and interaction */
+:root{--radius:16px;--unit:8px;--number:Barlow,Impact,sans-serif;--gutter:clamp(14px,4vw,24px);--rule:1px solid var(--edge);--motion:145ms;accent-color:var(--lime);scrollbar-color:var(--muted) var(--bg);scrollbar-width:thin}
+:root:not([data-theme=light]){--bg:#0a0b0c;--card:#16181a;--edge:#303336;--field:#1b1d20;--muted:#b1b6bb}
+body :is(button,a,input,summary,textarea,select,[tabindex]):focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+body :is(button,a,summary){touch-action:manipulation}
+body :is(input,textarea,select){font-size:max(1rem,16px);accent-color:var(--lime);scroll-margin-block:96px}
+body :is(input[type=checkbox],input[type=radio]){width:20px;height:20px;flex:none}
+body :is(input[type=number],input[type=time],time,.clock,.stepper,.calendarRow,.cal,.week,.chart,.profile-stats){font-variant-numeric:tabular-nums}
+body :is(.primary,.secondary,.soft,.auth-form input,.timeTrigger){border-radius:12px;min-height:44px}
+body .primary{font-weight:700;color:var(--on-accent)}
+body .prime-shell .card{border:0;border-radius:var(--radius);box-shadow:none}
+body .prime-shell .card .card{background:transparent;border-radius:0;border-top:var(--rule)}
+body .prime-shell .stack{gap:calc(2 * var(--unit))}
+body .prime-shell .stack.smallgap{gap:var(--unit)}
+body .prime-shell .head h1,.prime-profile .profile-topline h1{font:700 clamp(32px,5vw,48px)/1.04 var(--number);letter-spacing:-.012em}
+.prime-shell .head{align-items:center}
+.prime-shell .head small,.prime-shell .eyebrow,.timeCaption,.landing-kicker{font-weight:700;font-size:11px;letter-spacing:.09em;text-transform:uppercase}
+.prime-shell .head>.row,.prime-shell .head>div,.prime-shell .grow,.prime-shell .stack,.prime-shell .container>*{min-width:0}
+.prime-shell .head svg,.prime-shell button svg{flex-shrink:0}
+.prime-shell .quickCreate{width:44px;height:44px;color:var(--on-accent);background:var(--lime);border-radius:50%;display:grid;place-items:center;order:4}
+.prime-shell .top .tools .badge{display:none}
+.prime-shell .prime-mobile-nav [aria-current=page]{color:var(--lime)}
+.prime-mobile-nav [aria-current=page] .navSymbol:before{content:"";position:absolute;top:-7px;width:24px;border-top:3px solid;border-radius:8px}
+.prime-shell .prime-mobile-nav button{letter-spacing:-.02em;padding-inline:0}
+.prime-shell .prime-desktop-nav .nav-create{order:1;background:var(--lime);color:var(--on-accent);border-radius:999px;justify-content:center;margin:16px 4px}
+.prime-shell .prime-desktop-nav button.selected{border-radius:12px;background:var(--card);color:var(--lime);box-shadow:inset 3px 0 var(--lime)}
+.prime-shell .prime-sidebar{padding-top:20px}
+.prime-shell .prime-desktop-nav button{min-height:44px;padding-block:8px}
+.prime-shell .prime-sidebar .sidebar-footer{padding-bottom:12px}
+@media(max-width:899px){
+ .prime-shell.with-nav .container{padding-inline:var(--gutter)}
+ .prime-shell .top>.row{padding:calc(8px + env(safe-area-inset-top)) var(--gutter) 8px}
+ .prime-shell .top .tools .mobileAgenda{display:flex}
+ .prime-shell .top .brand{font-size:clamp(20px,6vw,27px)}
+ .prime-shell .top .tools .icon{min-width:44px;width:44px;padding:0}
+ .prime-shell .prime-mobile-nav{padding-inline:0}
+}
+@media(min-width:1101px){.prime-shell.with-nav .container{max-width:1140px;margin-inline:auto;padding:40px 44px 96px}}
+/* Session */
+body .prime-shell .hero,body .prime-shell .workArt{border:0;background:#1a1d1f;color:#fff;border-radius:20px}
+body .prime-shell :is(.hero,.workArt):before{background:#282c2e;inset:0 0 0 55%;transform:skew(-20deg);mask:none}
+body .prime-shell .hero :is(h2,.meta,.meta span),body .prime-shell .workArt :is(h2,h3,p,small){color:#fff}
+body .prime-shell :is(.hero,.workArt) .eyebrow{color:#c0fa49}
+body .prime-shell .hero h2{font:700 clamp(36px,5vw,64px)/.99 var(--number);letter-spacing:-.012em;max-width:65%;text-transform:uppercase}
+.prime-shell .heroContent{gap:18px;position:relative}
+.prime-shell .hero .primary{border-radius:999px;min-height:52px;background:#c0fa49;color:#121905}
+.prime-shell .week button{border:0;background:transparent;border-radius:14px;min-height:62px}
+.prime-shell .week button[aria-pressed=true]{background:var(--lime);color:var(--on-accent)}
+.prime-shell .week button[aria-pressed=true] :is(b,small){color:inherit}
+.prime-shell .week button b,.prime-shell .calendarRow strong{font:700 23px/1 var(--number)}
+.prime-shell .calendarRow,.prime-shell .plan{background:var(--card);color:var(--text);border:0;border-radius:var(--radius);min-height:84px}
+.prime-shell .calendarRow .grow,.prime-shell .plan h3{color:var(--text)}
+.prime-shell .workoutList .plan{padding:14px;gap:16px;align-items:center}
+.prime-shell .workoutList .plan h3{font-size:20px}
+.prime-shell .workoutList .thumb{height:84px;width:70px;border-radius:12px;background:#212427}
+.prime-shell .activity-panel .clock,.prime-shell .stepper input:not(.longNumber){font:700 clamp(32px,7vw,52px)/1 var(--number)}
+.prime-shell .session .jumbo{min-height:58px;border-radius:18px}
+.prime-shell .activity-panel fieldset{min-width:0}
+.prime-shell .activity-panel .inset{border-left:3px solid var(--lime);padding-left:14px}
+.prime-shell .profile-stats b,.prime-shell[data-page=stats] .card .row h2{font:700 30px/1 var(--number)}
+.prime-shell .periods{display:flex;gap:4px;flex-wrap:wrap}
+.periods button{padding:0 9px;min-height:44px;color:var(--muted);border-radius:22px;font-size:13px}
+.periods button[aria-pressed=true]{background:var(--text);color:var(--bg)}
+.prime-shell .chart{overflow:visible}
+.timeSheet,.prime-shell .modal{border-radius:22px;max-height:92dvh;overscroll-behavior:contain}
+.timeSheet input{font:700 38px var(--number)}
+/* Social surfaces */
+body .prime-shell :is(.net-post,.communityPost){background:transparent;border:0;border-bottom:var(--rule);border-radius:0;padding:16px 0}
+.prime-shell .net-post-header,.prime-shell .net-post-actions{padding-block:8px}
+.prime-shell .net-photo:not(.small) img,.prime-shell .postPic{object-fit:contain;max-height:78dvh;background:#08090a}
+.prime-shell .net-feed-tabs{border-bottom:var(--rule);gap:14px}
+.prime-shell .net-feed-tabs button{min-height:46px;font-size:14px;padding-inline:0;white-space:nowrap}
+.prime-shell .net-feed-tabs [aria-pressed=true]{color:var(--text);border-color:var(--lime)}
+.prime-shell .net-topics button{min-height:44px;border-radius:24px}
+.prime-shell .net-person,.prime-shell .profile-setting-row{padding-block:14px;border-bottom:var(--rule)}
+.prime-shell .profile-header{gap:20px;padding-block:12px}
+.prime-shell .profile-identity h2{font-size:25px}
+.prime-shell .profile-stats{border-block:var(--rule);padding-block:16px;align-items:center}
+.prime-shell .profile-stats small{font-size:12px;color:var(--muted)}
+.prime-shell .bubble{background:var(--card);color:var(--text);border-radius:18px 18px 18px 5px;padding:12px 16px}
+.prime-shell .bubble.mine{background:var(--tint);color:var(--text);border-radius:18px 18px 5px 18px}
+.prime-shell .sendLine textarea{border-radius:22px;min-height:46px}
+.prime-editor-footer progress,.profile-intro progress{display:block;width:100%;height:6px;accent-color:var(--lime)}
+/* Public pages */
+body .prime-landing .landing-copy h1{font:700 clamp(44px,6.3vw,88px)/.97 var(--number);letter-spacing:-.02em;text-transform:uppercase}
+.prime-landing .landing-actions>*{display:flex;align-items:center;justify-content:center;border-radius:999px;text-decoration:none;padding:14px 20px;min-height:54px}
+.prime-landing .landing-actions a{color:var(--text)}
+.prime-landing .landing-main{gap:36px}
+.productShot{isolation:isolate;position:relative;margin:0;display:grid;place-items:center;gap:14px;overflow:hidden;padding:20px 0}
+.productShot:before{content:"";position:absolute;z-index:-1;inset:12% 1% 18%;background:var(--lime);clip-path:polygon(0 82%,37% 0,58% 0,21% 82%,31% 82%,68% 0,89% 0,52% 82%,62% 82%,89% 22%,100% 22%,100% 44%,83% 82%)}
+.productShot img{width:min(69%,286px);border:6px solid #303336;border-radius:32px;box-shadow:0 18px 32px #0006}
+.productShot figcaption{font-size:12px;color:var(--muted)}
+.prime-landing .landing-feature-grid{gap:22px}
+.prime-landing .landing-feature-grid article{border:0;border-radius:0;border-top:var(--rule);padding:22px 0;background:transparent}
+.prime-landing .questions{margin-block:36px}
+.questions h2{margin-bottom:16px}
+.questions details{padding:16px 0;border-top:var(--rule)}
+.questions summary{cursor:pointer;line-height:1.5;padding:10px 0;font-weight:700}
+.questions p{color:var(--muted);max-width:65ch}
+.prime-landing .landing-footer a{color:var(--text)}
+body .auth-login .auth-content{border:0;box-shadow:none;background:transparent;padding:16px 0}
+.auth-login .login-title,.profile-intro h1{font:700 clamp(44px,6vw,62px)/1 var(--number);letter-spacing:-.02em}
+.auth-login .auth-form input{min-height:54px}
+.auth-login .auth-form .primary{min-height:54px;border-radius:28px}
+@media(max-width:380px){.prime-shell .prime-mobile-nav button{font-size:9.5px}.prime-shell .hero .primary{padding-inline:12px;font-size:15px}.prime-shell .head h1{font-size:29px}.prime-shell .top>.row{padding-inline:8px}.prime-shell .top .tools{gap:0}.prime-shell .net-feed-tabs{gap:9px}.prime-shell .net-feed-tabs button{font-size:12px}.prime-shell .profile-stats small{font-size:11px}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-reduce-motion=true]) button{transition:background-color var(--motion),color var(--motion),transform var(--motion)}
+ :root:not([data-reduce-motion=true]) button:active:not(:disabled){transform:scale(.975)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.prime-shell .homeSocial,.prime-shell .homeSocial .tipLine{background:var(--card);color:var(--text);border:0}
+.prime-shell .homeSocial .calendarRow{background:var(--field)}
+.prime-shell .homeSocial .tipLine small{color:var(--muted)}
+.prime-shell .week button[aria-current=date]:not([aria-pressed=true]){box-shadow:inset 0 0 0 2px var(--lime)}
+.prime-shell .segments{display:flex;overflow-x:auto;scrollbar-width:thin}
+.prime-shell .segments button{white-space:nowrap;flex:1 0 auto;min-height:44px;padding-inline:12px}
+.prime-shell .dm-conversation{border-bottom:var(--rule);padding-block:16px}
+.prime-shell .dm-conversation.unseen{background:var(--card);border-radius:12px;padding-inline:10px}
+.prime-shell .notice.new{box-shadow:inset 3px 0 var(--lime);background:var(--tint)}
+.prime-shell .dm-filters button,.prime-shell .net-quick button,.prime-shell .tipTabs button{min-height:44px}
+.prime-shell .dm-filters button[aria-pressed=true]{color:var(--bg);background:var(--text)}
+.timeSteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.timeSteps .soft{padding:6px;font-size:13px;min-height:44px}
+.prime-shell .week .today[aria-pressed=false] b{color:var(--lime)}
+.prime-shell .card.weekcard .line{background:var(--edge)}
+[data-theme=light] .prime-shell .chart path[stroke-dasharray]{stroke:#aab0ab}
+[data-density=compact] .prime-shell .stack{gap:10px}

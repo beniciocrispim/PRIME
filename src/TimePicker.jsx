@@ -8,6 +8,11 @@ export function TimePicker({value='',onChange,disabled=false,allowClear=false,la
  const [open,setOpen]=useState(false),[draft,setDraft]=useState('')
  const button=useRef(null),dialog=useRef(null),input=useRef(null),id=useId(),errId=useId()
  const parsed=parseClock(draft)
+ function adjust(minutes){
+  const [hour,minute]=parsed.split(':').map(Number)
+  const total=(hour*60+minute+minutes+1440)%1440
+  setDraft([Math.floor(total/60),total%60].map(n=>String(n).padStart(2,'0')).join(':'))
+ }
  function start(){setDraft(value||'');setOpen(true)}
  function close(){setOpen(false);requestAnimationFrame(()=>button.current?.focus({preventScroll:true}))}
  function save(next=parsed){if(next){onChange(next);close()}}
@@ -23,6 +28,9 @@ export function TimePicker({value='',onChange,disabled=false,allowClear=false,la
             aria-describedby={errId} aria-invalid={!!draft&&!parsed} placeholder="16:30 ou 1630" onFocus={e=>e.target.select()} onChange={e=>setDraft(e.target.value.replace(/[^0-9:hH]/g,''))}/>
         </label>
         <small id={errId} role="status">{draft&&!parsed?'Use um horário entre 00:00 e 23:59.':'Ex.: 1937 para 19:37.'}</small>
+        <div className="timeSteps" role="group" aria-label="Ajustar horário">
+          {[-15,-5,5,15].map(delta=><button className="soft" key={delta} type="button" disabled={!parsed} onClick={()=>adjust(delta)}>{delta>0?'+':''}{delta} min</button>)}
+        </div>
         <button type="submit" className="primary" disabled={!parsed}><Check/> Confirmar {parsed||'horário'}</button>
       </form>
       <div><span className="timeCaption">Horários rápidos</span>

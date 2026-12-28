@@ -41,6 +41,7 @@ import './social.css'
 import './version.css'
 import './polish.css'
 import './shell.css'
+import './prime.css'
 const Gallery=lazy(()=>import('./Gallery.jsx').then(m=>({default:m.Gallery})))
 const Stats=lazy(()=>import('./Stats.jsx').then(m=>({default:m.Stats})))
 
@@ -74,8 +75,8 @@ const pages = {
 const mobileTabs = [
   ['home','Início',House],
   ['social','Feed',UsersRound],
-  ['create','Criar',PlusSquare],
-  ['chat','Chat',MessagesSquare],
+  ['plans','Treinos',Dumbbell],
+  ['chat','Mensagens',MessagesSquare],
   ['profile','Perfil',UserRound],
 ]
 const desktopTabs = [
@@ -475,6 +476,10 @@ function App({ id, switchUser, initial }) {
     : page === 'summary'
       ? 'stats'
       : page
+  useEffect(() => {
+    const titles = {editor:'Editar treino',detail:'Ficha',active:'Treino em andamento',summary:'Resumo',library:'Biblioteca',health:'Saúde',saved:'Salvos',support:'Ajuda',search:'Pesquisar',room:'Grupo',clubs:'Grupos',communitychat:'Salas',protected:'Conquistas',socialprofile:'Perfil'}
+    document.title = (p ? titles[page] || desktopTabs.find(([key])=>key===page)?.[1] || 'Início' : 'Seu perfil')+' · PRIME'
+  },[page,!!p])
   const close = () => modal(null)
   const navTo = (k) => {
     if (k === page && page === 'home') return root()
@@ -519,8 +524,8 @@ function App({ id, switchUser, initial }) {
                   Demonstração
                 </button>
               )}
-              <Icon label="Pesquisar pessoas" icon={Search} onClick={() => navTo('people')} />
-              <Icon label="Curtos" icon={Film} onClick={() => navTo('shorts')}/>
+              {page!=='social'&&<Icon label="Pesquisar pessoas"  icon={Search} onClick={() => navTo('people')} />}
+              <button className="quickCreate" aria-label="Criar" onClick={() => navTo("create")}><Plus/></button>
               <button
                 aria-label="Agenda"
                 className="icon bell mobileAgenda"
@@ -537,9 +542,7 @@ function App({ id, switchUser, initial }) {
                 <Bell />
                 <Count n={hub.unread} />
               </button>
-              <button className="row" aria-label="Meu perfil" onClick={() => navTo('profile')}>
-                <Avatar size={38} p={p} />
-              </button>
+
             </div>
           </div>
         </header>
@@ -558,7 +561,6 @@ function App({ id, switchUser, initial }) {
         </button>
       )}
       <div className={'container ' + (page === 'active' ? 'training' : '')}>
-        {p&&page==='home'&&<div className="prime-home-links" aria-label="Atalhos de treino"><button onClick={()=>go('plans')}><Dumbbell/> Fichas</button><button onClick={()=>go('agenda')}><CalendarDays/> Agenda</button><button onClick={()=>go('stats')}><ChartNoAxesCombined/> Evolução</button></div>}
         {p ? (
           page === 'active' && !data.active ? null : (
             <Suspense fallback={<div className="prime-route-loading" role="status">Abrindo…</div>}><Screen key={stack.at(-1).key || page} {...params} /></Suspense>
@@ -569,7 +571,7 @@ function App({ id, switchUser, initial }) {
       </div>
       </section>
       {p && page !== 'active' && <nav className="prime-mobile-nav" aria-label="Navegação principal">{navButtons(mobileTabs)}</nav>}
-      {dialog?.type==='createMenu'&&<Modal title="Criar conteúdo" onClose={close}><div className="create-menu">{[['post','Publicação',Images,'Fotos, vídeos ou texto'],['story','Story',Camera,'Foto ou vídeo vertical'],['short','Curto',Film,'Um vídeo real']].map(([kind,label,Glyph,desc])=><button key={kind} onClick={()=>{if(kind==='post'){go('social',{create:true});return}go('gallery',{create:true,kind})}}><Glyph/><span><b>{label}</b><small>{desc}</small></span></button>)}<button onClick={()=>go('plans')}><Dumbbell/><span><b>Treino</b><small>Crie ou compartilhe uma ficha</small></span></button></div><small>Você escolhe a audiência antes de publicar. O diário permanece privado.</small></Modal>}
+      {dialog?.type==='createMenu'&&<Modal title="Criar conteúdo" onClose={close}><div className="create-menu">{[['post','Publicação',Images,'Fotos, vídeos ou texto'],['story','Story',Camera,'Foto ou vídeo vertical'],['short','Curto',Film,'Vídeo vertical']].map(([kind,label,Glyph,desc])=><button key={kind} onClick={()=>{if(kind==='post'){go('social',{create:true});return}go('gallery',{create:true,kind})}}><Glyph/><span><b>{label}</b><small>{desc}</small></span></button>)}<button onClick={()=>go('plans')}><Dumbbell/><span><b>Treino</b><small>Crie ou compartilhe uma ficha</small></span></button></div><small>Você escolhe a audiência antes de publicar. O diário permanece privado.</small></Modal>}
       {dialog?.type === 'createStory' && <StoryEditor {...dialog} close={close} />}
       {dialog?.type === 'story' && <Viewer {...dialog} close={close} />}
       {dialog?.type === 'share' && <ShareSheet {...dialog} close={close} />}

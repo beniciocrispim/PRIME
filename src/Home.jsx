@@ -143,13 +143,13 @@ export function Home() {
       />
       <div className="homeGrid">
         <main className="stack homeMain">
-          {data.homeStories!==false&&<SocialStoryRail/>}
           <div className="week">
             {week.map((d, i) => (
               <button
                 key={i}
                 onClick={() => setDay(i)}
                 aria-pressed={day === i}
+                aria-current={i===today?'date':undefined}
                 className={i === today ? 'today' : ''}
               >
                 <small>{days[i]}</small>
@@ -169,7 +169,7 @@ export function Home() {
               </div>
               <button className="primary" onClick={() => go('active')}>
                 <Play fill="currentColor" />
-                Continuar · {worksets(a).length}/{total(a)} {total(a) === 1 ? 'série' : 'séries'}
+                Retomar · {worksets(a).length}/{total(a)} {total(a) === 1 ? 'série' : 'séries'}
               </button>
             </Hero>
           ) : plan ? (
@@ -221,6 +221,7 @@ export function Home() {
           <div className="mobileOnly">
             <WeekCard {...{ count, records, volume }} compact />
           </div>
+          {data.homeStories!==false&&<SocialStoryRail/>}
           <div className="mobileOnly homeSocial">
             <NextMeeting />
             <HealthLine />

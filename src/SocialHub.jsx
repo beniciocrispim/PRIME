@@ -218,7 +218,7 @@ function PostImage({post,small=false}){
  if(typeof IntersectionObserver!=='undefined'&&ref.current){o=new IntersectionObserver(rows=>{if(rows.some(r=>r.isIntersecting))get()},{rootMargin:'100px'});o.observe(ref.current)}else get()
  return()=>{live=false;o?.disconnect()}},[post.media,post.image])
  if(!post.media&&!post.image)return null
- return <div className={'net-photo '+(small?'small':'')} ref={ref}>{src?<img src={src} alt={post.body?.slice(0,120)||'Foto da publicação'} loading="lazy" onError={()=>fail(true)}/>:error?<small>Foto indisponível.</small>:<span className="net-skeleton" aria-label="Carregando foto"/>}</div>
+ return <div className={'net-photo '+(small?'small':'')} ref={ref}>{src?<img loading="lazy" decoding="async" src={src} alt={post.body?.slice(0,120)||'Foto da publicação'} loading="lazy" onError={()=>fail(true)}/>:error?<small>Foto indisponível.</small>:<span className="net-skeleton" aria-label="Carregando foto"/>}</div>
 }
 function Caption({body}){
  const {go}=useApp()
@@ -327,7 +327,7 @@ export function SocialStoryRail(){
  const {items,reload}=useMediaItems({kind:'story'})
  const [view,setView]=useState(null)
  return <><div className="net-story-rail">
- <button className="net-story-own" onClick={()=>go('gallery',{create:true,kind:'story'})}><span><Avatar p={p} size={58}/><i><Plus size={15}/></i></span><small>Seu story</small></button>
+ <button className="net-story-own" onClick={()=>go('gallery',{create:true,kind:'story'})}><span><Avatar p={p} size={58}/><i><Plus size={15}/></i></span><small>Criar story</small></button>
  {!!items.length&&<button className="net-story-own" onClick={()=>setView(items[0])}><span><Avatar p={p} size={56}/><i><Lock size={14}/></i></span><small>Privado</small></button>}
  {eligible(hub)&&<StoryRail hideCreate/>}
  </div>
@@ -434,7 +434,7 @@ export function Social(props){
  if(page==='chat'||tab==='chat')return auth?<LegacySocial {...props}/>:<InboxGate/>
  if(page==='saved')return <main className="net-shell"><Head title="Salvos" back/><SavedPosts/></main>
  return <main className="net-shell">
- <Head title={props.postID?'Publicação':'Comunidade'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label="Pesquisar" onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
+ <Head title={props.postID?'Publicação':'Feed'} back={!!props.postID} action={<div className="row net-top-actions"><Icon icon={Search} label="Pesquisar" onClick={()=>go('people')}/>{auth&&<Icon icon={MessageCircle} label="Mensagens" onClick={()=>go('chat')}/>}<Icon icon={Plus} label="Nova publicação" onClick={()=>choose(true)}/></div>}/>
  {!props.postID&&<><SocialStoryRail/>{<div className="net-quick"><button onClick={()=>go('shorts')}><Film size={18}/> Curtos</button>{auth&&<button onClick={()=>go('clubs')}>Grupos</button>}</div>}
  <div className="net-feed-tabs" role="group" aria-label="Destino do feed">{[['community','Para você'],...(auth?[['following','Seguindo']]:[]),['private','Meus registros']].map(([key,label])=><button key={key} aria-pressed={current===key} className={current===key?'active':''} onClick={()=>{setDistribution(key);setTopic('')}}>{label}</button>)}</div>
  </>}

@@ -33,8 +33,10 @@ export function Stats() {
       ),
     ),
   ]
+  const [period, setPeriod] = useState(0)
   const name = names.includes(choose) ? choose : names[0],
-    points = goalPoints(history, name),
+    allPoints = goalPoints(history, name),
+    points = period ? allPoints.filter(t => new Date(t.date).getTime() >= Date.now()-period*86400000) : allPoints,
     last = points.at(-1)
   const labels = { weight: 'kg', volume: 'kg', reps: last?.unit, seconds:'s', distance:'km' }
   const timed=last?.timed
@@ -120,7 +122,7 @@ export function Stats() {
       ) : (
         <div className="homeGrid">
           <div className="stack">
-            {points.length > 0 && (
+            {allPoints.length > 0 && (
               <div className="card stack">
                 <div className="row spread">
                   <h2>Por exercício</h2>
@@ -139,6 +141,10 @@ export function Stats() {
                     <option key={n}>{n}</option>
                   ))}
                 </Choice>
+                <div className="periods" role="group" aria-label="Período do gráfico">
+                  {[30,90,365,0].map(d=><button key={d} aria-pressed={period===d} onClick={()=>{setPeriod(d);focus(null)}}>{d?d+' dias':'Tudo'}</button>)}
+                </div>
+                {!points.length?<p role="status">Sem registros nesse período. Escolha outro intervalo.</p>:<>
                 <Segments
                   options={timed ? [['seconds','Duração'],...(knownDistance?[['distance','Distância']]:[])] : [['weight','Carga'],['reps','Reps'],['volume','Volume']]}
                   value={activeMetric}
@@ -153,7 +159,7 @@ export function Stats() {
                   </div>
                   <div>
                     <small className="row">
-                      <Trophy size={15} /> Melhor marca
+                      <Trophy size={15} /> Melhor no período
                     </small>
                     <h3 className="lime">
                       {num(Math.max(...points.map((t) => t[activeMetric])))} {labels[activeMetric]}
@@ -178,7 +184,7 @@ export function Stats() {
                   {activeMetric!=='distance'&&<path d={path + 'V161H' + position(0) + 'Z'} fill="url(#chart)" />}
                   <path
                     d={path}
-                    stroke="#c0fa49"
+                    stroke="var(--lime)"
                     strokeWidth="4"
                     strokeLinejoin="round"
                     fill="none"
@@ -189,7 +195,7 @@ export function Stats() {
                         cx={position(i)}
                         cy={y(i)}
                         r={i === idx ? 9 : 5}
-                        fill={i === idx ? 'white' : '#c0fa49'}
+                        fill={i === idx ? 'var(--text)' : 'var(--lime)'}
                       />
                       <circle cx={position(i)} cy={y(i)} r="19" fill="transparent" />
                     </g>
@@ -219,8 +225,8 @@ export function Stats() {
                     </span>
                   ))}
                 </div>
-                <details><summary>Tabela de registros</summary><div className="stack" role="table" aria-label="Histórico por exercício">{points.map((pt,i)=><div className="row spread" role="row" key={pt.date+'-'+i}><span role="cell">{dateLabel(pt.date,true)}</span><b role="cell">{activeMetric==='distance'&&!pt.distanceKnown?'Não registrada':num(pt[activeMetric])+' '+labels[activeMetric]}</b></div>)}</div></details>
-                <small>
+                <details><summary>Tabela de registros</summary><div className="stack" role="table" aria-label="Histórico por exercício">{points.map((pt,i)=><div className="row spread" role="row" key={pt.date+'-'+i}><span role="cell">{dateLabel(pt.date,true)}</span><b role="cell">{activeMetric==='distance'&&!pt.distanceKnown?'Não registrada':num(pt[activeMetric])+' '+labels[activeMetric]}</b></div>)}</div></details></>}
+                <small hidden={!points.length}>
                   {activeMetric === 'volume'
                     ? 'O volume soma kg × repetições, com ajuste para pares e anilhas por lado. Para séries por lado, contamos os dois lados. Séries por tempo ficam de fora.'
                     : timed?'Total registrado por sessão; distância pode ser estimada ou informada. Ausência de distância não indica zero.':'O gráfico mostra o maior valor registrado em uma série por treino.'}

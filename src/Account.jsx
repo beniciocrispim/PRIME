@@ -32,6 +32,7 @@ import { uid, num } from './core.js'
 import { sb, demo, ask, reason, sample, resetSample, profileWrite, erase } from './store.js'
 
 export function Welcome({ children }) {
+  React.useEffect(()=>{document.title=(document.querySelector('.login-title')?.textContent||'Acesso')+' · PRIME'})
   return <main className="auth-login"><header className="auth-brand"><Brand/></header><section className="auth-content">{children}</section></main>
 }
 export function Login({ recovery, initialMode, onRecover, close }) {
@@ -252,7 +253,7 @@ export function EditProfile({ close, initial }) {
     <div className="profile-chips" role="group" aria-label="Equipamento">{EQUIPMENT.map(label=><button key={label} type="button" aria-pressed={a.equipment===label} onClick={()=>change('equipment',label)}>{label}</button>)}</div>
   </>
   return <form className={'stack slim profile-editor '+(initial?'onboarding':'')} onSubmit={send}>
-    {initial&&<header className="profile-intro"><Brand/><small>Etapa {step} de 2</small><h1>{step===1?'Seu perfil':'Sua rotina'}</h1><p>{step===1?'Comece com seu nome. Foto e bio são opcionais.':'Defina como você quer treinar. Você pode mudar depois.'}</p></header>}
+    {initial&&<header className="profile-intro"><Brand/><small>Etapa {step} de 2</small><progress max="2" value={step} aria-label="Criação do perfil"/><h1>{step===1?'Seu perfil':'Sua rotina'}</h1><p>{step===1?'Comece com seu nome. Foto e bio são opcionais.':'Defina como você quer treinar. Você pode mudar depois.'}</p></header>}
     {(!initial||step===1)&&identity}
     {(!initial||step===2)&&training}
     {!initial&&<>

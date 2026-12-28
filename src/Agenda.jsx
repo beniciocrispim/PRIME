@@ -583,6 +583,7 @@ export function Agenda({ create = false, selected = '', partner = '', plan = nul
               <button
                 key={i}
                 className={k === keyDay(Date.now()) ? 'today' : ''}
+                aria-current={k===keyDay(Date.now())?'date':undefined}
                 aria-pressed={day === k}
                 onClick={() => pick(day === k ? '' : k)}
               >

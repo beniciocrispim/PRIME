@@ -40,11 +40,11 @@ export function Inbox({ db, contacts, start }) {
   const [q, search] = useState(''),[mode,setMode]=useState('all')
   const sorted=inboxRows(contacts,db.messages,hub.alerts,id,q,mode)
   return <section className="dm-inbox">
-      <Finder placeholder="Buscar por nome, @ ou mensagem recente" value={q} onChange={search}/>
+      <Finder placeholder="Nome, @ ou mensagem" value={q} onChange={search}/>
       <div role="group" aria-label="Filtrar conversas" className="dm-filters">
         {[['all','Todas'],['messages','Conversas'],['unread','Não lidas'],['contacts','Novas']].map(([value,label])=><button key={value} type="button" aria-pressed={mode===value} onClick={()=>setMode(value)}>{label}</button>)}
       </div>
-      <div className="row spread"><h2>Mensagens</h2><button className="link" onClick={()=>go('people')}><UserRoundPlus size={18}/> Nova conversa</button></div>
+      <div className="row spread"><h2>Conversas</h2><button className="link" onClick={()=>go('people')}><UserRoundPlus size={18}/> Nova conversa</button></div>
       {!!sorted.length && <div className="dm-conversation-list">
           {sorted.map(({u,m,count})=><button key={u.id} className={'dm-conversation '+(count?'unseen':'')} onClick={()=>start(u.id)}>
             <Avatar p={u} size={54}/><span className="dm-person-copy"><span className="dm-person-top"><b>{u.name}</b><small>{m&&dmTime(m.created_at)}</small></span>
