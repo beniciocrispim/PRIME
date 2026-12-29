@@ -1,0 +1,56 @@
+.primeReport {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 540px;
+  min-width: 0;
+  margin-inline: auto;
+}
+.primeReport canvas {
+  display: block;
+  max-width: 100%;
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid #84908840;
+}
+.primeReport textarea {
+  width: 100%;
+  min-height: 240px;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.reportRange,
+.reportActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.reportRange button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: #84908819;
+  border-radius: 50%;
+  color: inherit;
+}
+.reportRange b {
+  font-size: 14px;
+  text-align: center;
+}
+.primeReport .reportActions button {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(12px, 3.5vw, 15px);
+  padding: 8px 3px;
+  gap: 5px;
+}
+.primeReport .reportActions svg {
+  flex-shrink: 0;
+  width: 17px;
+}
+.primeReport > .link {
+  justify-self: center;
+  min-height: 36px;
+}

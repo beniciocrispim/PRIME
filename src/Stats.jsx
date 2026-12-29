@@ -1,3 +1,4 @@
+import { Report } from './Report.jsx'
 import {isTimed,activityTotals,activityDetails,activityLabel} from './cardio.js'
 import { Choice } from './Choice.jsx'
 import { Comparison } from './Extras.jsx'
@@ -109,6 +110,7 @@ export function Stats() {
           </button>
         }
       />
+      <Report />
       {history.length > 0 && <Comparison />}
       {!history.length ? (
         <>

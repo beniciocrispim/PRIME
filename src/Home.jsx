@@ -347,6 +347,7 @@ export function Home() {
           <div className="card stack">
             <h2>Atalhos</h2>
             {[
+              [ChartNoAxesCombined, 'Resumos de treino, semana e mês', () => go('stats')],
               [Plus, 'Criar treino', () => go('editor', {})],
               [BookOpen, 'Biblioteca de exercícios', () => go('library')],
               [Dumbbell, reviewed?'Treinos prontos':'Minhas fichas e importação', () => go('plans', { tab: reviewed?'presets':'mine' })],

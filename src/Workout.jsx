@@ -1,3 +1,4 @@
+import { Report } from './Report.jsx'
 import { planSlot, removeExercise } from './removeExercise.js'
 import { Execution } from './Execution.jsx'
 import { replacement, hasProgress } from './sessionPlan.js'
@@ -796,26 +797,8 @@ export function Summary({ id, fresh }) {
         back={fresh ? () => root('home') : pop}
         action={<Icon icon={ArrowDownToLine} label="Baixar resumo" onClick={copy} />}
       />
-      <div className="card stack success">
-        <Trophy className="lime" />
-        <h2>{h.name}</h2>
-        <div className="row spread">
-          <div>
-            <h3>{mins} min</h3>
-            <small>Tempo</small>
-          </div>
-          <div>
-            <h3>
-              {worksets(h).length}/{total(h)}
-            </h3>
-            <small>Séries registradas</small>
-          </div>
-          <div>
-            <h3>{num(workVolume(h))} kg</h3>
-            <small>Volume de trabalho</small>
-          </div>
-        </div>
-      </div>
+      <Report key={h.id} session={h}/>
+      <small>{worksets(h).length}/{total(h)} séries e blocos registrados neste treino</small>
       {cycle&&<button className="cycle-entry row left" onClick={()=>root('home')}>
         <b>Próximo treino · {cycle.letter}</b><ArrowRight/>
       </button>}
